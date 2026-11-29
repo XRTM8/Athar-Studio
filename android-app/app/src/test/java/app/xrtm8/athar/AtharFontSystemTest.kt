@@ -302,4 +302,22 @@ class AtharFontSystemTest {
         out.write(payloads.toByteArray())
         return out.toByteArray()
     }
+
+    @Test
+    fun applyStylePreservesParagraphBalanceAndKashidaSettings() {
+        val styleSource = TextLayer(
+            selectedFont = ArabicFontFamily.AMIRI,
+            fontWeight = 700,
+            paragraphBalanceMode = app.xrtm8.athar.model.ParagraphBalanceMode.JUSTIFY,
+            stretchLevel = 4,
+            kashidaMode = app.xrtm8.athar.model.KashidaMode.MEDIAL,
+            kashidaTargetIndex = 2
+        )
+        val target = TextLayer(rawText = "السطر الأول\nالسطر الثاني القصير")
+        val styled = app.xrtm8.athar.ui.viewmodel.StudioLayerTypographyOps.applyStyle(target, styleSource)
+        assertEquals(app.xrtm8.athar.model.ParagraphBalanceMode.JUSTIFY, styled.paragraphBalanceMode)
+        assertEquals(4, styled.stretchLevel)
+        assertEquals(app.xrtm8.athar.model.KashidaMode.MEDIAL, styled.kashidaMode)
+        assertEquals(2, styled.kashidaTargetIndex)
+    }
 }

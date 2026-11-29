@@ -38,6 +38,7 @@ fun TypographyKashidaSection(
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -55,7 +56,7 @@ fun TypographyKashidaSection(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "المد والتطويل الكاليغرافي",
-                    color = PureWhite,
+                    color = colors.textPrimary,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -64,8 +65,8 @@ fun TypographyKashidaSection(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(GlassSurface)
-                    .border(0.5.dp, GlassBorder, RoundedCornerShape(6.dp))
+                    .background(colors.surface)
+                    .border(0.5.dp, colors.border, RoundedCornerShape(6.dp))
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onStretchLevelChange(0)
@@ -76,7 +77,7 @@ fun TypographyKashidaSection(
             ) {
                 Text(
                     text = "إلغاء المد",
-                    color = SubtleGray,
+                    color = colors.textMuted,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium
                 )

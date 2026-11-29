@@ -170,7 +170,7 @@ fun AtharStudioScreen(
                             onAddLayer = { viewModel.addTextLayer() },
                             onDuplicateLayer = { viewModel.duplicateActiveLayer() },
                             onCopyStyle = { viewModel.copyActiveLayerStyle() },
-                            onPasteStyle = { viewModel.pasteStyleToActiveLayer() },
+                            onPasteStyle = { viewModel.pasteStyleToActiveLayer(context) },
                             onDeleteLayer = { viewModel.removeActiveLayer() },
                             onSelectLayer = { viewModel.selectLayer(it) },
                             onMoveLayerUp = { viewModel.moveActiveLayerUp() },

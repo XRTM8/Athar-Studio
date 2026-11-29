@@ -25,15 +25,16 @@ fun TypographyEditorTrigger(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
 
     Button(
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onOpenTextEditor()
         },
-        colors = ButtonDefaults.buttonColors(containerColor = GlassSurface),
+        colors = ButtonDefaults.buttonColors(containerColor = colors.surface),
         shape = RoundedCornerShape(12.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, GlassBorderActive),
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.borderActive),
         modifier = modifier.fillMaxWidth().height(44.dp)
     ) {
         Row(
@@ -51,7 +52,7 @@ fun TypographyEditorTrigger(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "تعديل النص والتشكيل",
-                    color = PureWhite,
+                    color = colors.textPrimary,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )

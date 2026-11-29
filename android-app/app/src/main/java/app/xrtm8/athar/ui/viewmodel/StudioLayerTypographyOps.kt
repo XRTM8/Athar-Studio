@@ -114,7 +114,11 @@ internal object StudioLayerTypographyOps {
         enableSwash = style.enableSwash,
         enableDiscretionaryLigatures = style.enableDiscretionaryLigatures,
         wordSpacing = style.wordSpacing,
-        boxWidthRatio = style.boxWidthRatio
+        boxWidthRatio = style.boxWidthRatio,
+        paragraphBalanceMode = style.paragraphBalanceMode,
+        stretchLevel = style.stretchLevel,
+        kashidaMode = style.kashidaMode,
+        kashidaTargetIndex = style.kashidaTargetIndex
     )
 
     fun buildTextMeasurePaint(context: Context, active: TextLayer): Paint {

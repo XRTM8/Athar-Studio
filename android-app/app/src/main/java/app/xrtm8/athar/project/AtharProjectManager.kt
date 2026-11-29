@@ -37,6 +37,34 @@ object AtharProjectManager {
     private const val BACKGROUND_ENTRY_NAME = "background.png"
     private const val MASK_ENTRY_NAME = "mask.png"
     internal const val CURRENT_SCHEMA_VERSION = 1
+    private const val MAX_ZIP_ENTRIES = 64
+    private const val MAX_MANIFEST_BYTES = 4L * 1024L * 1024L
+    private const val MAX_ENTRY_BYTES = 50L * 1024L * 1024L
+    private const val MAX_TOTAL_UNCOMPRESSED_BYTES = 150L * 1024L * 1024L
+
+    @Volatile
+    private var activeSessionAssetDirs: Set<String> = emptySet()
+
+    private fun copyStreamBounded(
+        input: InputStream,
+        output: java.io.OutputStream,
+        maxEntryBytes: Long,
+        remainingTotalBytes: LongArray
+    ): Long {
+        val buffer = ByteArray(16 * 1024)
+        var entryBytes = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            entryBytes += read
+            remainingTotalBytes[0] = remainingTotalBytes[0] - read
+            if (entryBytes > maxEntryBytes || remainingTotalBytes[0] < 0L) {
+                throw IllegalArgumentException("حجم المشروع أو أحد ملفاته يتجاوز الحد المسموح")
+            }
+            output.write(buffer, 0, read)
+        }
+        return entryBytes
+    }
 
     private fun getProjectsDir(context: Context): File =
         File(context.filesDir, PROJECTS_DIR_NAME).apply { if (!exists()) mkdirs() }
@@ -231,17 +259,23 @@ object AtharProjectManager {
         val sessionDir = File(assetsRoot, "proj_${safePrefix}_${UUID.randomUUID()}").apply { mkdirs() }
 
         try {
+            val remainingTotal = longArrayOf(MAX_TOTAL_UNCOMPRESSED_BYTES)
+            var entryCount = 0
             ZipInputStream(inputStream).use { archive ->
                 var entry = archive.nextEntry
                 while (entry != null) {
+                    entryCount++
+                    require(entryCount <= MAX_ZIP_ENTRIES) { "عدد ملفات المشروع يتجاوز الحد المسموح" }
                     val name = entry.name
                     if (name == MANIFEST_ENTRY_NAME) {
-                        manifest = JSONObject(archive.bufferedReader(Charsets.UTF_8).readText())
+                        val manifestOut = ByteArrayOutputStream()
+                        copyStreamBounded(archive, manifestOut, MAX_MANIFEST_BYTES, remainingTotal)
+                        manifest = JSONObject(manifestOut.toString(Charsets.UTF_8.name()))
                     } else if (name == BACKGROUND_ENTRY_NAME || name == MASK_ENTRY_NAME || name.matches(Regex("collage/[0-9]+"))) {
                         require(name !in photos) { "صورة مكررة في المشروع" }
                         val photo = File.createTempFile("photo-", ".img", sessionDir)
                         photos[name] = photo
-                        photo.outputStream().use { archive.copyTo(it) }
+                        photo.outputStream().use { copyStreamBounded(archive, it, MAX_ENTRY_BYTES, remainingTotal) }
                     } else if (name.startsWith("fonts/")) {
                         val rawFontName = name.substringAfter("fonts/")
                         require(
@@ -253,7 +287,7 @@ object AtharProjectManager {
                         ) { "ملف خط غير صالح في المشروع" }
                         val tmpFont = File.createTempFile("font-", ".part", sessionDir)
                         try {
-                            tmpFont.outputStream().use { archive.copyTo(it) }
+                            tmpFont.outputStream().use { copyStreamBounded(archive, it, MAX_ENTRY_BYTES, remainingTotal) }
                             AtharFontManager.importFontFileForProject(context, tmpFont, rawFontName)?.let { imported ->
                                 restoredFonts[rawFontName] = imported.filePath
                             }
@@ -298,6 +332,8 @@ object AtharProjectManager {
             }
             if (photos.isEmpty()) {
                 sessionDir.deleteRecursively()
+            } else {
+                activeSessionAssetDirs = activeSessionAssetDirs + sessionDir.absolutePath
             }
             AtharProjectSerializer.deserializeCanvasState(canvas, photos[BACKGROUND_ENTRY_NAME]?.let { Uri.fromFile(it) })
         } catch (e: Exception) {
@@ -426,7 +462,9 @@ object AtharProjectManager {
         val exportDir = File(context.getExternalFilesDir(null), "exported_projects")
         if (!exportDir.exists()) exportDir.mkdirs()
 
-        val cleanTitle = title.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        val cleanTitle = title.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().let {
+            if (it.isBlank() || it == "." || it == "..") "athar_project" else it
+        }
         val dstFile = File(exportDir, "$cleanTitle.athar")
         srcFile.copyTo(dstFile, overwrite = true)
         dstFile
@@ -444,9 +482,10 @@ object AtharProjectManager {
         runCatching {
             val now = System.currentTimeMillis()
             val assetsDir = getAssetsDir(context)
+            val mergedActive = activeAssetPaths + activeSessionAssetDirs
             assetsDir.listFiles()?.forEach { entry ->
-                val isReferenced = activeAssetPaths.any { path ->
-                    path.startsWith(entry.absolutePath)
+                val isReferenced = mergedActive.any { path ->
+                    path.startsWith(entry.absolutePath) || entry.absolutePath.startsWith(path)
                 }
                 if (!isReferenced && (maxAgeMs <= 0L || (now - entry.lastModified() > maxAgeMs))) {
                     entry.deleteRecursively()

@@ -46,8 +46,8 @@ fun AtharStudioModals(
             initialSpans = canvasState.activeLayer.textSpans,
             customFonts = customFonts,
             onDismiss = onDismissTextDialog,
-            onApplyText = { viewModel.setText(it) },
-            onApplyTextWithSpans = { text, spans -> viewModel.setTextWithSpans(text, spans) }
+            onApplyText = { viewModel.setText(it, context) },
+            onApplyTextWithSpans = { text, spans -> viewModel.setTextWithSpans(text, spans, context) }
         )
     }
 
@@ -57,8 +57,8 @@ fun AtharStudioModals(
             customFontPath = canvasState.customFontPath,
             sampleText = canvasState.rawText,
             customFonts = customFonts,
-            onSelectFont = { viewModel.setFont(it) },
-            onSelectCustomFont = { viewModel.setCustomFont(it) },
+            onSelectFont = { viewModel.setFont(it, context) },
+            onSelectCustomFont = { viewModel.setCustomFont(it, context) },
             onImportFont = { uri -> viewModel.importCustomFont(context, uri) },
             onDeleteCustomFont = { fontId -> viewModel.deleteCustomFont(context, fontId) },
             onDismiss = onDismissFontBrowser

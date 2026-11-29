@@ -130,17 +130,20 @@ class AtharStudioViewModel : ViewModel() {
         if (updated != cur.layers) history.pushHistory(cur.copy(layers = updated))
     }
 
-    fun setText(newText: String) {
+    private fun TextLayer.withTypographyRefresh(context: Context?): TextLayer =
+        if (paragraphBalanceMode != ParagraphBalanceMode.NONE || stretchLevel > 0) withKashida(context) else this
+
+    fun setText(newText: String, context: Context? = null) {
         if (newText == history.current().rawText) return
         history.pushActiveLayerHistory { layer ->
             val adjusted = RichTextSpanMapper.adjustSpansOnTextEdit(layer.rawText, newText, layer.textSpans)
-            layer.copy(rawText = newText, textSpans = adjusted).withKashida()
+            layer.copy(rawText = newText, textSpans = adjusted).withKashida(context)
         }
     }
 
-    fun setTextWithSpans(newText: String, spans: List<TextSpanStyle>) {
+    fun setTextWithSpans(newText: String, spans: List<TextSpanStyle>, context: Context? = null) {
         history.pushActiveLayerHistory { layer ->
-            layer.copy(rawText = newText, textSpans = spans).withKashida()
+            layer.copy(rawText = newText, textSpans = spans).withKashida(context)
         }
     }
 
@@ -188,7 +191,7 @@ class AtharStudioViewModel : ViewModel() {
         history.updateActiveLayer { it.copy(shapeConfig = config) }
     }
 
-    fun setStretchLevel(newLevel: Int) {
+    fun setStretchLevel(newLevel: Int, context: Context? = null) {
         val level = newLevel.coerceIn(0, 8)
         if (level == history.current().stretchLevel &&
             (level != 0 || history.current().activeLayer.paragraphBalanceMode == ParagraphBalanceMode.NONE)
@@ -196,31 +199,41 @@ class AtharStudioViewModel : ViewModel() {
         history.markSliderChange()
         history.updateActiveLayer {
             val nextBalance = if (level == 0) ParagraphBalanceMode.NONE else it.paragraphBalanceMode
-            it.copy(stretchLevel = level, paragraphBalanceMode = nextBalance).withKashida()
+            it.copy(stretchLevel = level, paragraphBalanceMode = nextBalance).withKashida(context)
         }
     }
 
-    fun setKashidaMode(mode: KashidaMode) {
+    fun setKashidaMode(mode: KashidaMode, context: Context? = null) {
         if (mode != history.current().kashidaMode) {
-            history.pushActiveLayerHistory { it.copy(kashidaMode = mode).withKashida() }
+            history.pushActiveLayerHistory { it.copy(kashidaMode = mode).withKashida(context) }
         }
     }
 
-    fun setKashidaTargetIndex(targetIndex: Int) =
-        history.pushActiveLayerHistory { it.copy(kashidaTargetIndex = targetIndex, kashidaMode = KashidaMode.CUSTOM).withKashida() }
+    fun setKashidaTargetIndex(targetIndex: Int, context: Context? = null) =
+        history.pushActiveLayerHistory { it.copy(kashidaTargetIndex = targetIndex, kashidaMode = KashidaMode.CUSTOM).withKashida(context) }
 
     fun justifyActiveLayerLines(context: Context) {
         val active = history.current().activeLayer
-        val updated = active.copy(paragraphBalanceMode = ParagraphBalanceMode.JUSTIFY).withKashida(context)
-        if (updated.displayText != active.displayText || active.paragraphBalanceMode != ParagraphBalanceMode.JUSTIFY) {
+        val nextMode = if (active.paragraphBalanceMode == ParagraphBalanceMode.JUSTIFY) {
+            ParagraphBalanceMode.NONE
+        } else {
+            ParagraphBalanceMode.JUSTIFY
+        }
+        val updated = active.copy(paragraphBalanceMode = nextMode).withKashida(context)
+        if (updated.displayText != active.displayText || updated.paragraphBalanceMode != active.paragraphBalanceMode) {
             history.pushActiveLayerHistory { updated }
         }
     }
 
     fun autoBalanceTypographicBlock(context: Context? = null) {
         val active = history.current().activeLayer
-        val updated = active.copy(paragraphBalanceMode = ParagraphBalanceMode.BALANCE).withKashida(context)
-        if (updated.displayText != active.displayText || active.paragraphBalanceMode != ParagraphBalanceMode.BALANCE) {
+        val nextMode = if (active.paragraphBalanceMode == ParagraphBalanceMode.BALANCE) {
+            ParagraphBalanceMode.NONE
+        } else {
+            ParagraphBalanceMode.BALANCE
+        }
+        val updated = active.copy(paragraphBalanceMode = nextMode).withKashida(context)
+        if (updated.displayText != active.displayText || updated.paragraphBalanceMode != active.paragraphBalanceMode) {
             history.pushActiveLayerHistory { updated }
         }
     }
@@ -243,20 +256,27 @@ class AtharStudioViewModel : ViewModel() {
         }
     }
 
-    fun setFont(font: ArabicFontFamily) {
+    fun setFont(font: ArabicFontFamily, context: Context? = null) {
         val defWeight = font.defaultWeight
         history.pushActiveLayerHistory {
             it.copy(selectedFont = font, customFontPath = null, customFontName = null, fontWeight = defWeight, isBold = defWeight >= 700)
+                .withTypographyRefresh(context)
         }
     }
 
-    fun setFontWeight(weight: Int) {
+    fun setFontWeight(weight: Int, context: Context? = null) {
         val clamped = weight.coerceIn(100, 900)
-        history.pushActiveLayerHistory { it.copy(fontWeight = clamped, isBold = clamped >= 700) }
+        history.pushActiveLayerHistory {
+            it.copy(fontWeight = clamped, isBold = clamped >= 700).withTypographyRefresh(context)
+        }
     }
 
     fun setCustomColor(colorLong: Long?) = history.pushActiveLayerHistory {
-        it.copy(customTextColorLong = colorLong, gradientPreset = if (colorLong != null) LuxuryGradientPreset.NONE else it.gradientPreset)
+        it.copy(
+            customTextColorLong = colorLong,
+            gradientPreset = if (colorLong != null) LuxuryGradientPreset.NONE else it.gradientPreset,
+            customGradient = if (colorLong != null) it.customGradient.copy(isEnabled = false) else it.customGradient
+        )
     }
 
     fun setStrokeWidth(width: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(strokeWidth = width.coerceIn(0f, 20f)) } }
@@ -265,9 +285,12 @@ class AtharStudioViewModel : ViewModel() {
     fun setShadowDx(dx: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(shadowDx = dx.coerceIn(-30f, 30f)) } }
     fun setShadowDy(dy: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(shadowDy = dy.coerceIn(-30f, 40f)) } }
     fun setShadowColor(colorLong: Long) = history.pushActiveLayerHistory { it.copy(shadowColorLong = colorLong) }
-    fun setLetterSpacing(spacing: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(letterSpacing = spacing.coerceIn(-0.05f, 0.35f)) } }
+    fun setLetterSpacing(spacing: Float, context: Context? = null) {
+        history.markSliderChange()
+        history.updateActiveLayer { it.copy(letterSpacing = spacing.coerceIn(-0.05f, 0.35f)).withTypographyRefresh(context) }
+    }
     fun setTextOpacity(opacity: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(textOpacity = opacity.coerceIn(0.1f, 1.0f)) } }
-    fun toggleBold() = history.pushActiveLayerHistory { it.copy(isBold = !it.isBold) }
+    fun toggleBold(context: Context? = null) = history.pushActiveLayerHistory { it.copy(isBold = !it.isBold).withTypographyRefresh(context) }
     fun toggleItalic() = history.pushActiveLayerHistory { it.copy(isItalic = !it.isItalic) }
     fun toggleUnderline() = history.pushActiveLayerHistory { it.copy(isUnderline = !it.isUnderline) }
     fun toggleLock() = history.updateActiveLayer { it.copy(isLocked = !it.isLocked) }
@@ -292,11 +315,20 @@ class AtharStudioViewModel : ViewModel() {
     fun setGlassBackdropOpacity(opacity: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(glassBackdropOpacity = opacity.coerceIn(0.1f, 0.98f)) } }
     fun setGlassBackdropCornerRadius(radius: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(glassBackdropCornerRadius = radius.coerceIn(4f, 48f)) } }
     fun setGlassBackdropPadding(padding: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(glassBackdropPadding = padding.coerceIn(8f, 56f)) } }
-    fun setFontSize(size: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(fontSize = size.coerceIn(6f, 100f)) } }
+    fun setFontSize(size: Float, context: Context? = null) {
+        history.markSliderChange()
+        history.updateActiveLayer { it.copy(fontSize = size.coerceIn(6f, 100f)).withTypographyRefresh(context) }
+    }
     fun setBlendMode(mode: LayerBlendMode) = history.pushActiveLayerHistory { it.copy(blendMode = mode) }
     fun toggleCurvedText(enabled: Boolean) = history.pushActiveLayerHistory { it.copy(isCurved = enabled) }
     fun setCurveAngle(angle: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(curveAngle = angle.coerceIn(-180f, 180f)) } }
-    fun setLuxuryGradient(preset: LuxuryGradientPreset) = history.pushActiveLayerHistory { it.copy(gradientPreset = preset, customTextColorLong = null) }
+    fun setLuxuryGradient(preset: LuxuryGradientPreset) = history.pushActiveLayerHistory {
+        it.copy(
+            gradientPreset = preset,
+            customTextColorLong = null,
+            customGradient = it.customGradient.copy(isEnabled = false)
+        )
+    }
     fun setGradientAngle(angle: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(gradientAngle = angle % 360f) } }
     fun setGradientRadial(isRadial: Boolean) = history.pushActiveLayerHistory { it.copy(isRadialGradient = isRadial) }
     fun setHollowText(isHollow: Boolean) = history.pushActiveLayerHistory { it.copy(isHollowText = isHollow) }
@@ -349,9 +381,9 @@ class AtharStudioViewModel : ViewModel() {
         _exportMessage.value = "تم نسخ تنسيق الطبقة"
     }
 
-    fun pasteStyleToActiveLayer() {
+    fun pasteStyleToActiveLayer(context: Context? = null) {
         val style = copiedLayerStyle ?: return
-        history.pushActiveLayerHistory { StudioLayerTypographyOps.applyStyle(it, style) }
+        history.pushActiveLayerHistory { StudioLayerTypographyOps.applyStyle(it, style).withTypographyRefresh(context) }
         _exportMessage.value = "تم تطبيق التنسيق على الطبقة"
     }
 
@@ -741,10 +773,11 @@ class AtharStudioViewModel : ViewModel() {
         }
     }
 
-    fun setCustomFont(customFont: CustomFont?) {
+    fun setCustomFont(customFont: CustomFont?, context: Context? = null) {
         val weight = (customFont?.weightClass ?: 400).coerceIn(100, 900)
         history.pushActiveLayerHistory {
             it.copy(customFontPath = customFont?.filePath, customFontName = customFont?.name, fontWeight = weight, isBold = weight >= 700)
+                .withTypographyRefresh(context)
         }
     }
 

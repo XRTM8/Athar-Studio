@@ -131,7 +131,8 @@ fun TypographyPanel(
             onToggleUnderline = onToggleUnderline,
             onTextAlignChange = onTextAlignChange,
             onJustifyLines = onJustifyLines,
-            onAutoBalanceBlock = onAutoBalanceBlock
+            onAutoBalanceBlock = onAutoBalanceBlock,
+            paragraphBalanceMode = state.activeLayer.paragraphBalanceMode
         )
 
         Spacer(modifier = Modifier.height(10.dp))

@@ -1,5 +1,6 @@
 package app.xrtm8.athar.ui.panels.typography
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,13 +14,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.xrtm8.athar.model.ParagraphBalanceMode
 import app.xrtm8.athar.model.TextAlignOption
 import app.xrtm8.athar.ui.theme.*
 
@@ -36,8 +40,10 @@ fun TypographyFormattingRow(
     onTextAlignChange: (TextAlignOption) -> Unit,
     onJustifyLines: () -> Unit,
     onAutoBalanceBlock: (() -> Unit)? = null,
+    paragraphBalanceMode: ParagraphBalanceMode = ParagraphBalanceMode.NONE,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val isAmoledWhite = LocalAmoledWhite.current
     val chipBg = if (isAmoledWhite) WhiteSurfaceElevated else GlassSurface
@@ -47,35 +53,46 @@ fun TypographyFormattingRow(
     val subtleIcon = if (isAmoledWhite) DarkTextSubtle else SubtleGray
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Equal-Width Arabic Paragraph Justification Button (if multiline)
-        if (hasMultiline) {
-            Button(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        // Equal-Width Arabic Paragraph Justification Button (always visible)
+        val isJustifyActive = hasMultiline && paragraphBalanceMode == ParagraphBalanceMode.JUSTIFY
+        Button(
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (hasMultiline) {
                     onJustifyLines()
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = chipBg),
-                shape = RoundedCornerShape(10.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, CherryAccent.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth().height(38.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.FormatAlignJustify,
-                    contentDescription = null,
-                    tint = CherryAccent,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "موازنة أطوال الأسطر بالتساوي (كشيدة متزنة)",
-                    color = primaryText,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
+                } else {
+                    Toast.makeText(context, "أضف سطراً جديداً (Enter) لتفعيل موازنة أطوال الأسطر", Toast.LENGTH_SHORT).show()
+                }
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (isJustifyActive) CherryAccent else chipBg
+            ),
+            shape = RoundedCornerShape(10.dp),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                if (isJustifyActive) CherryAccent else CherryAccent.copy(alpha = 0.5f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(38.dp)
+                .alpha(if (hasMultiline) 1f else 0.55f)
+        ) {
+            Icon(
+                imageVector = Icons.Default.FormatAlignJustify,
+                contentDescription = null,
+                tint = if (isJustifyActive) PureWhite else CherryAccent,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "موازنة أطوال الأسطر بالتساوي (كشيدة متزنة)",
+                color = if (isJustifyActive) PureWhite else primaryText,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Styling Chips: Bold, Italic, Underline + Paragraph Flow (Right/Center/Left)
         Row(
@@ -183,17 +200,27 @@ fun TypographyFormattingRow(
             }
         }
 
-        if (onAutoBalanceBlock != null && hasMultiline) {
+        if (onAutoBalanceBlock != null) {
+            val isBalanceActive = hasMultiline && paragraphBalanceMode == ParagraphBalanceMode.BALANCE
             Spacer(modifier = Modifier.height(8.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .alpha(if (hasMultiline) 1f else 0.55f)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(chipBg)
-                    .border(0.5.dp, CherryAccent.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                    .background(if (isBalanceActive) CherryAccent else chipBg)
+                    .border(
+                        0.5.dp,
+                        if (isBalanceActive) CherryAccent else CherryAccent.copy(alpha = 0.5f),
+                        RoundedCornerShape(8.dp)
+                    )
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onAutoBalanceBlock()
+                        if (hasMultiline) {
+                            onAutoBalanceBlock()
+                        } else {
+                            Toast.makeText(context, "أضف سطراً جديداً (Enter) لتفعيل محاذاة الأسطر بالمد", Toast.LENGTH_SHORT).show()
+                        }
                     }
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
@@ -205,12 +232,12 @@ fun TypographyFormattingRow(
                     Icon(
                         imageVector = Icons.Default.FormatAlignJustify,
                         contentDescription = "محاذاة الأسطر بالمد",
-                        tint = CherryAccent,
+                        tint = if (isBalanceActive) PureWhite else CherryAccent,
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
                         text = "محاذاة الأسطر بالمد (ميزان الفقرة)",
-                        color = CherryAccent,
+                        color = if (isBalanceActive) PureWhite else CherryAccent,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )

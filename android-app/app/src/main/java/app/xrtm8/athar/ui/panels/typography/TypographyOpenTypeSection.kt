@@ -43,20 +43,21 @@ fun TypographyOpenTypeSection(
     supportedFeatures: Set<String>? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
     fun isSupported(tag: String): Boolean = supportedFeatures == null || tag in supportedFeatures
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(StudioSurface)
-            .border(0.5.dp, GlassBorder, RoundedCornerShape(14.dp))
+            .background(colors.surface)
+            .border(0.5.dp, colors.border, RoundedCornerShape(14.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = "خصائص الخط المتقدمة (OpenType Engine)",
-            color = PureWhite,
+            text = "خصائص الخط المتقدمة (OpenType)",
+            color = colors.textPrimary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )
@@ -64,7 +65,7 @@ fun TypographyOpenTypeSection(
         if (supportedFeatures != null && supportedFeatures.isEmpty()) {
             Text(
                 text = "هذا الخط لا يتضمن تشكيلات OpenType بديلة إضافية.",
-                color = SubtleGray,
+                color = colors.textMuted,
                 fontSize = 10.sp
             )
         }
@@ -73,7 +74,7 @@ fun TypographyOpenTypeSection(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = "المحارف والتشكيلات البديلة (Stylistic Sets)",
-                color = MutedWhite,
+                color = colors.textSecondary,
                 fontSize = 11.sp
             )
             Row(
@@ -193,7 +194,7 @@ fun TypographyOpenTypeSection(
 
         // 3. Word Spacing Slider
         StudioSlider(
-            title = "تباعد الكلمات (Word Spacing)",
+            title = "تباعد الكلمات",
             value = wordSpacing,
             range = -10f..40f,
             onValueChange = onWordSpacingChange,
