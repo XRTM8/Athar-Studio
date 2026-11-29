@@ -77,6 +77,41 @@ class AtharFontSystemTest {
     }
 
     @Test
+    fun openSourceNaskhFontsAndBoldWeightsVerified() {
+        val assetsDir = resolveAssetsDir()
+
+        val amiriReg = SfntFontParser.parse(File(assetsDir, ArabicFontFamily.AMIRI.assetPathForWeight(400)).readBytes())!!
+        assertEquals(400, amiriReg.weightClass)
+        val amiriBold = SfntFontParser.parse(File(assetsDir, ArabicFontFamily.AMIRI.assetPathForWeight(700)).readBytes())!!
+        assertEquals(700, amiriBold.weightClass)
+
+        val scheherazadeReg = SfntFontParser.parse(File(assetsDir, ArabicFontFamily.SCHEHERAZADE_NEW.assetPathForWeight(400)).readBytes())!!
+        assertEquals(400, scheherazadeReg.weightClass)
+        val scheherazadeBold = SfntFontParser.parse(File(assetsDir, ArabicFontFamily.SCHEHERAZADE_NEW.assetPathForWeight(700)).readBytes())!!
+        assertEquals(700, scheherazadeBold.weightClass)
+
+        val lateefReg = SfntFontParser.parse(File(assetsDir, ArabicFontFamily.LATEEF.assetPathForWeight(400)).readBytes())!!
+        assertEquals(400, lateefReg.weightClass)
+        val lateefBold = SfntFontParser.parse(File(assetsDir, ArabicFontFamily.LATEEF.assetPathForWeight(700)).readBytes())!!
+        assertEquals(700, lateefBold.weightClass)
+
+        val mirzaReg = SfntFontParser.parse(File(assetsDir, ArabicFontFamily.MIRZA.assetPathForWeight(400)).readBytes())!!
+        assertEquals(400, mirzaReg.weightClass)
+        val mirzaBold = SfntFontParser.parse(File(assetsDir, ArabicFontFamily.MIRZA.assetPathForWeight(700)).readBytes())!!
+        assertEquals(700, mirzaBold.weightClass)
+
+        val alkalami = SfntFontParser.parse(File(assetsDir, ArabicFontFamily.ALKALAMI.assetPath).readBytes())!!
+        assertEquals(400, alkalami.weightClass)
+        assertTrue(alkalami.supportsArabic)
+
+        val katibeh = SfntFontParser.parse(File(assetsDir, ArabicFontFamily.KATIBEH.assetPath).readBytes())!!
+        assertEquals(400, katibeh.weightClass)
+        assertTrue(katibeh.supportsArabic)
+
+        assertTrue(ArabicFontFamily.NOTO_NASKH_ARABIC.hasRealWeight(700))
+    }
+
+    @Test
     fun sfntParserParsesCffOtfAndInfersSubfamilyWeightAndArabicCoverage() {
         val syntheticOtf = buildMinimalSfnt(
             sfntTag = 0x4F54544F, // OTTO (CFF OTF)

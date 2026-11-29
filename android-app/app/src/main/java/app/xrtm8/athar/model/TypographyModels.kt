@@ -25,19 +25,67 @@ enum class ArabicFontFamily(
     AMIRI(
         fontName = "نسخ أميري",
         category = "كلاسيكي",
-        assetPath = "fonts/amiri.ttf",
+        assetPath = "fonts/amiri_regular.ttf",
         specimen = "أَثَــرٌ جَمِيل",
         cssFamilyName = "Amiri",
-        supportedWeights = listOf(700),
+        supportedWeights = listOf(400, 700),
+        staticWeightAssets = mapOf(
+            400 to "fonts/amiri_regular.ttf",
+            700 to "fonts/amiri.ttf"
+        ),
         supportedOpenTypeFeatures = setOf("ss01", "ss02", "ss03", "ss04", "ss05", "ss06")
     ),
     SCHEHERAZADE_NEW(
         fontName = "شهرزاد نسخ",
         category = "كلاسيكي",
-        assetPath = "fonts/scheherazade_new.ttf",
+        assetPath = "fonts/scheherazade_new_regular.ttf",
         specimen = "أَثَـرٌ شَهْرَازَاد",
         cssFamilyName = "Scheherazade New",
-        supportedWeights = listOf(700)
+        supportedWeights = listOf(400, 700),
+        staticWeightAssets = mapOf(
+            400 to "fonts/scheherazade_new_regular.ttf",
+            700 to "fonts/scheherazade_new.ttf"
+        )
+    ),
+    LATEEF(
+        fontName = "لطيف نسخ",
+        category = "كلاسيكي",
+        assetPath = "fonts/lateef.ttf",
+        specimen = "أَثَــرٌ لَطِيف",
+        cssFamilyName = "Lateef",
+        supportedWeights = listOf(400, 700),
+        staticWeightAssets = mapOf(
+            400 to "fonts/lateef.ttf",
+            700 to "fonts/lateef_bold.ttf"
+        )
+    ),
+    MIRZA(
+        fontName = "ميرزا نسخ حديث",
+        category = "كلاسيكي",
+        assetPath = "fonts/mirza.ttf",
+        specimen = "أَثَــرٌ عَصْرِي",
+        cssFamilyName = "Mirza",
+        supportedWeights = listOf(400, 700),
+        staticWeightAssets = mapOf(
+            400 to "fonts/mirza.ttf",
+            700 to "fonts/mirza_bold.ttf"
+        )
+    ),
+    ALKALAMI(
+        fontName = "القلمي نسخ",
+        category = "كلاسيكي",
+        assetPath = "fonts/alkalami.ttf",
+        specimen = "أَثَــرٌ قَلَمِي",
+        cssFamilyName = "Alkalami",
+        supportedWeights = listOf(400)
+    ),
+    KATIBEH(
+        fontName = "كتيبة نسخ",
+        category = "كلاسيكي",
+        assetPath = "fonts/katibeh.ttf",
+        specimen = "أَثَــرٌ كَتِيبَة",
+        cssFamilyName = "Katibeh",
+        supportedWeights = listOf(400)
     ),
     EL_MESSIRI(
         fontName = "المسيري",
