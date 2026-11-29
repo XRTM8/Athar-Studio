@@ -69,6 +69,12 @@ class AtharUpdateManager(private val context: Context) {
 
             return assets.first().downloadUrl
         }
+
+        internal fun buildFallbackApkUrl(tagName: String): String =
+            "$REPO_URL/releases/latest/download/athar-$tagName-universal.apk"
+
+        internal fun isUpgradeVersionCode(archiveVersionCode: Long, installedVersionCode: Long): Boolean =
+            archiveVersionCode > installedVersionCode
     }
 
     private val _updateState = MutableStateFlow<UpdateInfo?>(null)
@@ -186,7 +192,7 @@ class AtharUpdateManager(private val context: Context) {
                             latestVersionName = cleanTag,
                             latestVersionCode = 0,
                             releaseNotes = "إصدار جديد متوفر على GitHub",
-                            downloadUrl = "$REPO_URL/releases/latest/download/athar-$tagName.apk",
+                            downloadUrl = buildFallbackApkUrl(tagName),
                             isMandatory = false
                         )
                         _updateState.value = updateInfo
@@ -334,6 +340,10 @@ class AtharUpdateManager(private val context: Context) {
         if (archiveInfo.packageName != context.packageName) return false
 
         val installedInfo = runCatching { pm.getPackageInfo(context.packageName, flags) }.getOrNull() ?: return false
+        val archiveCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) archiveInfo.longVersionCode else archiveInfo.versionCode.toLong()
+        val installedCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) installedInfo.longVersionCode else installedInfo.versionCode.toLong()
+        if (!isUpgradeVersionCode(archiveCode, installedCode)) return false
+
         val installedDigests = extractSigningSha256Digests(installedInfo)
         val archiveDigests = extractSigningSha256Digests(archiveInfo)
         if (installedDigests.isEmpty() || archiveDigests.isEmpty()) return false

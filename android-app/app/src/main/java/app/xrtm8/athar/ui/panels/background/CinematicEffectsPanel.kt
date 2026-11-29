@@ -142,6 +142,8 @@ fun CinematicEffectsPanel(
                 title = "قوة التوهج (Glow)",
                 value = glowState.glow,
                 valueRange = 0f..100f,
+                step = 2f,
+                defaultValue = 0f,
                 valueDisplay = "${glowState.glow.toInt()}",
                 onValueChange = onGlowChange,
                 onValueChangeFinished = onSliderChangeFinished
@@ -152,6 +154,8 @@ fun CinematicEffectsPanel(
                     title = "نطاق الإضاءة (Range)",
                     value = glowState.range,
                     valueRange = 10f..100f,
+                    step = 2f,
+                    defaultValue = 70f,
                     valueDisplay = "${glowState.range.toInt()}",
                     onValueChange = onRangeChange,
                     onValueChangeFinished = onSliderChangeFinished
@@ -161,6 +165,8 @@ fun CinematicEffectsPanel(
                     title = "امتداد السحب (Spread)",
                     value = glowState.spread,
                     valueRange = 10f..100f,
+                    step = 2f,
+                    defaultValue = 65f,
                     valueDisplay = "${glowState.spread.toInt()}",
                     onValueChange = onSpreadChange,
                     onValueChangeFinished = onSliderChangeFinished
@@ -170,6 +176,8 @@ fun CinematicEffectsPanel(
                     title = "دفء الضوء الذهبي (Warmth)",
                     value = glowState.warmth,
                     valueRange = 0f..100f,
+                    step = 2f,
+                    defaultValue = 70f,
                     valueDisplay = "${glowState.warmth.toInt()}",
                     onValueChange = onWarmthChange,
                     onValueChangeFinished = onSliderChangeFinished
@@ -216,6 +224,8 @@ fun CinematicEffectsPanel(
                 title = "كثافة الحبيبات (Grain)",
                 value = grainState.grain,
                 valueRange = 0f..100f,
+                step = 2f,
+                defaultValue = 0f,
                 valueDisplay = "${grainState.grain.toInt()}",
                 onValueChange = onGrainChange,
                 onValueChangeFinished = onSliderChangeFinished
@@ -226,6 +236,8 @@ fun CinematicEffectsPanel(
                     title = "حجم الحبيبات (Size)",
                     value = grainState.size,
                     valueRange = 10f..100f,
+                    step = 2f,
+                    defaultValue = 47f,
                     valueDisplay = "${grainState.size.toInt()}",
                     onValueChange = onGrainSizeChange,
                     onValueChangeFinished = onSliderChangeFinished
@@ -235,6 +247,8 @@ fun CinematicEffectsPanel(
                     title = "خشونة وتنوع الحبيبات (Roughness)",
                     value = grainState.roughness,
                     valueRange = 10f..100f,
+                    step = 2f,
+                    defaultValue = 50f,
                     valueDisplay = "${grainState.roughness.toInt()}",
                     onValueChange = onGrainRoughnessChange,
                     onValueChangeFinished = onSliderChangeFinished

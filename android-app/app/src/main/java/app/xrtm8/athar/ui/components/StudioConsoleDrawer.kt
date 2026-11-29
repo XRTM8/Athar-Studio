@@ -29,12 +29,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.UnfoldLess
+import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +90,7 @@ fun StudioConsoleDrawer(
     val closeTint = if (isAmoledWhite) DarkTextSubtle else SubtleGray
     val extractedPalette by viewModel.extractedPalette.collectAsState()
     val customFonts by viewModel.customFonts.collectAsState()
+    var isTallDrawer by remember { mutableStateOf(false) }
 
     AnimatedVisibility(
         visible = isPanelExpanded,
@@ -103,16 +109,17 @@ fun StudioConsoleDrawer(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 295.dp)
+                    .heightIn(max = if (isTallDrawer) 410.dp else 295.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                // Panel Header with close button
+                // Panel Header with expand & close buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val currentTabItem = STUDIO_DOCK_TABS.getOrNull(selectedTab)
+                    val isShapeSelected = selectedTab == 0 && canvasState.activeLayer.shapeConfig.isShape
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (currentTabItem != null) {
                             Icon(
@@ -123,7 +130,7 @@ fun StudioConsoleDrawer(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = currentTabItem.title,
+                                text = if (isShapeSelected) "خصائص الشكل" else currentTabItem.title,
                                 color = titleColor,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold
@@ -131,18 +138,34 @@ fun StudioConsoleDrawer(
                         }
                     }
 
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onClosePanel()
-                        },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = "إغلاق",
-                            tint = closeTint
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                isTallDrawer = !isTallDrawer
+                            },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isTallDrawer) Icons.Default.UnfoldLess else Icons.Default.UnfoldMore,
+                                contentDescription = if (isTallDrawer) "تصغير اللوحة" else "توسيع اللوحة",
+                                tint = closeTint,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onClosePanel()
+                            },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = "إغلاق",
+                                tint = closeTint
+                            )
+                        }
                     }
                 }
 
@@ -182,6 +205,7 @@ fun StudioConsoleDrawer(
                             onToggleSwash = { viewModel.toggleSwash(it) },
                             onToggleDiscretionaryLigatures = { viewModel.toggleDiscretionaryLigatures(it) },
                             onWordSpacingChange = { viewModel.setWordSpacing(it) },
+                            onUpdateShape = { viewModel.updateActiveShape(it) },
                             onSliderChangeFinished = { viewModel.commitHistoryCheckpoint() }
                         )
 

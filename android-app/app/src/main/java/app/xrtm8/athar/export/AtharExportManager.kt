@@ -30,6 +30,26 @@ import kotlinx.coroutines.withContext
  */
 object AtharExportManager {
 
+    private const val MAX_EXPORT_PIXELS = 17_000_000L
+    private const val MAX_EXPORT_EDGE_PX = 4320
+
+    internal fun computeBoundedDimensions(requestedWidth: Int, aspectRatio: Float): Pair<Int, Int> {
+        val safeRatio = aspectRatio.coerceIn(0.25f, 4.0f)
+        var w = requestedWidth.coerceIn(360, MAX_EXPORT_EDGE_PX)
+        var h = (w / safeRatio).toInt().coerceAtLeast(360)
+        if (h > MAX_EXPORT_EDGE_PX) {
+            h = MAX_EXPORT_EDGE_PX
+            w = (h * safeRatio).toInt().coerceAtLeast(360)
+        }
+        val pixels = w.toLong() * h.toLong()
+        if (pixels > MAX_EXPORT_PIXELS) {
+            val scale = kotlin.math.sqrt(MAX_EXPORT_PIXELS.toDouble() / pixels.toDouble())
+            w = (w * scale).toInt().coerceAtLeast(360)
+            h = (h * scale).toInt().coerceAtLeast(360)
+        }
+        return w to h
+    }
+
     suspend fun exportDesign(
         context: Context,
         state: CanvasState,
@@ -42,7 +62,9 @@ object AtharExportManager {
         customWidthPx: Int? = null
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
-            val width = (customWidthPx ?: resolution.width).coerceIn(360, 4320)
+            val requestedWidth = (customWidthPx ?: resolution.width).coerceIn(360, MAX_EXPORT_EDGE_PX)
+            val ratio = state.aspectRatio.ratio ?: (9f / 16f)
+            val (width, height) = computeBoundedDimensions(requestedWidth, ratio)
             val effectiveTransparent = isTransparent || state.isTransparentBg
             val effectiveFormat = if (effectiveTransparent && format == ExportImageFormat.JPEG) ExportImageFormat.PNG else format
             val bitmap = renderDesign(context, state, width, effectiveTransparent)
@@ -73,10 +95,12 @@ object AtharExportManager {
             val successMsg = if (effectiveTransparent && isStickerTrimmed) {
                 "تم تصدير الملصق الشفاف بنجاح (${effectiveFormat.label})"
             } else {
-                "تم حفظ التصميم في المعرض بنجاح (${width}px • ${effectiveFormat.label})"
+                "تم حفظ التصميم في المعرض بنجاح (${width}×${height} • ${effectiveFormat.label})"
             }
 
             Result.success(successMsg)
+        } catch (oom: OutOfMemoryError) {
+            Result.failure(Exception("الذاكرة غير كافية لهذه الدقة، جرّب دقة أقل (2K أو 1080p)", oom))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -95,14 +119,15 @@ object AtharExportManager {
     ): Result<String> = AtharSvgExporter.exportSvg(context, state, onShareRequested)
 
     internal fun renderDesign(context: Context, state: CanvasState, width: Int, transparent: Boolean): Bitmap {
-        val height = (width / (state.aspectRatio.ratio ?: (9f / 16f))).toInt()
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val ratio = state.aspectRatio.ratio ?: (9f / 16f)
+        val (boundedW, boundedH) = computeBoundedDimensions(width, ratio)
+        val bitmap = Bitmap.createBitmap(boundedW, boundedH, Bitmap.Config.ARGB_8888)
         try {
             val canvas = Canvas(bitmap)
-            if (!transparent) drawBackground(context, canvas, state, width, height)
-            drawLayers(context, canvas, state.layers, width, height)
+            if (!transparent) drawBackground(context, canvas, state, boundedW, boundedH)
+            drawLayers(context, canvas, state.layers, boundedW, boundedH)
             return bitmap
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             bitmap.recycle()
             throw e
         }

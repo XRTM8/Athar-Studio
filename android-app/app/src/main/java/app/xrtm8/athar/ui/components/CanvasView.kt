@@ -29,6 +29,8 @@ fun CanvasView(
     onSelectLayer: ((String) -> Unit)? = null,
     onSelectCollageCell: ((String) -> Unit)? = null,
     onDoubleTap: (() -> Unit)? = null,
+    onDoubleTapShape: (() -> Unit)? = null,
+    onLockedInteraction: (() -> Unit)? = null,
     onPickCollageCellPhoto: ((String) -> Unit)? = null,
     onToggleFramingMode: ((Boolean) -> Unit)? = null,
     onResetCollageCellFraming: ((String) -> Unit)? = null
@@ -188,12 +190,23 @@ fun CanvasView(
                                 val hit = CanvasHitTester.findHitLayer(context, offset.x, offset.y, canvasW, canvasH, st, density)
                                 if (hit != null) {
                                     onSelectLayer?.invoke(hit.id)
-                                    if (!hit.isLocked) onDoubleTap?.invoke()
-                                } else if (!st.isLocked) {
+                                    if (hit.isLocked) {
+                                        onLockedInteraction?.invoke()
+                                    } else if (hit.shapeConfig.isShape) {
+                                        onDoubleTapShape?.invoke()
+                                    } else {
+                                        onDoubleTap?.invoke()
+                                    }
+                                } else if (st.isLocked) {
+                                    onLockedInteraction?.invoke()
+                                } else if (st.activeLayer.shapeConfig.isShape) {
+                                    onDoubleTapShape?.invoke()
+                                } else {
                                     onDoubleTap?.invoke()
                                 }
                             }
                         },
+                        onLockedAttempt = { onLockedInteraction?.invoke() },
                         onHoldBeforeAfter = { holding ->
                             val st = currentState
                             if (holding && (bitmaps.rawBitmap != null || st.solidBgColorLong != null || st.collageState.isEnabled)) {
@@ -240,7 +253,7 @@ fun CanvasView(
                             canvasW, canvasH, density, paints
                         )
                     }
-                    if (!state.layers.any { it.isVisible && it.displayText.isNotBlank() } && !effectiveFramingMode) {
+                    if (!state.layers.any { it.isVisible && (it.displayText.isNotBlank() || it.shapeConfig.isShape) } && !effectiveFramingMode) {
                         CanvasLayerTextRenderer.drawEmptyPrompt(native, context, canvasW, canvasH, density, isAmoledWhite, paints)
                     }
                 }

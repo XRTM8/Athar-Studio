@@ -227,6 +227,7 @@ fun FilmPresetSwatchStrip(
                 value = filmPresetIntensity.coerceIn(0f, 1.5f) * 100f,
                 valueRange = 0f..150f,
                 step = 5f,
+                defaultValue = 100f,
                 valueDisplay = "${(filmPresetIntensity.coerceIn(0f, 1.5f) * 100f).toInt()}%",
                 onValueChange = { onFilmPresetIntensityChange((it / 100f).coerceIn(0f, 1.5f)) },
                 onValueChangeFinished = onSliderChangeFinished

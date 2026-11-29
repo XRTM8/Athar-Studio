@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.xrtm8.athar.model.ColorMixChannel
 import app.xrtm8.athar.model.ColorMixState
+import app.xrtm8.athar.ui.components.StudioSlider
 import app.xrtm8.athar.ui.theme.*
 
 @Composable
@@ -36,6 +37,7 @@ fun ColorMixPanel(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
     var selectedChannel by remember { mutableStateOf(ColorMixChannel.RED) }
     val adj = state.getAdjustment(selectedChannel)
 
@@ -60,10 +62,10 @@ fun ColorMixPanel(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(if (isSelected) StudioSurfaceElevated else Color.Transparent)
+                        .background(if (isSelected) colors.elevated else Color.Transparent)
                         .border(
                             width = if (isSelected) 2.dp else if (hasAdj) 1.dp else 0.dp,
-                            color = if (isSelected) BurgundyAccent else if (hasAdj) swatchColor.copy(alpha = 0.6f) else Color.Transparent,
+                            color = if (isSelected) colors.accentFill else if (hasAdj) swatchColor.copy(alpha = 0.6f) else Color.Transparent,
                             shape = CircleShape
                         )
                         .clickable {
@@ -100,7 +102,7 @@ fun ColorMixPanel(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "قناة اللون: ${selectedChannel.labelAr}",
-                    color = PureWhite,
+                    color = colors.textPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -116,8 +118,8 @@ fun ColorMixPanel(
                     },
                     label = { Text(if (isIsolated) "معزول ✓" else "عزل اللون", fontSize = 11.sp) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = BurgundyAccent,
-                        selectedLabelColor = PureWhite
+                        selectedContainerColor = colors.accentFill,
+                        selectedLabelColor = colors.onAccent
                     )
                 )
 
@@ -130,8 +132,8 @@ fun ColorMixPanel(
                     },
                     label = { Text(if (isMonochrome) "أحادي ✓" else "لون موحد", fontSize = 11.sp) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = BurgundyAccent,
-                        selectedLabelColor = PureWhite
+                        selectedContainerColor = colors.accentFill,
+                        selectedLabelColor = colors.onAccent
                     )
                 )
             }
@@ -140,31 +142,37 @@ fun ColorMixPanel(
         Spacer(modifier = Modifier.height(10.dp))
 
         // 1. Hue Shift Slider (-50 .. +50)
-        ColorMixSlider(
+        StudioSlider(
             title = "تدرج اللون (Hue)",
             value = adj.hueShift,
             valueRange = -50f..50f,
-            unit = "°",
+            step = 1f,
+            defaultValue = 0f,
+            valueDisplay = "${if (adj.hueShift > 0) "+" else ""}${adj.hueShift.toInt()}°",
             onValueChange = { onChannelAdjust(selectedChannel, it, adj.satShift, adj.lumShift) },
             onValueChangeFinished = onSliderChangeFinished
         )
 
         // 2. Saturation Slider (-100 .. +100)
-        ColorMixSlider(
+        StudioSlider(
             title = "تشبع اللون (Saturation)",
             value = adj.satShift,
             valueRange = -100f..100f,
-            unit = "%",
+            step = 2f,
+            defaultValue = 0f,
+            valueDisplay = "${if (adj.satShift > 0) "+" else ""}${adj.satShift.toInt()}%",
             onValueChange = { onChannelAdjust(selectedChannel, adj.hueShift, it, adj.lumShift) },
             onValueChangeFinished = onSliderChangeFinished
         )
 
         // 3. Luminance Slider (-100 .. +100)
-        ColorMixSlider(
+        StudioSlider(
             title = "إضاءة اللون (Luminance)",
             value = adj.lumShift,
             valueRange = -100f..100f,
-            unit = "%",
+            step = 2f,
+            defaultValue = 0f,
+            valueDisplay = "${if (adj.lumShift > 0) "+" else ""}${adj.lumShift.toInt()}%",
             onValueChange = { onChannelAdjust(selectedChannel, adj.hueShift, adj.satShift, it) },
             onValueChangeFinished = onSliderChangeFinished
         )
@@ -184,9 +192,9 @@ fun ColorMixPanel(
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
             ) {
-                Icon(Icons.Default.RestartAlt, contentDescription = null, tint = MutedWhite, modifier = Modifier.size(14.dp))
+                Icon(Icons.Default.RestartAlt, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(14.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("إعادة ضبط القناة", color = MutedWhite, fontSize = 11.sp)
+                Text("إعادة ضبط القناة", color = colors.textSecondary, fontSize = 11.sp)
             }
 
             TextButton(
@@ -196,45 +204,8 @@ fun ColorMixPanel(
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
             ) {
-                Text("إعادة ضبط كل الألوان", color = BurgundyAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("إعادة ضبط كل الألوان", color = colors.accentInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-    }
-}
-
-@Composable
-private fun ColorMixSlider(
-    title: String,
-    value: Float,
-    valueRange: ClosedFloatingPointRange<Float>,
-    unit: String,
-    onValueChange: (Float) -> Unit,
-    onValueChangeFinished: (() -> Unit)? = null
-) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(text = title, color = MutedWhite, fontSize = 11.5.sp)
-            Text(
-                text = "${if (value > 0) "+" else ""}${value.toInt()}$unit",
-                color = PureWhite,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            onValueChangeFinished = onValueChangeFinished,
-            valueRange = valueRange,
-            colors = SliderDefaults.colors(
-                thumbColor = BurgundyAccent,
-                activeTrackColor = BurgundyAccent,
-                inactiveTrackColor = StudioSurfaceElevated
-            ),
-            modifier = Modifier.height(28.dp)
-        )
     }
 }

@@ -75,6 +75,7 @@ fun PhotoAdjustmentsPanel(
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
 
     Column(modifier = modifier.fillMaxWidth()) {
         // Blur Slider
@@ -85,6 +86,7 @@ fun PhotoAdjustmentsPanel(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = 0f..30f,
             step = 1f,
+            defaultValue = 0f,
             valueDisplay = "${((state.backgroundBlur / 30f) * 100).toInt()}%",
             icon = Icons.Default.BlurOn
         )
@@ -104,6 +106,7 @@ fun PhotoAdjustmentsPanel(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = 0f..1f,
             step = 0.02f,
+            defaultValue = 0f,
             valueDisplay = "${(fluted.intensity * 100).toInt()}%",
             icon = Icons.Default.ViewColumn
         )
@@ -114,8 +117,8 @@ fun PhotoAdjustmentsPanel(
                     .fillMaxWidth()
                     .padding(top = 2.dp, bottom = 6.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(GlassSurface)
-                    .border(0.5.dp, GlassBorder, RoundedCornerShape(12.dp))
+                    .background(colors.surface)
+                    .border(0.5.dp, colors.border, RoundedCornerShape(12.dp))
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
                 Row(
@@ -123,10 +126,10 @@ fun PhotoAdjustmentsPanel(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "تخصيص الزجاج المضلّع", color = PureWhite, fontSize = 11.sp)
+                    Text(text = "تخصيص الزجاج المضلّع", color = colors.textPrimary, fontSize = 11.sp)
                     Text(
                         text = "إخفاء",
-                        color = MutedWhite,
+                        color = colors.textSecondary,
                         fontSize = 10.sp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
@@ -151,15 +154,15 @@ fun PhotoAdjustmentsPanel(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(GlassSurface)
-                                .border(0.5.dp, GlassBorder, RoundedCornerShape(8.dp))
+                                .background(colors.elevated)
+                                .border(0.5.dp, colors.border, RoundedCornerShape(8.dp))
                                 .clickable {
                                     onFlutedGlassChange(preset)
                                     onSliderChangeFinished?.invoke()
                                 }
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
-                            Text(text = label, color = PureWhite, fontSize = 10.sp)
+                            Text(text = label, color = colors.textPrimary, fontSize = 10.sp)
                         }
                     }
                 }
@@ -170,6 +173,7 @@ fun PhotoAdjustmentsPanel(
                     onValueChangeFinished = onSliderChangeFinished,
                     valueRange = 8f..80f,
                     step = 2f,
+                    defaultValue = 28f,
                     valueDisplay = "${fluted.ribCount}",
                     icon = Icons.Default.Tune
                 )
@@ -180,6 +184,7 @@ fun PhotoAdjustmentsPanel(
                     onValueChangeFinished = onSliderChangeFinished,
                     valueRange = 0f..1f,
                     step = 0.05f,
+                    defaultValue = 0.55f,
                     valueDisplay = "${(fluted.specular * 100).toInt()}%",
                     icon = Icons.Default.AutoAwesome
                 )
@@ -190,6 +195,7 @@ fun PhotoAdjustmentsPanel(
                     onValueChangeFinished = onSliderChangeFinished,
                     valueRange = 0.1f..1.0f,
                     step = 0.05f,
+                    defaultValue = 1.0f,
                     valueDisplay = "${(fluted.coverage * 100).toInt()}%",
                     icon = Icons.Default.ViewColumn
                 )
@@ -208,8 +214,8 @@ fun PhotoAdjustmentsPanel(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (selected) CherryAccent.copy(alpha = 0.25f) else GlassSurface)
-                                    .border(0.5.dp, if (selected) CherryAccent else GlassBorder, RoundedCornerShape(8.dp))
+                                    .background(if (selected) colors.accentSoft else colors.elevated)
+                                    .border(0.5.dp, if (selected) colors.accentFill else colors.border, RoundedCornerShape(8.dp))
                                     .clickable {
                                         onFlutedGlassChange(fluted.copy(coverageFromStart = fromStart))
                                         onSliderChangeFinished?.invoke()
@@ -217,7 +223,7 @@ fun PhotoAdjustmentsPanel(
                                     .padding(vertical = 6.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(text = label, color = PureWhite, fontSize = 11.sp)
+                                Text(text = label, color = colors.textPrimary, fontSize = 11.sp)
                             }
                         }
                     }
@@ -229,6 +235,7 @@ fun PhotoAdjustmentsPanel(
                     onValueChangeFinished = onSliderChangeFinished,
                     valueRange = -45f..90f,
                     step = 5f,
+                    defaultValue = 0f,
                     valueDisplay = "${fluted.angleDegrees.toInt()}°",
                     icon = Icons.AutoMirrored.Filled.RotateRight
                 )
@@ -239,6 +246,7 @@ fun PhotoAdjustmentsPanel(
                     onValueChangeFinished = onSliderChangeFinished,
                     valueRange = 0f..1f,
                     step = 0.05f,
+                    defaultValue = 0f,
                     valueDisplay = "${(fluted.chromaticDispersion * 100).toInt()}%",
                     icon = Icons.Default.ColorLens
                 )
@@ -250,6 +258,7 @@ fun PhotoAdjustmentsPanel(
                         onValueChangeFinished = onSliderChangeFinished,
                         valueRange = 0f..1f,
                         step = 0.05f,
+                        defaultValue = 0f,
                         valueDisplay = "${(fluted.edgeSoftness * 100).toInt()}%",
                         icon = Icons.Default.BlurOn
                     )
@@ -265,7 +274,7 @@ fun PhotoAdjustmentsPanel(
             ) {
                 Text(
                     text = "تخصيص الأضلاع والزاوية ▾",
-                    color = CherryAccent,
+                    color = colors.accentInk,
                     fontSize = 10.sp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
@@ -285,6 +294,7 @@ fun PhotoAdjustmentsPanel(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = 0f..0.90f,
             step = 0.05f,
+            defaultValue = 0.25f,
             valueDisplay = "${(state.backgroundDim * 100).toInt()}%",
             icon = Icons.Default.DarkMode
         )
@@ -299,6 +309,7 @@ fun PhotoAdjustmentsPanel(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = -0.5f..0.5f,
             step = 0.05f,
+            defaultValue = 0f,
             valueDisplay = if (state.backgroundBrightness > 0f) "+${(state.backgroundBrightness * 100).toInt()}%" else "${(state.backgroundBrightness * 100).toInt()}%",
             icon = Icons.Default.Brightness6
         )
@@ -313,6 +324,7 @@ fun PhotoAdjustmentsPanel(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = 0.5f..1.8f,
             step = 0.05f,
+            defaultValue = 1.0f,
             valueDisplay = "${(state.backgroundContrast * 100).toInt()}%",
             icon = Icons.Default.Contrast
         )
@@ -327,6 +339,7 @@ fun PhotoAdjustmentsPanel(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = 0f..2.0f,
             step = 0.05f,
+            defaultValue = 1.0f,
             valueDisplay = "${(state.backgroundSaturation * 100).toInt()}%",
             icon = Icons.Default.ColorLens
         )
@@ -341,6 +354,7 @@ fun PhotoAdjustmentsPanel(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = 0f..1.0f,
             step = 0.05f,
+            defaultValue = 0f,
             valueDisplay = "${(state.backgroundVignette * 100).toInt()}%",
             icon = Icons.Default.Vignette
         )
@@ -355,6 +369,7 @@ fun PhotoAdjustmentsPanel(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = -1f..1f,
             step = 0.05f,
+            defaultValue = 0f,
             valueDisplay = if (state.backgroundHighlights > 0f) "+${(state.backgroundHighlights * 100).toInt()}" else "${(state.backgroundHighlights * 100).toInt()}",
             icon = Icons.Default.Brightness6
         )
@@ -369,6 +384,7 @@ fun PhotoAdjustmentsPanel(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = -1f..1f,
             step = 0.05f,
+            defaultValue = 0f,
             valueDisplay = if (state.backgroundShadows > 0f) "+${(state.backgroundShadows * 100).toInt()}" else "${(state.backgroundShadows * 100).toInt()}",
             icon = Icons.Default.DarkMode
         )
@@ -383,6 +399,7 @@ fun PhotoAdjustmentsPanel(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = -1f..1f,
             step = 0.05f,
+            defaultValue = 0f,
             valueDisplay = if (state.backgroundTemperature > 0f) "+${(state.backgroundTemperature * 100).toInt()}" else "${(state.backgroundTemperature * 100).toInt()}",
             icon = Icons.Default.ColorLens
         )
@@ -390,7 +407,6 @@ fun PhotoAdjustmentsPanel(
         Spacer(modifier = Modifier.height(6.dp))
 
         // Topaz-style DSP Detail & Clarity Enhancer
-        val colors = LocalAtharColors.current
         val detail = state.detailEnhancerState
         Text(
             text = "تحسين التفاصيل والوضوح (DSP):",
@@ -409,8 +425,8 @@ fun PhotoAdjustmentsPanel(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(9.dp))
-                        .background(if (isSelected) CherryAccent else colors.surface)
-                        .border(0.5.dp, if (isSelected) CherryAccent else colors.border, RoundedCornerShape(9.dp))
+                        .background(if (isSelected) colors.accentFill else colors.surface)
+                        .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(9.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onDetailEnhancerChange(detail.copy(preset = preset))
@@ -421,7 +437,7 @@ fun PhotoAdjustmentsPanel(
                 ) {
                     Text(
                         text = preset.labelAr,
-                        color = if (isSelected) PureWhite else colors.textSecondary,
+                        color = if (isSelected) colors.onAccent else colors.textSecondary,
                         fontSize = 10.5.sp
                     )
                 }
@@ -437,6 +453,7 @@ fun PhotoAdjustmentsPanel(
                     onValueChangeFinished = onSliderChangeFinished,
                     valueRange = 0f..1f,
                     step = 0.05f,
+                    defaultValue = 0.65f,
                     valueDisplay = "${(detail.intensity * 100).toInt()}%",
                     icon = Icons.Default.AutoAwesome
                 )
@@ -455,13 +472,13 @@ fun PhotoAdjustmentsPanel(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onResetAdjustments()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = GlassSurface),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surface),
                 shape = RoundedCornerShape(10.dp),
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, GlassBorder)
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, colors.border)
             ) {
-                Icon(Icons.Default.RestartAlt, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(15.dp))
+                Icon(Icons.Default.RestartAlt, contentDescription = null, tint = colors.accentInk, modifier = Modifier.size(15.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(text = "إعادة ضبط التعديلات", color = PureWhite, fontSize = 11.sp)
+                Text(text = "إعادة ضبط التعديلات", color = colors.textPrimary, fontSize = 11.sp)
             }
         }
     }

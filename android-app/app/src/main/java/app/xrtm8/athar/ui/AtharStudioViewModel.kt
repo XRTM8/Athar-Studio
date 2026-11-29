@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import app.xrtm8.athar.core.AtharPaletteExtractor
 import app.xrtm8.athar.export.AtharExportManager
 import app.xrtm8.athar.model.*
+import app.xrtm8.athar.project.AtharAppPreferences
+import app.xrtm8.athar.project.AtharAppSettings
 import app.xrtm8.athar.project.AtharProjectManager
 import app.xrtm8.athar.project.AtharProjectMeta
 import app.xrtm8.athar.typography.AtharFontManager
@@ -25,6 +27,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -54,6 +58,11 @@ class AtharStudioViewModel : ViewModel() {
     private val _isAmoledWhite = MutableStateFlow(false)
     val isAmoledWhite: StateFlow<Boolean> = _isAmoledWhite.asStateFlow()
 
+    private val _appPrefs = MutableStateFlow(AtharAppPreferences())
+    val appPrefs: StateFlow<AtharAppPreferences> = _appPrefs.asStateFlow()
+
+    private val projectIoMutex = Mutex()
+
     private val _customFonts = MutableStateFlow<List<CustomFont>>(emptyList())
     val customFonts: StateFlow<List<CustomFont>> = _customFonts.asStateFlow()
 
@@ -76,7 +85,12 @@ class AtharStudioViewModel : ViewModel() {
         runCatching {
             val sp = context.getSharedPreferences("athar_prefs", Context.MODE_PRIVATE)
             _isAmoledWhite.value = sp.getBoolean("pref_amoled_white", false)
+            _appPrefs.value = AtharAppSettings.load(context)
         }
+    }
+
+    fun refreshPreferences(context: Context) {
+        runCatching { _appPrefs.value = AtharAppSettings.load(context) }
     }
 
     fun toggleAmoledWhite(context: Context) {
@@ -293,7 +307,7 @@ class AtharStudioViewModel : ViewModel() {
     fun toggleBold(context: Context? = null) = history.pushActiveLayerHistory { it.copy(isBold = !it.isBold).withTypographyRefresh(context) }
     fun toggleItalic() = history.pushActiveLayerHistory { it.copy(isItalic = !it.isItalic) }
     fun toggleUnderline() = history.pushActiveLayerHistory { it.copy(isUnderline = !it.isUnderline) }
-    fun toggleLock() = history.updateActiveLayer { it.copy(isLocked = !it.isLocked) }
+    fun toggleLock() = history.pushActiveLayerHistory { it.copy(isLocked = !it.isLocked) }
     fun toggleGridGuides() = history.updateState(markDirty = false) { it.copy(showGridGuides = !it.showGridGuides) }
     private fun normalizeAngle180(angle: Float): Float {
         var a = angle % 360f
@@ -625,14 +639,31 @@ class AtharStudioViewModel : ViewModel() {
 
     fun createNewProject(aspectRatio: CanvasAspectRatio = CanvasAspectRatio.STORY_9_16, initialText: String = "") {
         currentProjectId = null
+        _extractedPalette.value = null
         val newLayer = TextLayer(id = "layer_primary", name = "نص 1", rawText = initialText).withKashida()
-        history.resetSession(CanvasState(layers = listOf(newLayer), activeLayerId = "layer_primary", aspectRatio = aspectRatio))
+        history.resetSession(
+            CanvasState(
+                layers = listOf(newLayer),
+                activeLayerId = "layer_primary",
+                aspectRatio = aspectRatio,
+                showGridGuides = _appPrefs.value.autoGridGuides
+            )
+        )
     }
 
     fun createNewProjectWithImage(context: Context, imageUri: Uri, aspectRatio: CanvasAspectRatio = CanvasAspectRatio.STORY_9_16) {
         currentProjectId = null
+        _extractedPalette.value = null
         val newLayer = TextLayer(id = "layer_primary", name = "نص 1", rawText = "").withKashida()
-        history.resetSession(CanvasState(layers = listOf(newLayer), activeLayerId = "layer_primary", aspectRatio = aspectRatio, backgroundImageUri = imageUri))
+        history.resetSession(
+            CanvasState(
+                layers = listOf(newLayer),
+                activeLayerId = "layer_primary",
+                aspectRatio = aspectRatio,
+                backgroundImageUri = imageUri,
+                showGridGuides = _appPrefs.value.autoGridGuides
+            )
+        )
         loadExtractedPalette(context)
     }
 
@@ -641,6 +672,7 @@ class AtharStudioViewModel : ViewModel() {
         layout: CollageLayoutType = CollageLayoutType.QUAD_GRID
     ) {
         currentProjectId = null
+        _extractedPalette.value = null
         val cells = app.xrtm8.athar.core.CollageLayoutCalculator.generateCellsForLayout(layout)
         val newLayer = TextLayer(id = "layer_primary", name = "نص 1", rawText = "").withKashida()
         history.resetSession(
@@ -648,6 +680,7 @@ class AtharStudioViewModel : ViewModel() {
                 layers = listOf(newLayer),
                 activeLayerId = "layer_primary",
                 aspectRatio = aspectRatio,
+                showGridGuides = _appPrefs.value.autoGridGuides,
                 collageState = CollageState(
                     layout = layout,
                     cells = cells,
@@ -663,58 +696,77 @@ class AtharStudioViewModel : ViewModel() {
         viewModelScope.launch { _projectsList.value = AtharProjectManager.listProjects(context) }
     }
 
-    fun saveCurrentProject(context: Context, title: String? = null, onSaved: ((AtharProjectMeta) -> Unit)? = null) {
+    fun saveCurrentProject(
+        context: Context,
+        title: String? = null,
+        silent: Boolean = false,
+        onSaved: ((AtharProjectMeta) -> Unit)? = null
+    ) {
         viewModelScope.launch {
-            try {
-                val meta = AtharProjectManager.saveProject(context, history.current(), title, existingProjectId = currentProjectId)
-                currentProjectId = meta.id
-                history.markSaved()
-                loadProjectsList(context)
-                onSaved?.invoke(meta)
-                _exportMessage.value = "تم حفظ المشروع في مسوداتي بنجاح"
-            } catch (e: Exception) {
-                _exportMessage.value = "فشل حفظ المشروع: ${e.message}"
+            projectIoMutex.withLock {
+                try {
+                    val meta = AtharProjectManager.saveProject(context, history.current(), title, existingProjectId = currentProjectId)
+                    currentProjectId = meta.id
+                    history.markSaved()
+                    _projectsList.value = AtharProjectManager.listProjects(context)
+                    onSaved?.invoke(meta)
+                    if (!silent) {
+                        _exportMessage.value = "تم حفظ المشروع في مسوداتي بنجاح"
+                    }
+                } catch (e: Exception) {
+                    if (!silent) {
+                        _exportMessage.value = "فشل حفظ المشروع: ${e.message}"
+                    }
+                }
             }
         }
     }
 
     fun exportProjectAsAthar(context: Context, title: String? = null) {
         viewModelScope.launch {
-            try {
-                val meta = AtharProjectManager.saveProject(context, history.current(), title, existingProjectId = currentProjectId)
-                currentProjectId = meta.id
-                history.markSaved()
-                val file = AtharProjectManager.getExportableProjectFile(context, meta.id, meta.title)
-                _uiEvents.emit(StudioUiEvent.ShareFile(file, "application/octet-stream", "مشاركة مشروع أَثَــر (.athar)"))
-                _exportMessage.value = "تم تجهيز ملف المشروع (.athar) للمشاركة"
-            } catch (e: Exception) {
-                _exportMessage.value = "فشل تصدير المشروع: ${e.message}"
+            projectIoMutex.withLock {
+                try {
+                    val meta = AtharProjectManager.saveProject(context, history.current(), title, existingProjectId = currentProjectId)
+                    currentProjectId = meta.id
+                    history.markSaved()
+                    val file = AtharProjectManager.getExportableProjectFile(context, meta.id, meta.title)
+                    _uiEvents.emit(StudioUiEvent.ShareFile(file, "application/octet-stream", "مشاركة مشروع أَثَــر (.athar)"))
+                    _exportMessage.value = "تم تجهيز ملف المشروع (.athar) للمشاركة"
+                } catch (e: Exception) {
+                    _exportMessage.value = "فشل تصدير المشروع: ${e.message}"
+                }
             }
         }
     }
 
     fun openProjectById(context: Context, projectId: String) {
         viewModelScope.launch {
-            try {
-                val state = AtharProjectManager.loadProjectById(context, projectId)
-                currentProjectId = projectId
-                history.resetSession(state)
-                _exportMessage.value = "تم فتح المشروع بنجاح"
-            } catch (e: Exception) {
-                _exportMessage.value = "فشل فتح المشروع: ${e.message}"
+            projectIoMutex.withLock {
+                try {
+                    val state = AtharProjectManager.loadProjectById(context, projectId)
+                    currentProjectId = projectId
+                    _extractedPalette.value = null
+                    history.resetSession(state)
+                    if (state.backgroundImageUri != null) loadExtractedPalette(context)
+                    _exportMessage.value = "تم فتح المشروع بنجاح"
+                } catch (e: Exception) {
+                    _exportMessage.value = "فشل فتح المشروع: ${e.message}"
+                }
             }
         }
     }
 
     fun shareProjectById(context: Context, projectId: String) {
         viewModelScope.launch {
-            try {
-                val proj = _projectsList.value.find { it.id == projectId }
-                val file = AtharProjectManager.getExportableProjectFile(context, projectId, proj?.title ?: "مشروع_أثر")
-                _uiEvents.emit(StudioUiEvent.ShareFile(file, "application/octet-stream", "مشاركة مشروع أَثَــر (.athar)"))
-                _exportMessage.value = "تم تجهيز ملف المشروع للمشاركة"
-            } catch (e: Exception) {
-                _exportMessage.value = "فشل مشاركة المشروع: ${e.message}"
+            projectIoMutex.withLock {
+                try {
+                    val proj = _projectsList.value.find { it.id == projectId }
+                    val file = AtharProjectManager.getExportableProjectFile(context, projectId, proj?.title ?: "مشروع_أثر")
+                    _uiEvents.emit(StudioUiEvent.ShareFile(file, "application/octet-stream", "مشاركة مشروع أَثَــر (.athar)"))
+                    _exportMessage.value = "تم تجهيز ملف المشروع للمشاركة"
+                } catch (e: Exception) {
+                    _exportMessage.value = "فشل مشاركة المشروع: ${e.message}"
+                }
             }
         }
     }
@@ -727,34 +779,42 @@ class AtharStudioViewModel : ViewModel() {
 
     fun openProjectFromUri(context: Context, uri: Uri) {
         viewModelScope.launch {
-            try {
-                val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("تعذر قراءة الملف")
-                val state = stream.use { AtharProjectManager.loadProjectFromStream(context, it) }
-                currentProjectId = null
-                history.resetSession(state)
-                _exportMessage.value = "تم استيراد المشروع بنجاح"
-            } catch (e: Exception) {
-                _exportMessage.value = "فشل استيراد المشروع: ${e.message}"
+            projectIoMutex.withLock {
+                try {
+                    val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("تعذر قراءة الملف")
+                    val state = stream.use { AtharProjectManager.loadProjectFromStream(context, it) }
+                    currentProjectId = null
+                    _extractedPalette.value = null
+                    history.resetSession(state)
+                    if (state.backgroundImageUri != null) loadExtractedPalette(context)
+                    _exportMessage.value = "تم استيراد المشروع بنجاح"
+                } catch (e: Exception) {
+                    _exportMessage.value = "فشل استيراد المشروع: ${e.message}"
+                }
             }
         }
     }
 
     fun deleteProject(context: Context, projectId: String) {
         viewModelScope.launch {
-            if (currentProjectId == projectId) currentProjectId = null
-            AtharProjectManager.deleteProject(context, projectId)
-            loadProjectsList(context)
+            projectIoMutex.withLock {
+                if (currentProjectId == projectId) currentProjectId = null
+                AtharProjectManager.deleteProject(context, projectId)
+                _projectsList.value = AtharProjectManager.listProjects(context)
+            }
         }
     }
 
     fun renameProject(context: Context, projectId: String, newTitle: String) {
         viewModelScope.launch {
-            val success = AtharProjectManager.renameProject(context, projectId, newTitle)
-            if (success) {
-                loadProjectsList(context)
-                _exportMessage.value = "تمت إعادة تسمية المشروع بنجاح"
-            } else {
-                _exportMessage.value = "تعذرت إعادة تسمية المشروع"
+            projectIoMutex.withLock {
+                val success = AtharProjectManager.renameProject(context, projectId, newTitle)
+                if (success) {
+                    _projectsList.value = AtharProjectManager.listProjects(context)
+                    _exportMessage.value = "تمت إعادة تسمية المشروع بنجاح"
+                } else {
+                    _exportMessage.value = "تعذرت إعادة تسمية المشروع"
+                }
             }
         }
     }
@@ -784,9 +844,17 @@ class AtharStudioViewModel : ViewModel() {
                 _customFonts.value = withContext(Dispatchers.IO) { AtharFontManager.listCustomFonts(context) }
                 history.updateState { state ->
                     state.copy(layers = state.layers.map { layer ->
-                        if (layer.customFontPath?.substringAfterLast('/') == fontId) {
+                        val updatedLayerFont = if (layer.customFontPath?.substringAfterLast('/') == fontId) {
                             layer.copy(customFontPath = null, customFontName = null)
                         } else layer
+                        val updatedSpans = updatedLayerFont.textSpans.map { span ->
+                            if (span.customFontPath?.substringAfterLast('/') == fontId) {
+                                span.copy(customFontPath = null, customFontName = null)
+                            } else span
+                        }
+                        if (updatedSpans != updatedLayerFont.textSpans) {
+                            updatedLayerFont.copy(textSpans = updatedSpans)
+                        } else updatedLayerFont
                     })
                 }
                 _exportMessage.value = "تم حذف الخط المخصص"

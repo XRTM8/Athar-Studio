@@ -137,6 +137,7 @@ fun TextLayerStrip(
                             imageVector = when {
                                 !layer.isVisible -> Icons.Default.VisibilityOff
                                 layer.isLocked -> Icons.Default.Lock
+                                layer.shapeConfig.isShape -> Icons.Default.CropSquare
                                 else -> Icons.Default.TextFields
                             },
                             contentDescription = null,
@@ -216,7 +217,8 @@ fun TextLayerStrip(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onEditActiveLayer != null) {
-                    LayerActionPill(Icons.Default.Edit, "تعديل", surfaceBg, stripBorder, CherryAccent, primaryText) {
+                    val editLabel = if (state.activeLayer.shapeConfig.isShape) "خصائص الشكل" else "تعديل"
+                    LayerActionPill(Icons.Default.Edit, editLabel, surfaceBg, stripBorder, CherryAccent, primaryText) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onEditActiveLayer()
                     }

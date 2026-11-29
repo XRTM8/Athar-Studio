@@ -37,6 +37,7 @@ fun TypographySpacingSection(
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
 
     Column(modifier = modifier.fillMaxWidth()) {
         StudioSlider(
@@ -46,6 +47,7 @@ fun TypographySpacingSection(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = 1.0f..2.5f,
             step = 0.05f,
+            defaultValue = 1.35f,
             valueDisplay = String.format(Locale.US, "%.2fx", lineSpacingMultiplier),
             icon = Icons.Default.FormatLineSpacing
         )
@@ -59,6 +61,7 @@ fun TypographySpacingSection(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = -0.05f..0.35f,
             step = 0.01f,
+            defaultValue = 0f,
             valueDisplay = String.format(Locale.US, "%.2f", letterSpacing),
             icon = Icons.Default.SpaceBar
         )
@@ -72,6 +75,7 @@ fun TypographySpacingSection(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = 0.1f..1.0f,
             step = 0.02f,
+            defaultValue = 1.0f,
             valueDisplay = "${(textOpacity * 100).toInt()}%",
             icon = Icons.Default.Opacity
         )
@@ -84,16 +88,16 @@ fun TypographySpacingSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "تقويس النص (مسار قوسي)",
-                    color = PureWhite,
+                    color = colors.textPrimary,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "ثني الكلمات على مسار دائري متزن",
-                    color = SubtleGray,
+                    color = colors.textMuted,
                     fontSize = 10.5.sp
                 )
             }
@@ -105,10 +109,10 @@ fun TypographySpacingSection(
                     onToggleCurvedText(it)
                 },
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = app.xrtm8.athar.ui.theme.AmoledWhite,
-                    checkedTrackColor = CherryAccent,
-                    uncheckedThumbColor = SubtleGray,
-                    uncheckedTrackColor = GlassCard
+                    checkedThumbColor = colors.onAccent,
+                    checkedTrackColor = colors.accentFill,
+                    uncheckedThumbColor = colors.textMuted,
+                    uncheckedTrackColor = colors.surface
                 )
             )
         }
@@ -122,6 +126,7 @@ fun TypographySpacingSection(
                 onValueChangeFinished = onSliderChangeFinished,
                 valueRange = -180f..180f,
                 step = 5f,
+                defaultValue = 0f,
                 valueDisplay = "${curveAngle.toInt()}°",
                 icon = Icons.Default.LinearScale
             )

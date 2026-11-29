@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.xrtm8.athar.ui.components.StudioSlider
 import app.xrtm8.athar.ui.theme.*
 
 /**
@@ -233,64 +234,46 @@ fun CustomColorPickerDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Hue Slider (درجة اللون)
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(text = "درجة اللون (Hue)", color = primaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Text(text = "${hue.toInt()}°", color = subtleText, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-                    }
-                    Slider(
-                        value = hue,
-                        onValueChange = {
-                            hue = it
-                            hexText = String.format("%06X", (computeCurrentColorLong().toInt() and 0x00FFFFFF))
-                        },
-                        valueRange = 0f..360f,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                StudioSlider(
+                    title = "درجة اللون (Hue)",
+                    value = hue,
+                    onValueChange = {
+                        hue = it
+                        hexText = String.format("%06X", (computeCurrentColorLong().toInt() and 0x00FFFFFF))
+                    },
+                    valueRange = 0f..360f,
+                    step = 1f,
+                    defaultValue = initialHsv[0],
+                    valueDisplay = "${hue.toInt()}°"
+                )
 
                 // Saturation Slider (التشبع)
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(text = "التشبع (Saturation)", color = primaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Text(text = "${(saturation * 100).toInt()}%", color = subtleText, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-                    }
-                    Slider(
-                        value = saturation,
-                        onValueChange = {
-                            saturation = it
-                            hexText = String.format("%06X", (computeCurrentColorLong().toInt() and 0x00FFFFFF))
-                        },
-                        valueRange = 0f..1f,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                StudioSlider(
+                    title = "التشبع (Saturation)",
+                    value = saturation,
+                    onValueChange = {
+                        saturation = it
+                        hexText = String.format("%06X", (computeCurrentColorLong().toInt() and 0x00FFFFFF))
+                    },
+                    valueRange = 0f..1f,
+                    step = 0.02f,
+                    defaultValue = initialHsv[1],
+                    valueDisplay = "${(saturation * 100).toInt()}%"
+                )
 
                 // Brightness / Value Slider (السطوع)
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(text = "السطوع (Brightness)", color = primaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Text(text = "${(value * 100).toInt()}%", color = subtleText, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-                    }
-                    Slider(
-                        value = value,
-                        onValueChange = {
-                            value = it
-                            hexText = String.format("%06X", (computeCurrentColorLong().toInt() and 0x00FFFFFF))
-                        },
-                        valueRange = 0f..1f,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                StudioSlider(
+                    title = "السطوع (Brightness)",
+                    value = value,
+                    onValueChange = {
+                        value = it
+                        hexText = String.format("%06X", (computeCurrentColorLong().toInt() and 0x00FFFFFF))
+                    },
+                    valueRange = 0f..1f,
+                    step = 0.02f,
+                    defaultValue = initialHsv[2],
+                    valueDisplay = "${(value * 100).toInt()}%"
+                )
 
                 Spacer(modifier = Modifier.height(18.dp))
 

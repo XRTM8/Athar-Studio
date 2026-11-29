@@ -168,6 +168,7 @@ fun TransformPositionPanel(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = -180f..180f,
             step = 5f,
+            defaultValue = 0f,
             valueDisplay = "${state.rotationAngle.toInt()}°"
         )
 
@@ -226,6 +227,7 @@ fun TransformPositionPanel(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = 0.25f..4.0f,
             step = 0.05f,
+            defaultValue = 1.0f,
             valueDisplay = String.format(Locale.ENGLISH, "%.2fx", state.scaleFactor)
         )
     }

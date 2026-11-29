@@ -44,13 +44,14 @@ fun FilmLensStripSection(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(StudioSurface)
-            .border(0.5.dp, GlassBorder, RoundedCornerShape(14.dp))
+            .background(colors.surface)
+            .border(0.5.dp, colors.border, RoundedCornerShape(14.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -61,14 +62,14 @@ fun FilmLensStripSection(
         ) {
             Text(
                 text = "العدسات البصرية (Optical Lens)",
-                color = PureWhite,
+                color = colors.textPrimary,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold
             )
             if (opticalLensState.type != OpticalLensType.NONE) {
                 Text(
                     text = "إعادة تعيين",
-                    color = CherryAccent,
+                    color = colors.accentInk,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.clickable {
@@ -93,8 +94,8 @@ fun FilmLensStripSection(
                     modifier = Modifier
                         .width(74.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (isSelected) BurgundyAccent else StudioSurfaceElevated)
-                        .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(10.dp))
+                        .background(if (isSelected) colors.accentFill else colors.elevated)
+                        .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(10.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             val updated = if (lens == OpticalLensType.NONE) {
@@ -113,13 +114,13 @@ fun FilmLensStripSection(
                     Icon(
                         imageVector = lensIconFor(lens),
                         contentDescription = lens.labelAr,
-                        tint = if (isSelected) PureWhite else lensAccentTint(lens),
+                        tint = if (isSelected) colors.onAccent else lensAccentTint(lens),
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = shortLensLabel(lens),
-                        color = if (isSelected) PureWhite else MutedWhite,
+                        color = if (isSelected) colors.onAccent else colors.textSecondary,
                         fontSize = 9.5.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
@@ -132,7 +133,7 @@ fun FilmLensStripSection(
         if (opticalLensState.type != OpticalLensType.NONE) {
             Text(
                 text = opticalLensState.type.descriptionAr,
-                color = SubtleGray,
+                color = colors.textMuted,
                 fontSize = 9.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -143,6 +144,7 @@ fun FilmLensStripSection(
                 value = opticalLensState.intensity * 100f,
                 valueRange = 0f..100f,
                 step = 5f,
+                defaultValue = 65f,
                 valueDisplay = "${(opticalLensState.intensity * 100f).toInt()}%",
                 onValueChange = {
                     onOpticalLensChange(opticalLensState.copy(intensity = (it / 100f).coerceIn(0f, 1f)))
@@ -155,6 +157,7 @@ fun FilmLensStripSection(
                 value = opticalLensState.spread * 100f,
                 valueRange = 10f..100f,
                 step = 5f,
+                defaultValue = 50f,
                 valueDisplay = "${(opticalLensState.spread * 100f).toInt()}%",
                 onValueChange = {
                     onOpticalLensChange(opticalLensState.copy(spread = (it / 100f).coerceIn(0.1f, 1f)))
@@ -171,6 +174,7 @@ fun FilmLensStripSection(
                     value = opticalLensState.angleDegrees,
                     valueRange = 0f..180f,
                     step = 5f,
+                    defaultValue = 45f,
                     valueDisplay = "${opticalLensState.angleDegrees.toInt()}°",
                     onValueChange = {
                         onOpticalLensChange(opticalLensState.copy(angleDegrees = it.coerceIn(0f, 360f)))

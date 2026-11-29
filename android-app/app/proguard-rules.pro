@@ -1,11 +1,10 @@
-# Proguard rules for Athar Studio
--keep class app.xrtm8.athar.core.** { *; }
--keep class app.xrtm8.athar.model.** { *; }
--keep class app.xrtm8.athar.project.** { *; }
--keep class app.xrtm8.athar.typography.** { *; }
--keep class app.xrtm8.athar.export.** { *; }
--keep class app.xrtm8.athar.ui.** { *; }
--keep class app.xrtm8.athar.updater.** { *; }
+# Proguard / R8 rules for Athar Studio
+# Keep BuildConfig and enum values used via Enum.valueOf / .name in JSON codecs
+-keep class app.xrtm8.athar.BuildConfig { *; }
+-keepclassmembers enum app.xrtm8.athar.model.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
 # Preserve Compose runtime annotations
 -keepclassmembers class * {
@@ -15,5 +14,5 @@
 # Coroutines & Lifecycle warnings suppression
 -dontwarn kotlinx.coroutines.**
 
-# Keep line numbers for stack traces in release builds
+# Keep line numbers for crash stack traces in release builds
 -keepattributes SourceFile,LineNumberTable,*Annotation*

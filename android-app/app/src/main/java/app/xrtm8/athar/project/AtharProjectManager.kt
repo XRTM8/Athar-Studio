@@ -113,8 +113,15 @@ object AtharProjectManager {
         val fallbackLayerText = state.rawText.ifBlank {
             state.layers.firstOrNull { it.rawText.isNotBlank() }?.rawText ?: ""
         }
+        val dateShort = java.text.SimpleDateFormat("dd/MM", java.util.Locale.US).format(java.util.Date())
+        val smartDefaultTitle = when {
+            state.collageState.isEnabled -> "كولاج $dateShort"
+            state.backgroundImageUri != null -> "تصميم صورة $dateShort"
+            state.layers.any { it.shapeConfig.isShape } -> "تصميم أشكال $dateShort"
+            else -> "مسودة $dateShort"
+        }
         val title = (projectTitle ?: resolvedExistingTitle ?: fallbackLayerText.trim().replace("\n", " ").take(25))
-            .ifBlank { "مشروع بدون عنوان" }
+            .ifBlank { smartDefaultTitle }
 
         val thumbBitmap = AtharProjectThumbnailRenderer.renderThumbnail(context, state)
         val thumbBytes = ByteArrayOutputStream().use { baos ->
@@ -126,13 +133,17 @@ object AtharProjectManager {
         val hasBg = state.backgroundImageUri != null
 
         val bundledFonts = LinkedHashMap<String, File>()
-        state.layers.forEach { layer ->
-            val path = layer.customFontPath?.takeIf { it.isNotBlank() } ?: return@forEach
-            val fontFile = AtharFontManager.resolveExistingCustomFile(context, path) ?: return@forEach
+        fun collectFontPath(path: String?) {
+            val clean = path?.takeIf { it.isNotBlank() } ?: return
+            val fontFile = AtharFontManager.resolveExistingCustomFile(context, clean) ?: return
             val safeName = fontFile.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")
             if (safeName.endsWith(".ttf", true) || safeName.endsWith(".otf", true)) {
                 bundledFonts.putIfAbsent("fonts/$safeName", fontFile)
             }
+        }
+        state.layers.forEach { layer ->
+            collectFontPath(layer.customFontPath)
+            layer.textSpans.forEach { span -> collectFontPath(span.customFontPath) }
         }
 
         val nowMs = System.currentTimeMillis()
@@ -220,13 +231,25 @@ object AtharProjectManager {
 
                 ZipFile(file).use { archive ->
                     val manifest = archive.getEntry(MANIFEST_ENTRY_NAME) ?: return@mapNotNull null
-                    val json = archive.getInputStream(manifest).bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+                    val manifestOut = ByteArrayOutputStream()
+                    archive.getInputStream(manifest).use { input ->
+                        copyStreamBounded(input, manifestOut, MAX_MANIFEST_BYTES, longArrayOf(MAX_MANIFEST_BYTES))
+                    }
+                    val json = JSONObject(manifestOut.toString(Charsets.UTF_8.name()))
                     title = json.optString("title", title)
                     createdAt = json.optLong("created_at", createdAt)
                     if (!thumbFile.exists()) {
                         archive.getEntry(THUMBNAIL_ENTRY_NAME)?.let { thumbnail ->
-                            archive.getInputStream(thumbnail).use { input ->
-                                thumbFile.outputStream().use { input.copyTo(it) }
+                            val pendingThumb = File.createTempFile("thumb-list-", ".part", thumbsDir)
+                            try {
+                                archive.getInputStream(thumbnail).use { input ->
+                                    pendingThumb.outputStream().use { out ->
+                                        copyStreamBounded(input, out, MAX_ENTRY_BYTES, longArrayOf(MAX_ENTRY_BYTES))
+                                    }
+                                }
+                                Files.move(pendingThumb.toPath(), thumbFile.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                            } finally {
+                                pendingThumb.delete()
                             }
                         }
                     }
@@ -304,32 +327,12 @@ object AtharProjectManager {
                 "يتطلب هذا المشروع إصدارًا أحدث من تطبيق أثر (schema v$schemaVersion)"
             }
             val canvas = rootManifest.getJSONObject("canvas")
-            fun remapCustomFontPath(obj: JSONObject) {
-                val oldPath = obj.optString("custom_font_path", "")
-                if (oldPath.isBlank()) return
-                val oldFileName = oldPath.substringAfterLast('/').substringAfterLast('\\')
-                val remapped = restoredFonts[oldFileName]
-                    ?: AtharFontManager.resolveExistingCustomFile(context, oldPath)?.absolutePath
-                if (!remapped.isNullOrBlank()) {
-                    obj.put("custom_font_path", remapped)
-                }
-            }
-            remapCustomFontPath(canvas)
-            val layersArr = canvas.optJSONArray("layers")
-            if (layersArr != null) {
-                for (index in 0 until layersArr.length()) {
-                    layersArr.optJSONObject(index)?.let { remapCustomFontPath(it) }
-                }
-            }
-            val cells = canvas.optJSONArray("collage_cells")
-            if (cells != null) {
-                for (index in 0 until cells.length()) {
-                    photos["collage/$index"]?.let { cells.getJSONObject(index).put("uri", Uri.fromFile(it).toString()) }
-                }
-            }
-            photos[MASK_ENTRY_NAME]?.let {
-                canvas.put("mask_custom_uri", Uri.fromFile(it).toString())
-            }
+            sanitizeImportedCanvasJson(
+                canvas = canvas,
+                restoredFonts = restoredFonts,
+                extractedPhotoUris = photos.mapValues { Uri.fromFile(it.value).toString() },
+                resolveLocalFont = { path -> AtharFontManager.resolveExistingCustomFile(context, path)?.absolutePath }
+            )
             if (photos.isEmpty()) {
                 sessionDir.deleteRecursively()
             } else {
@@ -339,6 +342,57 @@ object AtharProjectManager {
         } catch (e: Exception) {
             sessionDir.deleteRecursively()
             throw e
+        }
+    }
+
+    internal fun sanitizeImportedCanvasJson(
+        canvas: JSONObject,
+        restoredFonts: Map<String, String>,
+        extractedPhotoUris: Map<String, String>,
+        resolveLocalFont: (String) -> String?
+    ) {
+        fun remapFontField(obj: JSONObject, key: String) {
+            val oldPath = obj.optString(key, "")
+            if (oldPath.isBlank()) return
+            val oldFileName = oldPath.substringAfterLast('/').substringAfterLast('\\')
+            val remapped = restoredFonts[oldFileName] ?: resolveLocalFont(oldPath)
+            if (!remapped.isNullOrBlank()) {
+                obj.put(key, remapped)
+            } else {
+                obj.remove(key)
+            }
+        }
+        fun remapLayerAndSpans(layerObj: JSONObject) {
+            remapFontField(layerObj, "custom_font_path")
+            val spansArr = layerObj.optJSONArray("text_spans") ?: return
+            for (sIdx in 0 until spansArr.length()) {
+                spansArr.optJSONObject(sIdx)?.let { remapFontField(it, "cfp") }
+            }
+        }
+        remapLayerAndSpans(canvas)
+        val layersArr = canvas.optJSONArray("layers")
+        if (layersArr != null) {
+            for (index in 0 until layersArr.length()) {
+                layersArr.optJSONObject(index)?.let { remapLayerAndSpans(it) }
+            }
+        }
+        val cells = canvas.optJSONArray("collage_cells")
+        if (cells != null) {
+            for (index in 0 until cells.length()) {
+                val cellObj = cells.optJSONObject(index) ?: continue
+                val extracted = extractedPhotoUris["collage/$index"]
+                if (extracted != null) {
+                    cellObj.put("uri", extracted)
+                } else {
+                    cellObj.remove("uri")
+                }
+            }
+        }
+        val extractedMask = extractedPhotoUris[MASK_ENTRY_NAME]
+        if (extractedMask != null) {
+            canvas.put("mask_custom_uri", extractedMask)
+        } else {
+            canvas.remove("mask_custom_uri")
         }
     }
 
@@ -380,21 +434,28 @@ object AtharProjectManager {
             val tempFile = File.createTempFile("rename-", ".part", projectsDir)
             try {
                 var updated = false
+                val remainingTotal = longArrayOf(MAX_TOTAL_UNCOMPRESSED_BYTES)
+                var entryCount = 0
                 ZipInputStream(FileInputStream(file)).use { zis ->
                     ZipOutputStream(FileOutputStream(tempFile)).use { zos ->
                         var entry = zis.nextEntry
                         while (entry != null) {
-                            if (entry.name == MANIFEST_ENTRY_NAME) {
-                                val jsonStr = zis.bufferedReader(Charsets.UTF_8).readText()
-                                val json = JSONObject(jsonStr)
+                            entryCount++
+                            require(entryCount <= MAX_ZIP_ENTRIES) { "عدد ملفات المشروع يتجاوز الحد المسموح" }
+                            val eName = entry.name
+                            require(!eName.contains("..") && !eName.startsWith("/") && !eName.contains("\\")) { "اسم ملف غير صالح" }
+                            if (eName == MANIFEST_ENTRY_NAME) {
+                                val manifestOut = ByteArrayOutputStream()
+                                copyStreamBounded(zis, manifestOut, MAX_MANIFEST_BYTES, remainingTotal)
+                                val json = JSONObject(manifestOut.toString(Charsets.UTF_8.name()))
                                 json.put("title", cleanTitle)
                                 zos.putNextEntry(ZipEntry(MANIFEST_ENTRY_NAME))
                                 zos.write(json.toString(2).toByteArray(Charsets.UTF_8))
                                 zos.closeEntry()
                                 updated = true
                             } else {
-                                zos.putNextEntry(ZipEntry(entry.name))
-                                zis.copyTo(zos)
+                                zos.putNextEntry(ZipEntry(eName))
+                                copyStreamBounded(zis, zos, MAX_ENTRY_BYTES, remainingTotal)
                                 zos.closeEntry()
                             }
                             entry = zis.nextEntry

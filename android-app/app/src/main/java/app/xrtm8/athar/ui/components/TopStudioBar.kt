@@ -139,50 +139,50 @@ fun TopStudioBar(
                     .clip(RoundedCornerShape(12.dp))
                     .background(pillBackground)
                     .border(0.5.dp, pillBorder, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 3.dp, vertical = 2.dp)
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
             ) {
                 IconButton(
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onUndo() },
                     enabled = canUndo,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(31.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "تراجع", tint = if (canUndo) primaryText else subtleIcon, modifier = Modifier.size(15.dp))
+                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "تراجع", tint = if (canUndo) primaryText else subtleIcon.copy(alpha = 0.4f), modifier = Modifier.size(16.dp))
                 }
 
                 IconButton(
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onRedo() },
                     enabled = canRedo,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(31.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "إعادة", tint = if (canRedo) primaryText else subtleIcon, modifier = Modifier.size(15.dp))
+                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "إعادة", tint = if (canRedo) primaryText else subtleIcon.copy(alpha = 0.4f), modifier = Modifier.size(16.dp))
                 }
 
                 IconButton(
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onTogglePreview() },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(31.dp)
                 ) {
-                    Icon(Icons.Default.Fullscreen, contentDescription = "معاينة التصميم", tint = BurgundyAccent, modifier = Modifier.size(17.dp))
+                    Icon(Icons.Default.Fullscreen, contentDescription = "معاينة التصميم", tint = BurgundyAccent, modifier = Modifier.size(18.dp))
                 }
 
                 IconButton(
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onToggleGrid() },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(31.dp)
                 ) {
-                    Icon(if (showGrid) Icons.Default.GridOn else Icons.Default.GridOff, contentDescription = "الشبكة", tint = if (showGrid) BurgundyAccent else subtleIcon, modifier = Modifier.size(15.dp))
+                    Icon(if (showGrid) Icons.Default.GridOn else Icons.Default.GridOff, contentDescription = "الشبكة", tint = if (showGrid) BurgundyAccent else subtleIcon, modifier = Modifier.size(16.dp))
                 }
 
                 IconButton(
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onToggleLock() },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(31.dp)
                 ) {
-                    Icon(if (isLocked) Icons.Default.Lock else Icons.Default.LockOpen, contentDescription = "قفل", tint = if (isLocked) BurgundyAccent else subtleIcon, modifier = Modifier.size(15.dp))
+                    Icon(if (isLocked) Icons.Default.Lock else Icons.Default.LockOpen, contentDescription = "قفل", tint = if (isLocked) BurgundyAccent else subtleIcon, modifier = Modifier.size(16.dp))
                 }
 
                 IconButton(
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onResetTransform() },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(31.dp)
                 ) {
-                    Icon(Icons.Default.FilterCenterFocus, contentDescription = "توسيط", tint = secondaryText, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Default.FilterCenterFocus, contentDescription = "توسيط", tint = secondaryText, modifier = Modifier.size(16.dp))
                 }
             }
 

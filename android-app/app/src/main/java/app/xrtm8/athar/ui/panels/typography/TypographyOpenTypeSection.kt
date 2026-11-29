@@ -99,8 +99,8 @@ fun TypographyOpenTypeSection(
                         modifier = Modifier
                             .alpha(if (available) 1f else 0.45f)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) BurgundyAccent else StudioSurfaceElevated)
-                            .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(8.dp))
+                            .background(if (isSelected) colors.accentFill else colors.elevated)
+                            .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(8.dp))
                             .clickable(enabled = available) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onStylisticSetChange(setIdx)
@@ -111,7 +111,7 @@ fun TypographyOpenTypeSection(
                     ) {
                         Text(
                             text = label,
-                            color = if (isSelected) PureWhite else MutedWhite,
+                            color = if (isSelected) colors.onAccent else colors.textSecondary,
                             fontSize = 10.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                         )
@@ -131,8 +131,8 @@ fun TypographyOpenTypeSection(
                     .weight(1f)
                     .alpha(if (swashAvailable) 1f else 0.45f)
                     .clip(RoundedCornerShape(9.dp))
-                    .background(if (enableSwash) BurgundyAccent else StudioSurfaceElevated)
-                    .border(0.5.dp, if (enableSwash) CherryAccent else GlassBorder, RoundedCornerShape(9.dp))
+                    .background(if (enableSwash) colors.accentFill else colors.elevated)
+                    .border(0.5.dp, if (enableSwash) colors.accentFill else colors.border, RoundedCornerShape(9.dp))
                     .clickable(enabled = swashAvailable) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onToggleSwash(!enableSwash)
@@ -145,13 +145,13 @@ fun TypographyOpenTypeSection(
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = if (enableSwash) PureWhite else MutedWhite,
+                        tint = if (enableSwash) colors.onAccent else colors.textSecondary,
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "الذيول الممتدة (Swash)",
-                        color = if (enableSwash) PureWhite else MutedWhite,
+                        color = if (enableSwash) colors.onAccent else colors.textSecondary,
                         fontSize = 10.sp,
                         fontWeight = if (enableSwash) FontWeight.Bold else FontWeight.Medium
                     )
@@ -164,8 +164,8 @@ fun TypographyOpenTypeSection(
                     .weight(1f)
                     .alpha(if (dligAvailable) 1f else 0.45f)
                     .clip(RoundedCornerShape(9.dp))
-                    .background(if (enableDiscretionaryLigatures) BurgundyAccent else StudioSurfaceElevated)
-                    .border(0.5.dp, if (enableDiscretionaryLigatures) CherryAccent else GlassBorder, RoundedCornerShape(9.dp))
+                    .background(if (enableDiscretionaryLigatures) colors.accentFill else colors.elevated)
+                    .border(0.5.dp, if (enableDiscretionaryLigatures) colors.accentFill else colors.border, RoundedCornerShape(9.dp))
                     .clickable(enabled = dligAvailable) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onToggleDiscretionaryLigatures(!enableDiscretionaryLigatures)
@@ -178,13 +178,13 @@ fun TypographyOpenTypeSection(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.CallSplit,
                         contentDescription = null,
-                        tint = if (enableDiscretionaryLigatures) PureWhite else MutedWhite,
+                        tint = if (enableDiscretionaryLigatures) colors.onAccent else colors.textSecondary,
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "الوصلات الخاصة (dlig)",
-                        color = if (enableDiscretionaryLigatures) PureWhite else MutedWhite,
+                        color = if (enableDiscretionaryLigatures) colors.onAccent else colors.textSecondary,
                         fontSize = 10.sp,
                         fontWeight = if (enableDiscretionaryLigatures) FontWeight.Bold else FontWeight.Medium
                     )
@@ -197,6 +197,8 @@ fun TypographyOpenTypeSection(
             title = "تباعد الكلمات",
             value = wordSpacing,
             range = -10f..40f,
+            step = 1f,
+            defaultValue = 0f,
             onValueChange = onWordSpacingChange,
             onValueChangeFinished = onSliderChangeFinished
         )

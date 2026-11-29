@@ -329,16 +329,20 @@ object AtharFontManager {
     }
 
     fun deleteCustomFont(context: Context, fontId: String): Boolean {
+        val cleanId = fontId.trim()
+        if (cleanId.isEmpty() || cleanId.contains('/') || cleanId.contains('\\') || cleanId.contains("..")) {
+            return false
+        }
         return try {
             val dir = getCustomFontsDir(context)
-            val file = File(dir, fontId)
+            val file = File(dir, cleanId)
             synchronized(customTypefaceCache) {
                 val abs = file.absolutePath
                 customTypefaceCache.keys.filter { it.path == abs }.forEach {
                     val removed = customTypefaceCache.remove(it)
                     if (removed != null) composeFamilyCache.remove(removed)
                 }
-                customMetaCache.remove(fontId)
+                customMetaCache.remove(cleanId)
                 val deleted = file.delete()
                 persistMetaIndex(context)
                 deleted

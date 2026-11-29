@@ -92,6 +92,22 @@ fun LazyListScope.homeRecentProjectsSection(
                 }
             }
         }
+    } else if (projectsList.size == 1) {
+        val singleProj = projectsList.first()
+        item {
+            HomeProjectCard(
+                project = singleProj,
+                cardBackground = cardBackground,
+                cardBorder = cardBorder,
+                primaryTextColor = primaryTextColor,
+                subtleTextColor = subtleTextColor,
+                onClick = { onProjectClick(singleProj) },
+                onShare = { onProjectShare(singleProj) },
+                onRename = { onProjectRename(singleProj) },
+                onDelete = { onProjectDelete(singleProj) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     } else {
         val chunks = projectsList.chunked(2)
         items(chunks.size) { chunkIdx ->

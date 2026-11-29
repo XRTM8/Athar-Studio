@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
@@ -58,20 +59,34 @@ fun CanvasBackgroundPanel(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val isAmoledWhite = LocalAmoledWhite.current
-    val tabBarBg = if (isAmoledWhite) WhiteSurfaceElevated else GlassSurface
-    val tabBarBorder = if (isAmoledWhite) WhiteBorder else GlassBorder
-    val unselectedText = if (isAmoledWhite) DarkTextMuted else MutedWhite
+    val colors = LocalAtharColors.current
     var subSection by remember { mutableIntStateOf(0) }
 
+    val activeTabFlags = remember(state) {
+        mapOf(
+            0 to (state.backgroundImageUri != null || state.solidBgColorLong != null || state.isTransparentBg),
+            1 to state.gradientScrim.isEnabled,
+            2 to (state.maskState.isEnabled && (!state.maskState.activeMaskId.isNullOrEmpty() || !state.maskState.customMaskUri.isNullOrEmpty() || state.maskState.blackGradient.isEffectActive)),
+            3 to state.collageState.isEnabled,
+            4 to (state.cinematicGlowState.isEnabled || state.filmGrainState.isEnabled || state.glitchEffectState.isEnabled),
+            5 to state.patternState.isEnabled,
+            6 to (state.backgroundBlur > 0.5f || state.flutedGlassState.isEnabled || state.backgroundVignette > 0.01f || state.detailEnhancerState.isEnabled ||
+                kotlin.math.abs(state.backgroundBrightness) > 0.01f || kotlin.math.abs(state.backgroundContrast - 1f) > 0.01f || kotlin.math.abs(state.backgroundSaturation - 1f) > 0.01f ||
+                kotlin.math.abs(state.backgroundHighlights) > 0.01f || kotlin.math.abs(state.backgroundShadows) > 0.01f || kotlin.math.abs(state.backgroundTemperature) > 0.01f),
+            7 to (state.colorMixState.isEnabled && (state.colorMixState.isolatedChannel != null || state.colorMixState.monochromeChannel != null ||
+                app.xrtm8.athar.model.ColorMixChannel.values().any { !state.colorMixState.getAdjustment(it).isDefault })),
+            8 to (state.filmPreset != app.xrtm8.athar.model.FilmPreset.NONE || state.opticalLensState.isEnabled || state.colorGradingEnabled || state.toneCurveState.isEnabled)
+        )
+    }
+
     Column(modifier = modifier.fillMaxWidth()) {
-        // Sub-segmented Tab Switcher
+        // Sub-segmented Tab Switcher with Active Effect Dots
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(tabBarBg)
-                .border(0.5.dp, tabBarBorder, RoundedCornerShape(12.dp))
+                .background(colors.surface)
+                .border(0.5.dp, colors.border, RoundedCornerShape(12.dp))
                 .padding(3.dp)
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -89,10 +104,11 @@ fun CanvasBackgroundPanel(
             ).forEach { (idx, item) ->
                 val (title, icon) = item
                 val isSelected = subSection == idx
+                val hasActiveEffect = activeTabFlags[idx] == true
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(9.dp))
-                        .background(if (isSelected) BurgundyAccent else Color.Transparent)
+                        .background(if (isSelected) colors.accentFill else Color.Transparent)
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             subSection = idx
@@ -101,9 +117,18 @@ fun CanvasBackgroundPanel(
                     contentAlignment = Alignment.Center
                 ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, null, tint = if (isSelected) PureWhite else unselectedText, modifier = Modifier.size(13.dp))
+                    Icon(icon, null, tint = if (isSelected) colors.onAccent else colors.textSecondary, modifier = Modifier.size(13.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(title, color = if (isSelected) PureWhite else unselectedText, fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
+                    Text(title, color = if (isSelected) colors.onAccent else colors.textSecondary, fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
+                    if (hasActiveEffect) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(if (isSelected) colors.onAccent else colors.accentInk)
+                        )
+                    }
                 }
             }
         }

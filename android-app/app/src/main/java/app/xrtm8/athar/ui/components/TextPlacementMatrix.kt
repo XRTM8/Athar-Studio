@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
@@ -17,13 +16,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.xrtm8.athar.model.TextAlignOption
-import app.xrtm8.athar.ui.theme.*
+import app.xrtm8.athar.ui.theme.LocalAtharColors
 import kotlin.math.abs
 
 /**
@@ -38,13 +38,14 @@ fun TextPlacementMatrix(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(GlassSurface)
-            .border(0.5.dp, GlassBorder, RoundedCornerShape(14.dp))
+            .background(colors.surface)
+            .border(0.5.dp, colors.border, RoundedCornerShape(14.dp))
             .padding(10.dp)
     ) {
         Row(
@@ -54,14 +55,14 @@ fun TextPlacementMatrix(
         ) {
             Text(
                 text = "شبكة المحاذاة الفورية:",
-                color = PureWhite,
+                color = colors.textPrimary,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
                 text = "X: ${(normOffsetX * 100).toInt()}%  Y: ${(normOffsetY * 100).toInt()}%",
-                color = CherryAccent,
+                color = colors.accentInk,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -105,14 +106,14 @@ fun TextPlacementMatrix(
                         row.forEach { (x, y, meta) ->
                             val (label, align) = meta
                             val isSnapped = abs(normOffsetX - x) < 0.05f &&
-                                    abs(normOffsetY - y) < 0.05f
+                                abs(normOffsetY - y) < 0.05f
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(28.dp)
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(if (isSnapped) CherryAccent else GlassBackground)
-                                    .border(0.5.dp, if (isSnapped) CherryAccent else GlassBorder, RoundedCornerShape(6.dp))
+                                    .background(if (isSnapped) colors.accentFill else colors.recessed)
+                                    .border(0.5.dp, if (isSnapped) colors.accentFill else colors.border, RoundedCornerShape(6.dp))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onSnapPosition(x, y, align)
@@ -121,7 +122,7 @@ fun TextPlacementMatrix(
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (isSnapped) app.xrtm8.athar.ui.theme.AmoledWhite else PureWhite,
+                                    color = if (isSnapped) colors.onAccent else colors.textPrimary,
                                     fontSize = 9.sp,
                                     fontWeight = if (isSnapped) FontWeight.Bold else FontWeight.Normal,
                                     maxLines = 1
@@ -139,20 +140,9 @@ fun TextPlacementMatrix(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.weight(0.85f)
             ) {
-                // Nudge Up
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(GlassBackground)
-                        .border(0.5.dp, GlassBorder, RoundedCornerShape(6.dp))
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onNudgeOffset(0f, -0.015f)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = "أعلى", tint = PureWhite, modifier = Modifier.size(18.dp))
+                NudgeArrowButton(Icons.Default.KeyboardArrowUp, "أعلى") {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onNudgeOffset(0f, -0.015f)
                 }
 
                 Row(
@@ -160,71 +150,57 @@ fun TextPlacementMatrix(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(vertical = 2.dp)
                 ) {
-                    // Right Nudge (Nudge X+)
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(GlassBackground)
-                            .border(0.5.dp, GlassBorder, RoundedCornerShape(6.dp))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onNudgeOffset(0.015f, 0f)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "يمين", tint = PureWhite, modifier = Modifier.size(18.dp))
+                    NudgeArrowButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "يمين") {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onNudgeOffset(0.015f, 0f)
                     }
 
-                    // Center Reset
                     Box(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(RoundedCornerShape(6.dp))
-                            .background(GlassBackground)
-                            .border(0.5.dp, CherryAccent.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                            .background(colors.recessed)
+                            .border(0.5.dp, colors.borderActive, RoundedCornerShape(6.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSnapPosition(0f, 0f, TextAlignOption.CENTER)
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("✦", color = CherryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("✦", color = colors.accentInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
 
-                    // Left Nudge (Nudge X-)
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(GlassBackground)
-                            .border(0.5.dp, GlassBorder, RoundedCornerShape(6.dp))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onNudgeOffset(-0.015f, 0f)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "يسار", tint = PureWhite, modifier = Modifier.size(18.dp))
+                    NudgeArrowButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "يسار") {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onNudgeOffset(-0.015f, 0f)
                     }
                 }
 
-                // Nudge Down
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(GlassBackground)
-                        .border(0.5.dp, GlassBorder, RoundedCornerShape(6.dp))
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onNudgeOffset(0f, 0.015f)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = "أسفل", tint = PureWhite, modifier = Modifier.size(18.dp))
+                NudgeArrowButton(Icons.Default.KeyboardArrowDown, "أسفل") {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onNudgeOffset(0f, 0.015f)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NudgeArrowButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    val colors = LocalAtharColors.current
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(colors.recessed)
+            .border(0.5.dp, colors.border, RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = contentDescription, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
     }
 }

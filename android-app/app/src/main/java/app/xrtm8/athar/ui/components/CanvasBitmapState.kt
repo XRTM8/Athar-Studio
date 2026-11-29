@@ -113,7 +113,7 @@ fun rememberCanvasBackgroundBitmap(
         state.gainRed, state.gainGreen, state.gainBlue, state.backgroundDim, state.backgroundBrightness, state.backgroundContrast,
         state.backgroundSaturation, state.backgroundGrayscale, state.backgroundHighlights, state.backgroundShadows, state.backgroundTemperature,
         state.cinematicGlowState, state.filmGrainState, state.glitchEffectState,
-        state.flutedGlassState, state.toneCurveState, state.collageState.isEnabled
+        state.flutedGlassState, state.toneCurveState, state.detailEnhancerState, state.collageState.isEnabled
     ) {
         val base = singleStageMix
         fun setProcessed(next: Bitmap?) {
@@ -129,12 +129,13 @@ fun rememberCanvasBackgroundBitmap(
     var blurredCellBitmaps by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
     val collageNeedsHeavy = state.collageState.isEnabled && !state.isTransparentBg && AtharBackgroundPipeline.hasHeavyCollageCompositeEffects(state)
 
-    LaunchedEffect(cellBitmaps, state.backgroundBlur, state.collageState.isEnabled, state.isTransparentBg, collageNeedsHeavy) {
+    LaunchedEffect(cellBitmaps, state.backgroundBlur, state.collageState.isEnabled, state.isTransparentBg, collageNeedsHeavy, isLiveFramingDrag) {
         val old = blurredCellBitmaps
         if (!state.collageState.isEnabled || state.isTransparentBg || collageNeedsHeavy || state.backgroundBlur <= 0.5f) {
             if (old.isNotEmpty()) blurredCellBitmaps = emptyMap()
             return@LaunchedEffect
         }
+        if (isLiveFramingDrag) return@LaunchedEffect
         val radius = state.backgroundBlur.toInt().coerceIn(1, 35)
         val next = withContext(Dispatchers.Default) { cellBitmaps.mapValues { (_, bmp) -> if (bmp.isRecycled) bmp else AtharImageProcessor.fastPreviewBlur(bmp, radius) } }
         blurredCellBitmaps = next
@@ -184,7 +185,8 @@ fun rememberCanvasBackgroundBitmap(
         state.liftRed, state.liftGreen, state.liftBlue, state.gammaRed, state.gammaGreen, state.gammaBlue, state.gainRed, state.gainGreen, state.gainBlue,
         state.backgroundDim, state.backgroundBrightness, state.backgroundContrast, state.backgroundSaturation, state.backgroundGrayscale,
         state.backgroundHighlights, state.backgroundShadows, state.backgroundTemperature,
-        state.cinematicGlowState, state.filmGrainState, state.glitchEffectState, state.flutedGlassState, state.toneCurveState
+        state.cinematicGlowState, state.filmGrainState, state.glitchEffectState, state.flutedGlassState, state.toneCurveState,
+        state.detailEnhancerState
     ) {
         val mixed = collageStageMix
         fun setFinal(photoLayer: Bitmap?, composite: Bitmap?) {

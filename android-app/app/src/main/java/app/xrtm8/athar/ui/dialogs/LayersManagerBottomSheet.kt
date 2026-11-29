@@ -131,14 +131,14 @@ fun LayersManagerBottomSheet(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = layer.rawText.ifBlank { "(طبقة فارغة)" },
+                                text = if (layer.shapeConfig.isShape) layer.shapeConfig.type.labelAr else layer.rawText.ifBlank { "(طبقة فارغة)" },
                                 color = secondaryText,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = layer.selectedFont.fontName,
+                                text = if (layer.shapeConfig.isShape) "شكل هندسي" else layer.selectedFont.fontName,
                                 color = secondaryText.copy(alpha = 0.7f),
                                 fontSize = 9.5.sp
                             )

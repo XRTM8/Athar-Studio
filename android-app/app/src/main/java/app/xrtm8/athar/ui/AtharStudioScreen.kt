@@ -19,9 +19,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import app.xrtm8.athar.ui.components.*
 import app.xrtm8.athar.ui.dialogs.AtharStudioModals
 import app.xrtm8.athar.ui.theme.*
@@ -57,6 +60,16 @@ fun AtharStudioScreen(
     var showProjectsSheet by remember { mutableStateOf(false) }
     var showLayersManager by remember { mutableStateOf(false) }
     var pendingCropImageUri by remember { mutableStateOf<Uri?>(null) }
+    var lastLockToastTime by remember { mutableLongStateOf(0L) }
+
+    val appPrefs by viewModel.appPrefs.collectAsState()
+    val currentAutoSave by rememberUpdatedState(appPrefs.autoSaveDrafts)
+
+    val hasSaveableContent: () -> Boolean = {
+        canvasState.layers.any { it.displayText.isNotBlank() || it.shapeConfig.isShape } ||
+            canvasState.backgroundImageUri != null ||
+            canvasState.collageState.cells.any { it.imageUri != null }
+    }
 
     val handleBackNavigation: () -> Unit = {
         when {
@@ -65,13 +78,11 @@ fun AtharStudioScreen(
             showFontBrowser -> showFontBrowser = false
             showExportSheet -> showExportSheet = false
             showProjectsSheet -> showProjectsSheet = false
+            showLayersManager -> showLayersManager = false
             isPanelExpanded -> isPanelExpanded = false
             else -> {
-                val hasContent = canvasState.layers.any { it.displayText.isNotBlank() } ||
-                    canvasState.backgroundImageUri != null ||
-                    canvasState.collageState.cells.any { it.imageUri != null }
-                if (hasContent && viewModel.hasUnsavedChanges()) {
-                    viewModel.saveCurrentProject(context)
+                if (appPrefs.autoSaveDrafts && hasSaveableContent() && viewModel.hasUnsavedChanges()) {
+                    viewModel.saveCurrentProject(context, silent = true)
                 }
                 onNavigateBackToHome?.invoke()
             }
@@ -79,6 +90,17 @@ fun AtharStudioScreen(
     }
 
     BackHandler(enabled = onNavigateBackToHome != null) { handleBackNavigation() }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && currentAutoSave && hasSaveableContent() && viewModel.hasUnsavedChanges()) {
+                viewModel.saveCurrentProject(context, silent = true)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(exportMessage) {
         exportMessage?.let { msg ->
@@ -176,7 +198,14 @@ fun AtharStudioScreen(
                             onMoveLayerUp = { viewModel.moveActiveLayerUp() },
                             onMoveLayerDown = { viewModel.moveActiveLayerDown() },
                             onToggleVisibility = { viewModel.toggleLayerVisibility(it) },
-                            onEditActiveLayer = { showTextDialog = true },
+                            onEditActiveLayer = {
+                                if (canvasState.activeLayer.shapeConfig.isShape) {
+                                    selectedTab = 0
+                                    isPanelExpanded = true
+                                } else {
+                                    showTextDialog = true
+                                }
+                            },
                             onOpenLayersManager = { showLayersManager = true }
                         )
                     }
@@ -199,6 +228,14 @@ fun AtharStudioScreen(
                         onSelectLayer = { layerId -> viewModel.selectLayer(layerId) },
                         onSelectCollageCell = { cellId -> viewModel.selectCollageCell(cellId) },
                         onDoubleTap = { showTextDialog = true },
+                        onDoubleTapShape = { selectedTab = 0; isPanelExpanded = true },
+                        onLockedInteraction = {
+                            val now = System.currentTimeMillis()
+                            if (now - lastLockToastTime > 1800L) {
+                                lastLockToastTime = now
+                                Toast.makeText(context, "الطبقة مقفلة — افتح القفل من الشريط العلوي", Toast.LENGTH_SHORT).show()
+                            }
+                        },
                         onPickCollageCellPhoto = pickCollagePhoto,
                         onToggleFramingMode = { viewModel.toggleFramingMode(it) },
                         onResetCollageCellFraming = { viewModel.resetCollageCellFraming(it) }

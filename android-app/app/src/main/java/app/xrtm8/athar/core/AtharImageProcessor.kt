@@ -12,7 +12,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import kotlin.math.max
 import kotlin.math.min
 

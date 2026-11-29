@@ -25,7 +25,8 @@ suspend fun PointerInputScope.detectCanvasGestures(
     onTap: (Offset) -> Unit,
     onDoubleTap: (Offset) -> Unit,
     onHoldBeforeAfter: ((Boolean) -> Unit)? = null,
-    onTransformStart: ((Offset) -> Unit)? = null
+    onTransformStart: ((Offset) -> Unit)? = null,
+    onLockedAttempt: (() -> Unit)? = null
 ) {
     var lastTapTime = 0L
     var lastTapPos = Offset.Zero
@@ -35,14 +36,27 @@ suspend fun PointerInputScope.detectCanvasGestures(
         val downPos = down.position
 
         if (isLocked) {
-            val now = System.currentTimeMillis()
-            if (now - lastTapTime < 350L && (downPos - lastTapPos).getDistance() < 45f) {
-                onDoubleTap(downPos)
-                lastTapTime = 0L
+            val touchSlop = viewConfiguration.touchSlop
+            var moved = false
+            do {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if ((change.position - downPos).getDistance() > touchSlop) moved = true
+                if (!change.pressed) break
+            } while (true)
+
+            if (moved) {
+                onLockedAttempt?.invoke()
             } else {
-                onTap(downPos)
-                lastTapTime = now
-                lastTapPos = downPos
+                val now = System.currentTimeMillis()
+                if (now - lastTapTime < 350L && (downPos - lastTapPos).getDistance() < 45f) {
+                    onDoubleTap(downPos)
+                    lastTapTime = 0L
+                } else {
+                    onTap(downPos)
+                    lastTapTime = now
+                    lastTapPos = downPos
+                }
             }
             return@awaitEachGesture
         }

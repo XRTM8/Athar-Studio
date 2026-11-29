@@ -34,6 +34,7 @@ fun MaskCarouselSection(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
     var selectedCategory by remember { mutableStateOf(MaskCategory.ALL) }
 
     val filteredMasks = remember(selectedCategory) {
@@ -57,8 +58,8 @@ fun MaskCarouselSection(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (isSelected) BurgundyAccent else StudioSurface)
-                        .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(10.dp))
+                        .background(if (isSelected) colors.accentFill else colors.surface)
+                        .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(10.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             selectedCategory = cat
@@ -68,7 +69,7 @@ fun MaskCarouselSection(
                 ) {
                     Text(
                         text = cat.label,
-                        color = if (isSelected) PureWhite else MutedWhite,
+                        color = if (isSelected) colors.onAccent else colors.textSecondary,
                         fontSize = 11.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                     )
@@ -90,10 +91,10 @@ fun MaskCarouselSection(
                 modifier = Modifier
                     .width(76.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isNoneSelected) BurgundyAccent.copy(alpha = 0.35f) else StudioSurface)
+                    .background(if (isNoneSelected) colors.accentSoft else colors.surface)
                     .border(
                         width = if (isNoneSelected) 1.5.dp else 0.5.dp,
-                        color = if (isNoneSelected) CherryAccent else GlassBorder,
+                        color = if (isNoneSelected) colors.accentFill else colors.border,
                         shape = RoundedCornerShape(12.dp)
                     )
                     .clickable {
@@ -106,20 +107,20 @@ fun MaskCarouselSection(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(GlassSurface),
+                        .background(colors.elevated),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Block,
                         contentDescription = null,
-                        tint = if (isNoneSelected) CherryAccent else SubtleGray,
+                        tint = if (isNoneSelected) colors.accentInk else colors.textMuted,
                         modifier = Modifier.size(22.dp)
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "بدون",
-                    color = if (isNoneSelected) PureWhite else MutedWhite,
+                    color = if (isNoneSelected) colors.textPrimary else colors.textSecondary,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -132,10 +133,10 @@ fun MaskCarouselSection(
                 modifier = Modifier
                     .width(76.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isCustomActive) BurgundyAccent.copy(alpha = 0.45f) else StudioSurface)
+                    .background(if (isCustomActive) colors.accentSoft else colors.surface)
                     .border(
                         width = if (isCustomActive) 1.5.dp else 0.5.dp,
-                        color = if (isCustomActive) CherryAccent else GlassBorder,
+                        color = if (isCustomActive) colors.accentFill else colors.border,
                         shape = RoundedCornerShape(12.dp)
                     )
                     .clickable {
@@ -148,20 +149,20 @@ fun MaskCarouselSection(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isCustomActive) CherryAccent.copy(alpha = 0.25f) else GlassSurface),
+                        .background(if (isCustomActive) colors.accentSoft else colors.elevated),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.AddPhotoAlternate,
                         contentDescription = null,
-                        tint = if (isCustomActive) CherryAccent else MutedWhite,
+                        tint = if (isCustomActive) colors.accentInk else colors.textSecondary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = if (isCustomActive) "خامة مخصصة" else "+ استيراد",
-                    color = if (isCustomActive) PureWhite else MutedWhite,
+                    color = if (isCustomActive) colors.textPrimary else colors.textSecondary,
                     fontSize = 10.sp,
                     fontWeight = if (isCustomActive) FontWeight.Bold else FontWeight.Normal,
                     maxLines = 1

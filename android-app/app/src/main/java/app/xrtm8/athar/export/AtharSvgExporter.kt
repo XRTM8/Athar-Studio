@@ -5,6 +5,13 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
 import android.os.Build
+import app.xrtm8.athar.export.AtharSvgHelpers.appendGlassBackdropSvg
+import app.xrtm8.athar.export.AtharSvgHelpers.appendLayerFilterDef
+import app.xrtm8.athar.export.AtharSvgHelpers.appendRichTspanLines
+import app.xrtm8.athar.export.AtharSvgHelpers.colorToHex
+import app.xrtm8.athar.export.AtharSvgHelpers.escapeXml
+import app.xrtm8.athar.export.AtharSvgHelpers.fmt
+import app.xrtm8.athar.export.AtharSvgHelpers.toCssBlendMode
 import app.xrtm8.athar.model.CanvasState
 import app.xrtm8.athar.model.LuxuryGradientPreset
 import app.xrtm8.athar.model.TextAlignOption
@@ -49,13 +56,7 @@ object AtharSvgExporter {
         for (layer in state.layers) {
             if (!layer.isVisible) continue
             val safeId = sanitizeId(layer.id)
-            if (layer.shadowRadius > 0f) {
-                val shadowColor = colorToHex(layer.shadowColorLong)
-                val shadowAlpha = ((layer.shadowColorLong ushr 24) and 0xFF) / 255f
-                sb.appendLine("""    <filter id="shadow_$safeId" x="-30%" y="-30%" width="160%" height="160%">""")
-                sb.appendLine("""      <feDropShadow dx="${layer.shadowDx * density}" dy="${layer.shadowDy * density}" stdDeviation="${(layer.shadowRadius * density) / 2f}" flood-color="$shadowColor" flood-opacity="$shadowAlpha" />""")
-                sb.appendLine("""    </filter>""")
-            }
+            appendLayerFilterDef(sb, safeId, layer, density)
             val cg = layer.customGradient
             val activeGrad = resolveActiveGradient(layer)
             if (cg.isEnabled && cg.stops.size >= 2 && !layer.isHollowText) {
@@ -82,6 +83,10 @@ object AtharSvgExporter {
         // Text & Shape Layers
         for (layer in state.layers) {
             if (!layer.isVisible) continue
+            val blendStyleAttr = toCssBlendMode(layer.blendMode)?.let { """ style="mix-blend-mode: $it"""" } ?: ""
+            val safeId = sanitizeId(layer.id)
+            val hasFilter = layer.shadowRadius > 0f || layer.outerGlowRadius > 0f
+            val filterAttr = if (hasFilter) """ filter="url(#shadow_$safeId)"""" else ""
             if (layer.shapeConfig.isShape) {
                 val cx = (width * 0.5f) + (layer.normOffsetX * width)
                 val cy = (height * 0.5f) + (layer.normOffsetY * height)
@@ -103,7 +108,7 @@ object AtharSvgExporter {
                     val col = if (sc.isStroked || sc.type == app.xrtm8.athar.model.ShapeType.FRAME) sc.strokeColorLong else sc.fillColorLong
                     """stroke="${colorToHex(col)}" stroke-width="${fmt(sc.strokeWidth * density)}""""
                 } else ""
-                sb.appendLine("""  <g transform="translate(${fmt(cx)}, ${fmt(cy)}) rotate(${fmt(layer.rotationAngle)}) scale(${fmt(layer.scaleFactor)})" opacity="${fmt(layer.textOpacity)}">""")
+                sb.appendLine("""  <g transform="translate(${fmt(cx)}, ${fmt(cy)}) rotate(${fmt(layer.rotationAngle)}) scale(${fmt(layer.scaleFactor)})" opacity="${fmt(layer.textOpacity)}"$filterAttr$blendStyleAttr>""")
                 when (sc.type) {
                     app.xrtm8.athar.model.ShapeType.CIRCLE ->
                         sb.appendLine("""    <circle cx="0" cy="0" r="${fmt(shapeW / 2f)}" fill="$fillAttr" $strokeAttrShape />""")
@@ -122,7 +127,6 @@ object AtharSvgExporter {
             val textToRender = if (layer.displayText.isNotEmpty()) layer.displayText else layer.rawText
             if (textToRender.isEmpty()) continue
 
-            val safeId = sanitizeId(layer.id)
             val cx = (width * 0.5f) + (layer.normOffsetX * width)
             val cy = (height * 0.5f) + (layer.normOffsetY * height)
             val fontSize = layer.fontSize * density
@@ -140,9 +144,22 @@ object AtharSvgExporter {
                 val strokeHex = colorToHex(layer.strokeColorLong)
                 """stroke="$strokeHex" stroke-width="${effectiveStroke * density}" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill""""
             } else ""
-            val filterAttr = if (layer.shadowRadius > 0f) """filter="url(#shadow_$safeId)"""" else ""
 
-            sb.appendLine("""  <g transform="translate($cx, $cy) rotate(${layer.rotationAngle}) scale(${layer.scaleFactor})" $filterAttr>""")
+            sb.appendLine("""  <g transform="translate($cx, $cy) rotate(${layer.rotationAngle}) scale(${layer.scaleFactor})"$filterAttr$blendStyleAttr>""")
+
+            if (layer.enableGlassBackdrop) {
+                appendGlassBackdropSvg(
+                    sb = sb,
+                    context = context,
+                    layer = layer,
+                    textToRender = textToRender,
+                    canvasWidth = width.toFloat(),
+                    fontSize = fontSize,
+                    effectiveWeight = effectiveWeight,
+                    density = density,
+                    fontFeatures = buildFontFeatureString(layer)
+                )
+            }
 
             if (context != null && layer.textSpans.any { it.hasHighlight }) {
                 val rPaint = AtharRichTextEngine.buildTextPaintFromLayer(context, layer, width.toFloat(), buildFontFeatureString(layer))
@@ -166,7 +183,7 @@ object AtharSvgExporter {
                 }
             }
 
-            val shouldOutline = context != null && (!layer.customFontPath.isNullOrBlank() || layer.isCurved)
+            val shouldOutline = context != null && (!layer.customFontPath.isNullOrBlank() || layer.isCurved) && layer.textSpans.isEmpty()
             var outlined = false
             if (shouldOutline && context != null) {
                 outlined = tryAppendVectorOutlines(
@@ -289,16 +306,22 @@ object AtharSvgExporter {
         }
 
         val lines = textToRender.split("\n")
-        if (lines.size <= 1) {
-            val escaped = escapeXml(textToRender)
-            sb.appendLine("""    <text x="0" y="0" font-family="${escapeXml(cssFamily)}, sans-serif" font-size="$fontSize" font-weight="$effectiveWeight" font-style="${if (layer.isItalic) "italic" else "normal"}" fill="$fillValue" text-anchor="$textAnchor" direction="rtl" letter-spacing="${layer.letterSpacing}em" opacity="${layer.textOpacity}"$extraAttrs $strokeAttr>$escaped</text>""")
+        val hasRichSpans = layer.textSpans.any { it.hasAnyStyle }
+        val lineHeight = fontSize * layer.lineSpacingMultiplier
+        val startY = if (lines.size <= 1) 0f else -((lines.size - 1) * lineHeight) / 2f + (fontSize * 0.35f)
+        val openTag = """    <text x="0" y="$startY" font-family="${escapeXml(cssFamily)}, sans-serif" font-size="$fontSize" font-weight="$effectiveWeight" font-style="${if (layer.isItalic) "italic" else "normal"}" fill="$fillValue" text-anchor="$textAnchor" direction="rtl" letter-spacing="${layer.letterSpacing}em" opacity="${layer.textOpacity}"$extraAttrs $strokeAttr"""
+
+        if (lines.size <= 1 && !hasRichSpans) {
+            sb.appendLine("""$openTag>${escapeXml(textToRender)}</text>""")
         } else {
-            val lineHeight = fontSize * layer.lineSpacingMultiplier
-            val startY = -((lines.size - 1) * lineHeight) / 2f + (fontSize * 0.35f)
-            sb.appendLine("""    <text x="0" y="$startY" font-family="${escapeXml(cssFamily)}, sans-serif" font-size="$fontSize" font-weight="$effectiveWeight" font-style="${if (layer.isItalic) "italic" else "normal"}" fill="$fillValue" text-anchor="$textAnchor" direction="rtl" letter-spacing="${layer.letterSpacing}em" opacity="${layer.textOpacity}"$extraAttrs $strokeAttr>""")
-            lines.forEachIndexed { idx, line ->
-                val dy = if (idx == 0) 0f else lineHeight
-                sb.appendLine("""      <tspan x="0" dy="$dy">${escapeXml(line)}</tspan>""")
+            sb.appendLine("""$openTag>""")
+            if (hasRichSpans) {
+                appendRichTspanLines(sb, layer, textToRender, fontSize, lineHeight)
+            } else {
+                lines.forEachIndexed { idx, line ->
+                    val dy = if (idx == 0) 0f else lineHeight
+                    sb.appendLine("""      <tspan x="0" dy="$dy">${escapeXml(line)}</tspan>""")
+                }
             }
             sb.appendLine("""    </text>""")
         }
@@ -442,8 +465,6 @@ object AtharSvgExporter {
         return out.toString()
     }
 
-    private fun fmt(v: Float): String = String.format(Locale.US, "%.2f", v)
-
     private fun sanitizeId(id: String): String = id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
 
     suspend fun exportSvg(
@@ -478,20 +499,5 @@ object AtharSvgExporter {
         } catch (e: Exception) {
             Result.failure(e)
         }
-    }
-
-    private fun colorToHex(colorLong: Long): String {
-        val r = ((colorLong ushr 16) and 0xFF).toString(16).padStart(2, '0')
-        val g = ((colorLong ushr 8) and 0xFF).toString(16).padStart(2, '0')
-        val b = (colorLong and 0xFF).toString(16).padStart(2, '0')
-        return "#$r$g$b"
-    }
-
-    private fun escapeXml(text: String): String {
-        return text.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
-            .replace("'", "&apos;")
     }
 }

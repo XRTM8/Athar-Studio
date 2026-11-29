@@ -71,6 +71,8 @@ fun MaskAdjustmentsSection(
                 value = state.opacity,
                 onValueChange = onOpacityChange,
                 valueRange = 0f..1f,
+                step = 0.05f,
+                defaultValue = 0.75f,
                 valueDisplay = "${(state.opacity * 100).toInt()}%",
                 icon = Icons.Default.Opacity,
                 onValueChangeFinished = onSliderChangeFinished
@@ -81,6 +83,8 @@ fun MaskAdjustmentsSection(
                 value = state.softness,
                 onValueChange = onSoftnessChange,
                 valueRange = 0f..1f,
+                step = 0.05f,
+                defaultValue = 0.25f,
                 valueDisplay = "${(state.softness * 100).toInt()}%",
                 icon = Icons.Default.BlurOn,
                 onValueChangeFinished = onSliderChangeFinished
@@ -92,6 +96,8 @@ fun MaskAdjustmentsSection(
                     value = state.warmth,
                     onValueChange = onWarmthChange,
                     valueRange = 0f..1f,
+                    step = 0.05f,
+                    defaultValue = 0.35f,
                     valueDisplay = "${(state.warmth * 100).toInt()}%",
                     icon = Icons.Default.WbSunny,
                     onValueChangeFinished = onSliderChangeFinished
@@ -103,6 +109,8 @@ fun MaskAdjustmentsSection(
                 value = state.contrast,
                 onValueChange = onContrastChange,
                 valueRange = 0.5f..2.5f,
+                step = 0.1f,
+                defaultValue = 1.0f,
                 valueDisplay = String.format(java.util.Locale.US, "%.1fx", state.contrast),
                 icon = Icons.Default.Contrast,
                 onValueChangeFinished = onSliderChangeFinished
@@ -159,67 +167,45 @@ fun MaskAdjustmentsSection(
 }
 
 @Composable
-private fun MaskTintPaletteRow(
-    selectedTint: Long?,
-    onSelectTint: (Long?) -> Unit,
-    onOpenPicker: () -> Unit
-) {
+private fun MaskTintPaletteRow(selectedTint: Long?, onSelectTint: (Long?) -> Unit, onOpenPicker: () -> Unit) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
+    val presets = listOf(0xFFFFFFFFL to "أبيض", 0xFFFFD54FL to "ذهبي", 0xFFFF8F00L to "كهرماني", 0xFF00E5FFL to "سيان", 0xFF9E1B42L to "عنابي", 0xFF00E676L to "زمردي", 0xFF000000L to "أسود")
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(text = "تلوين القناع (Mask Tint)", color = MutedWhite, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Text("تلوين القناع (Mask Tint)", color = colors.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val isOriginal = selectedTint == null
             Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (isOriginal) BurgundyAccent else StudioSurface)
-                    .border(0.5.dp, if (isOriginal) CherryAccent else GlassBorder, RoundedCornerShape(9.dp))
+                modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(if (isOriginal) colors.accentFill else colors.surface)
+                    .border(0.5.dp, if (isOriginal) colors.accentFill else colors.border, RoundedCornerShape(9.dp))
                     .clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelectTint(null) }
                     .padding(horizontal = 9.dp, vertical = 5.dp)
-            ) {
-                Text(text = "أصلي", color = if (isOriginal) PureWhite else MutedWhite, fontSize = 10.5.sp, fontWeight = if (isOriginal) FontWeight.Bold else FontWeight.Normal)
-            }
+            ) { Text("أصلي", color = if (isOriginal) colors.onAccent else colors.textSecondary, fontSize = 10.5.sp, fontWeight = if (isOriginal) FontWeight.Bold else FontWeight.Normal) }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(BurgundyAccent.copy(alpha = 0.2f))
-                    .border(1.dp, BurgundyAccent, RoundedCornerShape(9.dp))
+                modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(colors.accentSoft)
+                    .border(1.dp, colors.accentFill, RoundedCornerShape(9.dp))
                     .clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpenPicker() }
                     .padding(horizontal = 9.dp, vertical = 5.dp)
             ) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = BurgundyAccent, modifier = Modifier.size(12.dp))
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(text = "مخصص", color = BurgundyAccent, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Default.Add, null, tint = colors.accentInk, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(3.dp))
+                Text("مخصص", color = colors.accentInk, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
             }
 
-            listOf(
-                0xFFFFFFFFL to "أبيض",
-                0xFFFFD54FL to "ذهبي",
-                0xFFFF8F00L to "كهرماني",
-                0xFF00E5FFL to "سيان",
-                0xFF9E1B42L to "عنابي",
-                0xFF00E676L to "زمردي",
-                0xFF000000L to "أسود"
-            ).forEach { (colorLong, name) ->
+            presets.forEach { (colorLong, name) ->
                 val isSelected = selectedTint == colorLong
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (isSelected) BurgundyAccent else StudioSurface)
-                        .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(9.dp))
+                    modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(if (isSelected) colors.accentFill else colors.surface)
+                        .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(9.dp))
                         .clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelectTint(colorLong) }
                         .padding(horizontal = 8.dp, vertical = 5.dp)
                 ) {
-                    Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(Color(colorLong.toInt())).border(0.5.dp, if (isSelected) PureWhite else MutedWhite, CircleShape))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(text = name, color = if (isSelected) PureWhite else MutedWhite, fontSize = 10.5.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(Color(colorLong.toInt())).border(0.5.dp, if (isSelected) colors.onAccent else colors.border, CircleShape))
+                    Spacer(Modifier.width(5.dp))
+                    Text(name, color = if (isSelected) colors.onAccent else colors.textSecondary, fontSize = 10.5.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
                 }
             }
         }

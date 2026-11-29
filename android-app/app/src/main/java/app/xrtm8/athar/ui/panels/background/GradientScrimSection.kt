@@ -42,6 +42,7 @@ fun GradientScrimSection(
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
     var showCustomScrimColorDialog by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -53,13 +54,13 @@ fun GradientScrimSection(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "تفعيل الظل المتدرج",
-                    color = PureWhite,
+                    color = colors.textPrimary,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "إسدال تدرج سينمائي يبرز النصوص فوق الصورة أو الخلفية",
-                    color = SubtleGray,
+                    color = colors.textMuted,
                     fontSize = 10.sp
                 )
             }
@@ -71,9 +72,9 @@ fun GradientScrimSection(
                     onToggleGradientScrim(it)
                 },
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = PureWhite,
-                    checkedTrackColor = BurgundyAccent,
-                    uncheckedTrackColor = StudioSurface
+                    checkedThumbColor = colors.onAccent,
+                    checkedTrackColor = colors.accentFill,
+                    uncheckedTrackColor = colors.surface
                 )
             )
         }
@@ -81,7 +82,7 @@ fun GradientScrimSection(
         if (state.gradientScrim.isEnabled) {
             Spacer(modifier = Modifier.height(10.dp))
 
-            Text(text = "اتجاه التدرج الظلي:", color = MutedWhite, fontSize = 11.5.sp)
+            Text(text = "اتجاه التدرج الظلي:", color = colors.textSecondary, fontSize = 11.5.sp)
             Spacer(modifier = Modifier.height(6.dp))
 
             Row(
@@ -95,8 +96,8 @@ fun GradientScrimSection(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(9.dp))
-                            .background(if (isSelected) BurgundyAccent else GlassSurface)
-                            .border(0.5.dp, if (isSelected) BurgundyAccent else GlassBorder, RoundedCornerShape(9.dp))
+                            .background(if (isSelected) colors.accentFill else colors.surface)
+                            .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(9.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onGradientScrimDirectionChange(dir)
@@ -105,7 +106,7 @@ fun GradientScrimSection(
                     ) {
                         Text(
                             text = dir.label,
-                            color = if (isSelected) PureWhite else MutedWhite,
+                            color = if (isSelected) colors.onAccent else colors.textSecondary,
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                         )
@@ -115,7 +116,7 @@ fun GradientScrimSection(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Text(text = "لون الظل:", color = MutedWhite, fontSize = 11.5.sp)
+            Text(text = "لون الظل:", color = colors.textSecondary, fontSize = 11.5.sp)
             Spacer(modifier = Modifier.height(6.dp))
 
             Row(
@@ -129,8 +130,8 @@ fun GradientScrimSection(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(BurgundyAccent.copy(alpha = 0.2f))
-                        .border(1.dp, BurgundyAccent, RoundedCornerShape(10.dp))
+                        .background(colors.accentSoft)
+                        .border(1.dp, colors.accentFill, RoundedCornerShape(10.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             showCustomScrimColorDialog = true
@@ -140,13 +141,13 @@ fun GradientScrimSection(
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = "لون ظل مخصص",
-                        tint = BurgundyAccent,
+                        tint = colors.accentInk,
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "مخصص",
-                        color = BurgundyAccent,
+                        color = colors.accentInk,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -165,8 +166,8 @@ fun GradientScrimSection(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) BurgundyAccent else GlassSurface)
-                            .border(0.5.dp, if (isSelected) BurgundyAccent else GlassBorder, RoundedCornerShape(10.dp))
+                            .background(if (isSelected) colors.accentFill else colors.surface)
+                            .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(10.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onGradientScrimColorChange(colorLong)
@@ -178,12 +179,12 @@ fun GradientScrimSection(
                                 .size(10.dp)
                                 .clip(CircleShape)
                                 .background(Color(colorLong.toInt()))
-                                .border(0.5.dp, if (isSelected) PureWhite else MutedWhite, CircleShape)
+                                .border(0.5.dp, if (isSelected) colors.onAccent else colors.border, CircleShape)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = name,
-                            color = if (isSelected) PureWhite else MutedWhite,
+                            color = if (isSelected) colors.onAccent else colors.textSecondary,
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                         )
@@ -200,6 +201,7 @@ fun GradientScrimSection(
                 onValueChangeFinished = onSliderChangeFinished,
                 valueRange = 0.05f..1.0f,
                 step = 0.05f,
+                defaultValue = 0.65f,
                 valueDisplay = "${(state.gradientScrim.opacity * 100).toInt()}%"
             )
 
@@ -212,6 +214,7 @@ fun GradientScrimSection(
                 onValueChangeFinished = onSliderChangeFinished,
                 valueRange = 0.1f..0.9f,
                 step = 0.05f,
+                defaultValue = 0.5f,
                 valueDisplay = "${(state.gradientScrim.midpoint * 100).toInt()}%"
             )
         }

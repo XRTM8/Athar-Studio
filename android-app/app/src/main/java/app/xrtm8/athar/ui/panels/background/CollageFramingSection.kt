@@ -30,15 +30,16 @@ import java.util.Locale
 
 @Composable
 private fun CollageActionChip(label: String, isAccent: Boolean = false, onClick: () -> Unit) {
+    val colors = LocalAtharColors.current
     Text(
         text = label,
-        color = if (isAccent) CherryAccent else MutedWhite,
+        color = if (isAccent) colors.accentInk else colors.textSecondary,
         fontSize = 11.sp,
         fontWeight = FontWeight.Medium,
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(StudioSurface)
-            .border(0.5.dp, GlassBorder, RoundedCornerShape(6.dp))
+            .background(colors.elevated)
+            .border(0.5.dp, colors.border, RoundedCornerShape(6.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp)
     )
@@ -64,6 +65,7 @@ fun CollageFramingSection(
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
     val hasPhoto = cell?.imageUri != null
 
     AnimatedVisibility(visible = cell != null, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
@@ -71,8 +73,8 @@ fun CollageFramingSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(GlassSurface)
-                .border(0.5.dp, GlassBorder, RoundedCornerShape(12.dp))
+                .background(colors.surface)
+                .border(0.5.dp, colors.border, RoundedCornerShape(12.dp))
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -82,9 +84,9 @@ fun CollageFramingSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CropFree, null, tint = CherryAccent, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.CropFree, null, tint = colors.accentInk, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("تأطير صورة الخلية ${cellIndex + 1}", color = PureWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("تأطير صورة الخلية ${cellIndex + 1}", color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 if (hasPhoto) {
                     Row(
@@ -137,6 +139,7 @@ fun CollageFramingSection(
                     onValueChange = onOffsetYChange,
                     valueRange = -1.0f..1.0f,
                     step = 0.02f,
+                    defaultValue = 0f,
                     valueDisplay = String.format(Locale.US, "%+.0f%%", cell.photoOffsetY * 100),
                     icon = Icons.Default.SwapVert,
                     onValueChangeFinished = onSliderChangeFinished
@@ -147,6 +150,7 @@ fun CollageFramingSection(
                     onValueChange = onOffsetXChange,
                     valueRange = -1.0f..1.0f,
                     step = 0.02f,
+                    defaultValue = 0f,
                     valueDisplay = String.format(Locale.US, "%+.0f%%", cell.photoOffsetX * 100),
                     icon = Icons.Default.SwapHoriz,
                     onValueChangeFinished = onSliderChangeFinished
@@ -157,6 +161,7 @@ fun CollageFramingSection(
                     onValueChange = onScaleChange,
                     valueRange = CollageState.MIN_CELL_SCALE..CollageState.MAX_CELL_SCALE,
                     step = 0.05f,
+                    defaultValue = 1.0f,
                     valueDisplay = String.format(Locale.US, "%.2fx", cell.photoScale),
                     icon = Icons.Default.ZoomIn,
                     onValueChangeFinished = onSliderChangeFinished

@@ -37,6 +37,7 @@ internal fun CanvasSolidBgSection(
     onSelectSolidBgColor: (Long?) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
     var showCustomBgColorDialog by remember { mutableStateOf(false) }
 
     Row(
@@ -45,8 +46,8 @@ internal fun CanvasSolidBgSection(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = "خلفية شفافة", color = PureWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(text = "تفريغ الخلفية لتصدير ملصق شفاف (PNG)", color = SubtleGray, fontSize = 10.sp)
+            Text(text = "خلفية شفافة", color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(text = "تفريغ الخلفية لتصدير ملصق شفاف (PNG)", color = colors.textMuted, fontSize = 10.sp)
         }
         Switch(
             checked = state.isTransparentBg,
@@ -54,13 +55,13 @@ internal fun CanvasSolidBgSection(
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onToggleTransparent(it)
             },
-            colors = SwitchDefaults.colors(checkedThumbColor = app.xrtm8.athar.ui.theme.AmoledWhite, checkedTrackColor = CherryAccent)
+            colors = SwitchDefaults.colors(checkedThumbColor = colors.onAccent, checkedTrackColor = colors.accentFill)
         )
     }
 
     if (!state.isTransparentBg) {
         Spacer(modifier = Modifier.height(10.dp))
-        Text(text = "لون الخلفية:", color = MutedWhite, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+        Text(text = "لون الخلفية:", color = colors.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
         Spacer(modifier = Modifier.height(5.dp))
         Row(
             modifier = Modifier
@@ -72,8 +73,8 @@ internal fun CanvasSolidBgSection(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(CherryAccent.copy(alpha = 0.2f))
-                    .border(1.dp, CherryAccent, RoundedCornerShape(10.dp))
+                    .background(colors.accentSoft)
+                    .border(1.dp, colors.accentFill, RoundedCornerShape(10.dp))
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onRemoveImage()
@@ -84,13 +85,13 @@ internal fun CanvasSolidBgSection(
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = "لون خلفية مخصص",
-                    tint = CherryAccent,
+                    tint = colors.accentInk,
                     modifier = Modifier.size(13.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = "مخصص",
-                    color = CherryAccent,
+                    color = colors.accentInk,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -102,8 +103,8 @@ internal fun CanvasSolidBgSection(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (isSelected) CherryAccent else GlassSurface)
-                        .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(10.dp))
+                        .background(if (isSelected) colors.accentFill else colors.surface)
+                        .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(10.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onRemoveImage()
@@ -116,12 +117,12 @@ internal fun CanvasSolidBgSection(
                             .size(10.dp)
                             .clip(CircleShape)
                             .background(Color(bg.argb.toInt()))
-                            .border(0.5.dp, if (isSelected) app.xrtm8.athar.ui.theme.AmoledWhite else PureWhite, CircleShape)
+                            .border(0.5.dp, if (isSelected) colors.onAccent else colors.border, CircleShape)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = bg.name,
-                        color = if (isSelected) PureWhite else MutedWhite,
+                        color = if (isSelected) colors.onAccent else colors.textSecondary,
                         fontSize = 11.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                     )

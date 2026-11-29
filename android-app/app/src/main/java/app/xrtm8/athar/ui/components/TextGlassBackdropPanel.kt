@@ -284,6 +284,7 @@ fun TextGlassBackdropPanel(
                 onValueChangeFinished = onSliderChangeFinished,
                 valueRange = 0f..1f,
                 step = 0.05f,
+                defaultValue = 1.0f,
                 valueDisplay = "${(state.glassBackdropBorderOpacity * 100).toInt()}%",
                 icon = Icons.Default.BorderColor
             )
@@ -298,6 +299,7 @@ fun TextGlassBackdropPanel(
                 onValueChangeFinished = onSliderChangeFinished,
                 valueRange = 0f..6f,
                 step = 0.2f,
+                defaultValue = 1.2f,
                 valueDisplay = String.format("%.1fdp", state.glassBackdropBorderWidth),
                 icon = Icons.Default.LineWeight
             )

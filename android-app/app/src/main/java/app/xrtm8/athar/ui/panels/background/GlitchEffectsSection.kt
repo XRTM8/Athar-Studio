@@ -86,6 +86,8 @@ fun GlitchEffectsSection(
             title = "انحراف القنوات (RGB Split)",
             value = state.rgbSplit,
             valueRange = 0f..100f,
+            step = 2f,
+            defaultValue = 0f,
             valueDisplay = "${state.rgbSplit.toInt()}",
             onValueChange = onRgbSplitChange,
             onValueChangeFinished = onSliderChangeFinished
@@ -96,6 +98,8 @@ fun GlitchEffectsSection(
             title = "تمزق الشرائح (Slice Tearing)",
             value = state.sliceJitter,
             valueRange = 0f..100f,
+            step = 2f,
+            defaultValue = 0f,
             valueDisplay = "${state.sliceJitter.toInt()}",
             onValueChange = onSliceJitterChange,
             onValueChangeFinished = onSliderChangeFinished
@@ -106,6 +110,8 @@ fun GlitchEffectsSection(
             title = "خطوط المسح (CRT Scanlines)",
             value = state.scanlines,
             valueRange = 0f..100f,
+            step = 2f,
+            defaultValue = 0f,
             valueDisplay = "${state.scanlines.toInt()}",
             onValueChange = onScanlinesChange,
             onValueChangeFinished = onSliderChangeFinished
@@ -116,6 +122,8 @@ fun GlitchEffectsSection(
             title = "الشوشرة الرقمية (Noise Static)",
             value = state.noise,
             valueRange = 0f..100f,
+            step = 2f,
+            defaultValue = 0f,
             valueDisplay = "${state.noise.toInt()}",
             onValueChange = onNoiseChange,
             onValueChangeFinished = onSliderChangeFinished
@@ -126,6 +134,8 @@ fun GlitchEffectsSection(
             title = "التقطيع البكسلي (Pixelate)",
             value = state.pixelate,
             valueRange = 0f..100f,
+            step = 2f,
+            defaultValue = 0f,
             valueDisplay = "${state.pixelate.toInt()}",
             onValueChange = onPixelateChange,
             onValueChangeFinished = onSliderChangeFinished

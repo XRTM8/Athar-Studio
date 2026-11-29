@@ -44,6 +44,7 @@ fun BlackGradientSection(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -58,13 +59,13 @@ fun BlackGradientSection(
                 Icon(
                     imageVector = Icons.Default.Gradient,
                     contentDescription = null,
-                    tint = if (gradient.isEnabled) CherryAccent else SubtleGray,
+                    tint = if (gradient.isEnabled) colors.accentInk else colors.textMuted,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "تدرج الظلال الأسود (Black Gradient)",
-                    color = PureWhite,
+                    color = colors.textPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -76,9 +77,9 @@ fun BlackGradientSection(
                     onToggle(it)
                 },
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = PureWhite,
-                    checkedTrackColor = BurgundyAccent,
-                    uncheckedTrackColor = StudioSurface
+                    checkedThumbColor = colors.onAccent,
+                    checkedTrackColor = colors.accentFill,
+                    uncheckedTrackColor = colors.surface
                 )
             )
         }
@@ -93,7 +94,7 @@ fun BlackGradientSection(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "موضع واتجاه التدرج الأسود",
-                        color = MutedWhite,
+                        color = colors.textSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -108,8 +109,8 @@ fun BlackGradientSection(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) BurgundyAccent else StudioSurface)
-                                    .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) colors.accentFill else colors.surface)
+                                    .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(8.dp))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onPlacementChange(plc)
@@ -118,7 +119,7 @@ fun BlackGradientSection(
                             ) {
                                 Text(
                                     text = plc.label,
-                                    color = if (isSelected) PureWhite else MutedWhite,
+                                    color = if (isSelected) colors.onAccent else colors.textSecondary,
                                     fontSize = 10.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                 )
@@ -133,6 +134,8 @@ fun BlackGradientSection(
                     value = gradient.opacity,
                     onValueChange = onOpacityChange,
                     valueRange = 0f..1f,
+                    step = 0.05f,
+                    defaultValue = 0.60f,
                     valueDisplay = "${(gradient.opacity * 100).toInt()}%",
                     icon = Icons.Default.BrightnessMedium,
                     onValueChangeFinished = onSliderChangeFinished
@@ -144,6 +147,8 @@ fun BlackGradientSection(
                     value = gradient.coverage,
                     onValueChange = onCoverageChange,
                     valueRange = 0.20f..1.0f,
+                    step = 0.05f,
+                    defaultValue = 0.55f,
                     valueDisplay = "${(gradient.coverage * 100).toInt()}%",
                     icon = Icons.Default.LinearScale,
                     onValueChangeFinished = onSliderChangeFinished

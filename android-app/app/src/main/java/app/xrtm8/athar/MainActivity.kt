@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
@@ -33,6 +36,10 @@ import app.xrtm8.athar.ui.viewmodel.StudioUiEvent
 import app.xrtm8.athar.updater.AtharUpdateManager
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
+
+private object NoOpHapticFeedback : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {}
+}
 
 enum class AtharScreen {
     HOME,
@@ -113,6 +120,11 @@ class MainActivity : ComponentActivity() {
             }
 
             val isAmoledWhite by studioViewModel.isAmoledWhite.collectAsState()
+            val appPrefs by studioViewModel.appPrefs.collectAsState()
+            val defaultHaptic = LocalHapticFeedback.current
+            val activeHaptic = remember(appPrefs.hapticEnabled, defaultHaptic) {
+                if (appPrefs.hapticEnabled) defaultHaptic else NoOpHapticFeedback
+            }
 
             // 2. Synchronize Status Bar & Navigation Bar light/dark appearance dynamically with AMOLED Theme
             val view = LocalView.current
@@ -127,7 +139,10 @@ class MainActivity : ComponentActivity() {
             }
 
             AtharTheme(isAmoledWhite = isAmoledWhite) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalHapticFeedback provides activeHaptic
+                ) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = if (isAmoledWhite) AmoledWhite else AmoledBlack

@@ -19,6 +19,7 @@ import app.xrtm8.athar.model.CanvasState
 import app.xrtm8.athar.model.CinematicGlowState
 import app.xrtm8.athar.model.CollageCell
 import app.xrtm8.athar.model.ColorMixState
+import app.xrtm8.athar.model.DetailEnhancerState
 import app.xrtm8.athar.model.FilmGrainState
 import app.xrtm8.athar.model.FilmPreset
 import app.xrtm8.athar.model.FlutedGlassState
@@ -61,6 +62,7 @@ object AtharBackgroundPipeline {
         opticalLensState = OpticalLensState(),
         flutedGlassState = FlutedGlassState(),
         toneCurveState = ToneCurveState(),
+        detailEnhancerState = DetailEnhancerState(),
         patternState = PatternState(),
         maskState = AtharMaskState(),
         gradientScrim = CanvasGradientScrim(isEnabled = false)

@@ -48,13 +48,14 @@ fun ColorsMaterialsSection(
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
     var showCustomColorDialog by remember { mutableStateOf(false) }
     var editingStopIndex by remember { mutableStateOf<Int?>(null) }
 
     Column(modifier = modifier.fillMaxWidth()) {
         // Multi-Stop Luxury Gradients & Materials
         if (onSelectGradientPreset != null) {
-            Text(text = "الخامات والتدرجات الفاخرة:", color = MutedWhite, fontSize = 11.5.sp)
+            Text(text = "الخامات والتدرجات الفاخرة:", color = colors.textSecondary, fontSize = 11.5.sp)
             Spacer(modifier = Modifier.height(6.dp))
 
             Row(
@@ -72,10 +73,10 @@ fun ColorsMaterialsSection(
                         modifier = Modifier
                             .width(130.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSelected) CherryAccent else GlassSurface)
+                            .background(if (isSelected) colors.accentFill else colors.surface)
                             .border(
                                 width = if (isSelected) 1.5.dp else 0.5.dp,
-                                color = if (isSelected) CherryAccent else GlassBorder,
+                                color = if (isSelected) colors.accentFill else colors.border,
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .clickable {
@@ -95,7 +96,7 @@ fun ColorsMaterialsSection(
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = grad.labelAr,
-                                color = PureWhite,
+                                color = if (isSelected) colors.onAccent else colors.textPrimary,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 fontSize = 11.sp,
                                 maxLines = 1
@@ -115,6 +116,7 @@ fun ColorsMaterialsSection(
                         onValueChangeFinished = onSliderChangeFinished,
                         valueRange = 0f..360f,
                         step = 5f,
+                        defaultValue = 90f,
                         valueDisplay = "${state.gradientAngle.toInt()}°",
                         icon = Icons.AutoMirrored.Filled.RotateRight
                     )
@@ -125,14 +127,14 @@ fun ColorsMaterialsSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("نمط التدرج الشعاعي الدائري (Radial)", color = MutedWhite, fontSize = 11.sp)
+                        Text("نمط التدرج الشعاعي الدائري (Radial)", color = colors.textSecondary, fontSize = 11.sp)
                         Switch(
                             checked = state.isRadialGradient,
                             onCheckedChange = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onToggleRadialGradient(it)
                             },
-                            colors = SwitchDefaults.colors(checkedThumbColor = app.xrtm8.athar.ui.theme.AmoledWhite, checkedTrackColor = CherryAccent),
+                            colors = SwitchDefaults.colors(checkedThumbColor = colors.onAccent, checkedTrackColor = colors.accentFill),
                             modifier = Modifier.height(24.dp)
                         )
                     }
@@ -150,7 +152,7 @@ fun ColorsMaterialsSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("تدرج حر مخصص (2–4 ألوان)", color = if (cg.isEnabled) PureWhite else MutedWhite, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text("تدرج حر مخصص (2–4 ألوان)", color = if (cg.isEnabled) colors.textPrimary else colors.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 Switch(
                     checked = cg.isEnabled,
                     onCheckedChange = { enabled ->
@@ -158,7 +160,7 @@ fun ColorsMaterialsSection(
                         onCustomGradientChange(cg.copy(isEnabled = enabled))
                         onSliderChangeFinished?.invoke()
                     },
-                    colors = SwitchDefaults.colors(checkedThumbColor = AmoledWhite, checkedTrackColor = CherryAccent),
+                    colors = SwitchDefaults.colors(checkedThumbColor = colors.onAccent, checkedTrackColor = colors.accentFill),
                     modifier = Modifier.height(24.dp)
                 )
             }
@@ -175,7 +177,7 @@ fun ColorsMaterialsSection(
                                 .size(30.dp)
                                 .clip(CircleShape)
                                 .background(Color(stop.colorLong))
-                                .border(1.5.dp, PureWhite, CircleShape)
+                                .border(1.5.dp, colors.textPrimary, CircleShape)
                                 .clickable { editingStopIndex = idx }
                         )
                     }
@@ -184,8 +186,8 @@ fun ColorsMaterialsSection(
                             modifier = Modifier
                                 .size(30.dp)
                                 .clip(CircleShape)
-                                .background(GlassSurface)
-                                .border(0.75.dp, CherryAccent, CircleShape)
+                                .background(colors.surface)
+                                .border(0.75.dp, colors.accentFill, CircleShape)
                                 .clickable {
                                     val nextStops = cg.stops + CustomGradientStop(0xFFFFFFFFL, 0.5f)
                                     onCustomGradientChange(cg.copy(stops = nextStops.sortedBy { it.position }))
@@ -193,13 +195,13 @@ fun ColorsMaterialsSection(
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = "إضافة لون", tint = CherryAccent, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Add, contentDescription = "إضافة لون", tint = colors.accentInk, modifier = Modifier.size(16.dp))
                         }
                     }
                     if (cg.stops.size > 2) {
                         Text(
                             text = "حذف الأخير",
-                            color = MutedWhite,
+                            color = colors.textSecondary,
                             fontSize = 10.sp,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -218,6 +220,7 @@ fun ColorsMaterialsSection(
                     onValueChangeFinished = onSliderChangeFinished,
                     valueRange = 0f..360f,
                     step = 5f,
+                    defaultValue = 90f,
                     valueDisplay = "${cg.angle.toInt()}°",
                     icon = Icons.AutoMirrored.Filled.RotateRight
                 )
@@ -226,14 +229,14 @@ fun ColorsMaterialsSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("تدرج دائري (Radial)", color = MutedWhite, fontSize = 11.sp)
+                    Text("تدرج دائري (Radial)", color = colors.textSecondary, fontSize = 11.sp)
                     Switch(
                         checked = cg.isRadial,
                         onCheckedChange = {
                             onCustomGradientChange(cg.copy(isRadial = it))
                             onSliderChangeFinished?.invoke()
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = AmoledWhite, checkedTrackColor = CherryAccent),
+                        colors = SwitchDefaults.colors(checkedThumbColor = colors.onAccent, checkedTrackColor = colors.accentFill),
                         modifier = Modifier.height(24.dp)
                     )
                 }
@@ -259,7 +262,7 @@ fun ColorsMaterialsSection(
         }
 
         // Color Swatches Palette
-        Text(text = "الألوان الجاهزة:", color = MutedWhite, fontSize = 11.5.sp)
+        Text(text = "الألوان الجاهزة:", color = colors.textSecondary, fontSize = 11.5.sp)
         Spacer(modifier = Modifier.height(6.dp))
 
         Row(
@@ -280,21 +283,21 @@ fun ColorsMaterialsSection(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(CherryAccent.copy(alpha = 0.2f))
-                        .border(1.dp, CherryAccent, CircleShape),
+                        .background(colors.accentSoft)
+                        .border(1.dp, colors.accentFill, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = "لون مخصص",
-                        tint = CherryAccent,
+                        tint = colors.accentInk,
                         modifier = Modifier.size(16.dp)
                     )
                 }
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = "مخصص",
-                    color = CherryAccent,
+                    color = colors.accentInk,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -313,17 +316,17 @@ fun ColorsMaterialsSection(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(if (swatch.argb == 0L) CherryAccent else Color(swatch.argb.toInt()))
+                            .background(if (swatch.argb == 0L) colors.accentFill else Color(swatch.argb.toInt()))
                             .border(
                                 width = if (isSelected) 2.5.dp else 1.dp,
-                                color = if (isSelected) PureWhite else GlassBorder,
+                                color = if (isSelected) colors.textPrimary else colors.border,
                                 shape = CircleShape
                             )
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = swatch.name,
-                        color = if (isSelected) CherryAccent else SubtleGray,
+                        color = if (isSelected) colors.accentInk else colors.textMuted,
                         fontSize = 9.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                     )
@@ -333,10 +336,10 @@ fun ColorsMaterialsSection(
 
         if (state.backgroundImageUri != null && extractedPalette != null) {
             Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = GlassBorder, thickness = 0.5.dp)
+            HorizontalDivider(color = colors.border, thickness = 0.5.dp)
             Spacer(modifier = Modifier.height(10.dp))
 
-            Text(text = "لوحة ألوان صورتك المستخرجة:", color = MutedWhite, fontSize = 11.sp)
+            Text(text = "لوحة ألوان صورتك المستخرجة:", color = colors.textSecondary, fontSize = 11.sp)
             Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier
@@ -366,12 +369,12 @@ fun ColorsMaterialsSection(
                                 .background(Color(cLong))
                                 .border(
                                     width = if (isSelected) 2.dp else 0.5.dp,
-                                    color = if (isSelected) CherryAccent else GlassBorder,
+                                    color = if (isSelected) colors.accentFill else colors.border,
                                     shape = CircleShape
                                 )
                         )
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(label, color = SubtleGray, fontSize = 9.sp)
+                        Text(label, color = colors.textMuted, fontSize = 9.sp)
                     }
                 }
             }
@@ -379,7 +382,7 @@ fun ColorsMaterialsSection(
         }
 
         // Blend Mode Selector
-        Text(text = "نمط الدمج للطبقة (Blend Mode):", color = MutedWhite, fontSize = 11.5.sp)
+        Text(text = "نمط الدمج للطبقة (Blend Mode):", color = colors.textSecondary, fontSize = 11.5.sp)
         Spacer(modifier = Modifier.height(6.dp))
         Row(
             modifier = Modifier
@@ -397,10 +400,10 @@ fun ColorsMaterialsSection(
                     },
                     label = { Text(mode.labelAr, fontSize = 11.sp) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = CherryAccent,
-                        selectedLabelColor = app.xrtm8.athar.ui.theme.AmoledWhite,
-                        containerColor = GlassCard,
-                        labelColor = MutedWhite
+                        selectedContainerColor = colors.accentFill,
+                        selectedLabelColor = colors.onAccent,
+                        containerColor = colors.surface,
+                        labelColor = colors.textSecondary
                     ),
                     shape = RoundedCornerShape(10.dp)
                 )

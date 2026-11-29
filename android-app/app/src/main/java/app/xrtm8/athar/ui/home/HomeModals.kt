@@ -52,7 +52,12 @@ fun HomeModals(
     }
 
     if (showSettingsDialog) {
-        AtharSettingsDialog(onDismiss = onDismissSettings)
+        AtharSettingsDialog(
+            onDismiss = {
+                viewModel.refreshPreferences(context)
+                onDismissSettings()
+            }
+        )
     }
 
     if (pendingCropImageUri != null) {

@@ -41,6 +41,7 @@ fun ColorGradingWheelsPanel(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
 
     Column(modifier = modifier.fillMaxWidth()) {
         // Master Activation Switch & Reset
@@ -49,17 +50,17 @@ fun ColorGradingWheelsPanel(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Icon(
                     imageVector = Icons.Default.Tune,
                     contentDescription = null,
-                    tint = if (state.colorGradingEnabled) CherryAccent else SubtleGray,
+                    tint = if (state.colorGradingEnabled) colors.accentInk else colors.textMuted,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "التدريج اللوني السينمائي (Lift / Gamma / Gain)",
-                    color = if (state.colorGradingEnabled) PureWhite else MutedWhite,
+                    color = if (state.colorGradingEnabled) colors.textPrimary else colors.textSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -72,13 +73,13 @@ fun ColorGradingWheelsPanel(
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onResetColorGrading()
                         },
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.RestartAlt,
                             contentDescription = "إعادة ضبط",
-                            tint = SubtleGray,
-                            modifier = Modifier.size(16.dp)
+                            tint = colors.textMuted,
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
@@ -91,10 +92,10 @@ fun ColorGradingWheelsPanel(
                         onToggleColorGrading(it)
                     },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = app.xrtm8.athar.ui.theme.AmoledWhite,
-                        checkedTrackColor = CherryAccent,
-                        uncheckedThumbColor = SubtleGray,
-                        uncheckedTrackColor = GlassSurface
+                        checkedThumbColor = colors.onAccent,
+                        checkedTrackColor = colors.accentFill,
+                        uncheckedThumbColor = colors.textMuted,
+                        uncheckedTrackColor = colors.surface
                     ),
                     modifier = Modifier.height(24.dp)
                 )
@@ -150,78 +151,82 @@ private fun ColorToneChannelSection(
     onValuesChange: (r: Float, g: Float, b: Float) -> Unit,
     onSliderChangeFinished: (() -> Unit)?
 ) {
+    val colors = LocalAtharColors.current
+    val hasChanges = kotlin.math.abs(red) > 0.005f || kotlin.math.abs(green) > 0.005f || kotlin.math.abs(blue) > 0.005f
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(GlassSurface)
-            .border(0.5.dp, GlassBorder, RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .background(colors.surface)
+            .border(0.5.dp, colors.border, RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = title, color = PureWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = "R:${(red * 100).toInt()}% G:${(green * 100).toInt()}% B:${(blue * 100).toInt()}%",
-                color = CherryAccent,
-                fontSize = 9.5.sp
-            )
+            Text(text = title, color = colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (hasChanges) {
+                    Text(
+                        text = "إعادة",
+                        color = colors.accentInk,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable {
+                                onValuesChange(0f, 0f, 0f)
+                                onSliderChangeFinished?.invoke()
+                            }
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                    )
+                }
+                Text(
+                    text = "R:${(red * 100).toInt()}% G:${(green * 100).toInt()}% B:${(blue * 100).toInt()}%",
+                    color = colors.accentInk,
+                    fontSize = 9.5.sp
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        StudioSlider(
+            title = "أحمر",
+            value = red,
+            onValueChange = { onValuesChange(it, green, blue) },
+            onValueChangeFinished = onSliderChangeFinished,
+            valueRange = -0.5f..0.5f,
+            step = 0.02f,
+            defaultValue = 0f,
+            accentColor = Color(0xFFFF5252),
+            valueDisplay = "${if (red > 0f) "+" else ""}${(red * 100).toInt()}%"
+        )
 
-        // Red Balance Slider
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "أحمر", color = Color(0xFFFF5252), fontSize = 9.sp, modifier = Modifier.width(30.dp))
-            Slider(
-                value = red,
-                onValueChange = { onValuesChange(it, green, blue) },
-                onValueChangeFinished = onSliderChangeFinished,
-                valueRange = -0.5f..0.5f,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color(0xFFFF5252),
-                    activeTrackColor = Color(0xFFFF5252),
-                    inactiveTrackColor = GlassBorder
-                ),
-                modifier = Modifier.weight(1f).height(20.dp)
-            )
-        }
+        StudioSlider(
+            title = "أخضر",
+            value = green,
+            onValueChange = { onValuesChange(red, it, blue) },
+            onValueChangeFinished = onSliderChangeFinished,
+            valueRange = -0.5f..0.5f,
+            step = 0.02f,
+            defaultValue = 0f,
+            accentColor = Color(0xFF69F0AE),
+            valueDisplay = "${if (green > 0f) "+" else ""}${(green * 100).toInt()}%"
+        )
 
-        // Green Balance Slider
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "أخضر", color = Color(0xFF69F0AE), fontSize = 9.sp, modifier = Modifier.width(30.dp))
-            Slider(
-                value = green,
-                onValueChange = { onValuesChange(red, it, blue) },
-                onValueChangeFinished = onSliderChangeFinished,
-                valueRange = -0.5f..0.5f,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color(0xFF69F0AE),
-                    activeTrackColor = Color(0xFF69F0AE),
-                    inactiveTrackColor = GlassBorder
-                ),
-                modifier = Modifier.weight(1f).height(20.dp)
-            )
-        }
-
-        // Blue Balance Slider
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "أزرق", color = Color(0xFF448AFF), fontSize = 9.sp, modifier = Modifier.width(30.dp))
-            Slider(
-                value = blue,
-                onValueChange = { onValuesChange(red, green, it) },
-                onValueChangeFinished = onSliderChangeFinished,
-                valueRange = -0.5f..0.5f,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color(0xFF448AFF),
-                    activeTrackColor = Color(0xFF448AFF),
-                    inactiveTrackColor = GlassBorder
-                ),
-                modifier = Modifier.weight(1f).height(20.dp)
-            )
-        }
+        StudioSlider(
+            title = "أزرق",
+            value = blue,
+            onValueChange = { onValuesChange(red, green, it) },
+            onValueChangeFinished = onSliderChangeFinished,
+            valueRange = -0.5f..0.5f,
+            step = 0.02f,
+            defaultValue = 0f,
+            accentColor = Color(0xFF448AFF),
+            valueDisplay = "${if (blue > 0f) "+" else ""}${(blue * 100).toInt()}%"
+        )
     }
 }

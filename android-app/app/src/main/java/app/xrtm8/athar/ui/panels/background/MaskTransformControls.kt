@@ -54,6 +54,8 @@ fun MaskTransformControls(
             value = state.scale,
             onValueChange = onScaleChange,
             valueRange = 0.5f..3.0f,
+            step = 0.1f,
+            defaultValue = 1.0f,
             valueDisplay = String.format(java.util.Locale.US, "%.1fx", state.scale),
             icon = Icons.Default.ZoomIn,
             onValueChangeFinished = onSliderChangeFinished
@@ -65,6 +67,8 @@ fun MaskTransformControls(
             value = state.offsetX,
             onValueChange = onOffsetXChange,
             valueRange = -1f..1f,
+            step = 0.05f,
+            defaultValue = 0f,
             valueDisplay = String.format(java.util.Locale.US, "%+.2f", state.offsetX),
             icon = Icons.Default.SwapHoriz,
             onValueChangeFinished = onSliderChangeFinished
@@ -76,6 +80,8 @@ fun MaskTransformControls(
             value = state.offsetY,
             onValueChange = onOffsetYChange,
             valueRange = -1f..1f,
+            step = 0.05f,
+            defaultValue = 0f,
             valueDisplay = String.format(java.util.Locale.US, "%+.2f", state.offsetY),
             icon = Icons.Default.SwapVert,
             onValueChangeFinished = onSliderChangeFinished
@@ -88,6 +94,8 @@ fun MaskTransformControls(
                 value = state.hueShift,
                 onValueChange = onHueShiftChange,
                 valueRange = -180f..180f,
+                step = 5f,
+                defaultValue = 0f,
                 valueDisplay = "${state.hueShift.toInt()}°",
                 icon = Icons.Default.Palette,
                 onValueChangeFinished = onSliderChangeFinished

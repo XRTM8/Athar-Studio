@@ -225,6 +225,8 @@ fun CollagePanel(
                 title = "الفواصل بين الصور",
                 value = state.spacingDp,
                 valueRange = 0f..24f,
+                step = 1f,
+                defaultValue = 6f,
                 valueDisplay = "${state.spacingDp.toInt()} dp",
                 onValueChange = onSpacingChange,
                 onValueChangeFinished = onSliderChangeFinished
@@ -234,6 +236,8 @@ fun CollagePanel(
                 title = "استدارة الحواف (Corner Radius)",
                 value = state.cornerRadiusDp,
                 valueRange = 0f..32f,
+                step = 1f,
+                defaultValue = 8f,
                 valueDisplay = "${state.cornerRadiusDp.toInt()} dp",
                 onValueChange = onCornerRadiusChange,
                 onValueChangeFinished = onSliderChangeFinished

@@ -124,6 +124,11 @@ internal object StudioLayerTypographyOps {
         gradientPreset = style.gradientPreset,
         gradientAngle = style.gradientAngle,
         isRadialGradient = style.isRadialGradient,
+        customGradient = style.customGradient,
+        outerGlowRadius = style.outerGlowRadius,
+        outerGlowColorLong = style.outerGlowColorLong,
+        isCurved = style.isCurved,
+        curveAngle = style.curveAngle,
         isHollowText = style.isHollowText,
         stylisticSet = style.stylisticSet,
         enableSwash = style.enableSwash,
@@ -133,7 +138,19 @@ internal object StudioLayerTypographyOps {
         paragraphBalanceMode = style.paragraphBalanceMode,
         stretchLevel = style.stretchLevel,
         kashidaMode = style.kashidaMode,
-        kashidaTargetIndex = style.kashidaTargetIndex
+        kashidaTargetIndex = style.kashidaTargetIndex,
+        shapeConfig = if (target.shapeConfig.isShape && style.shapeConfig.isShape) {
+            target.shapeConfig.copy(
+                cornerRadius = style.shapeConfig.cornerRadius,
+                strokeWidth = style.shapeConfig.strokeWidth,
+                fillColorLong = style.shapeConfig.fillColorLong,
+                strokeColorLong = style.shapeConfig.strokeColorLong,
+                isFilled = style.shapeConfig.isFilled,
+                isStroked = style.shapeConfig.isStroked
+            )
+        } else {
+            target.shapeConfig
+        }
     )
 
     fun buildTextMeasurePaint(context: Context, active: TextLayer): Paint {

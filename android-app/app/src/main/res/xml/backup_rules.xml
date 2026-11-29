@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="file" path="athar_projects/" />
+    <include domain="file" path="custom_fonts/" />
+    <include domain="sharedpref" path="athar_app_settings.xml" />
+    <include domain="sharedpref" path="athar_prefs.xml" />
+</full-backup-content>

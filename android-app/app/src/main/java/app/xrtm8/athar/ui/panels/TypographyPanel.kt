@@ -16,8 +16,10 @@ import app.xrtm8.athar.model.ArabicFontFamily
 import app.xrtm8.athar.model.CanvasState
 import app.xrtm8.athar.model.CustomFont
 import app.xrtm8.athar.model.KashidaMode
+import app.xrtm8.athar.model.ShapeLayerConfig
 import app.xrtm8.athar.model.TextAlignOption
 import app.xrtm8.athar.typography.AtharFontManager
+import app.xrtm8.athar.ui.panels.effects.ShapePropertiesPanel
 import app.xrtm8.athar.ui.panels.typography.*
 import app.xrtm8.athar.ui.theme.DarkTextMuted
 import app.xrtm8.athar.ui.theme.GlassBorder
@@ -65,28 +67,40 @@ fun TypographyPanel(
     onToggleSwash: (Boolean) -> Unit = {},
     onToggleDiscretionaryLigatures: (Boolean) -> Unit = {},
     onWordSpacingChange: (Float) -> Unit = {},
+    onUpdateShape: ((ShapeLayerConfig) -> Unit)? = null,
     modifier: Modifier = Modifier,
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     if (state.activeLayer.shapeConfig.isShape) {
-        val isAmoledWhite = LocalAmoledWhite.current
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp)
-                .background(
-                    if (isAmoledWhite) WhiteSurface else GlassSurface,
-                    RoundedCornerShape(14.dp)
-                )
-                .padding(16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "الطبقة المحددة هي شكل هندسي. استخدم تبويب «الموضع» أو «الطبقات» لتعديلها، أو أضف طبقة نصية.",
-                color = if (isAmoledWhite) DarkTextMuted else MutedWhite,
-                fontSize = 12.sp
+        if (onUpdateShape != null) {
+            ShapePropertiesPanel(
+                shapeConfig = state.activeLayer.shapeConfig,
+                opacity = state.textOpacity,
+                onUpdateShape = onUpdateShape,
+                onOpacityChange = onOpacityChange,
+                onSliderChangeFinished = onSliderChangeFinished,
+                modifier = modifier
             )
+        } else {
+            val isAmoledWhite = LocalAmoledWhite.current
+            Box(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp)
+                    .background(
+                        if (isAmoledWhite) WhiteSurface else GlassSurface,
+                        RoundedCornerShape(14.dp)
+                    )
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "الطبقة المحددة هي شكل هندسي. استخدم تبويب «الموضع» أو «الطبقات» لتعديلها، أو أضف طبقة نصية.",
+                    color = if (isAmoledWhite) DarkTextMuted else MutedWhite,
+                    fontSize = 12.sp
+                )
+            }
         }
         return
     }

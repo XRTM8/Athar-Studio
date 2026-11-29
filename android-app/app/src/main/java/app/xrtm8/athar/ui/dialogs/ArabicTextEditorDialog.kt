@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
@@ -96,7 +97,7 @@ fun ArabicTextEditorDialog(
         mutableStateOf(TextFieldValue(text = initialText, selection = TextRange(initialText.length)))
     }
     var spans by remember { mutableStateOf(initialSpans) }
-    var activeSpanTab by remember { mutableStateOf(0) } // 0 = Font, 1 = Highlight, 2 = Text Color
+    var activeSpanTab by remember { mutableIntStateOf(0) } // 0 = Font, 1 = Highlight, 2 = Text Color
     var colorPickerTarget by remember { mutableStateOf<String?>(null) } // "highlight" | "border" | "text"
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -567,6 +568,7 @@ fun ArabicTextEditorDialog(
                                     },
                                     valueRange = 0.6f..1.8f,
                                     step = 0.05f,
+                                    defaultValue = 1.0f,
                                     valueDisplay = "${(activeSpan.scaleMultiplier * 100).toInt()}%"
                                 )
                                 StudioSlider(
@@ -577,6 +579,7 @@ fun ArabicTextEditorDialog(
                                     },
                                     valueRange = -0.25f..0.25f,
                                     step = 0.02f,
+                                    defaultValue = 0f,
                                     valueDisplay = "${(activeSpan.baselineShift * 100).toInt()}%"
                                 )
                             }
@@ -636,6 +639,7 @@ fun ArabicTextEditorDialog(
                                         onValueChange = { spans = RichTextSpanMapper.upsertSpan(spans, activeSpan.copy(highlightAlpha = it)) },
                                         valueRange = 0.1f..1.0f,
                                         step = 0.05f,
+                                        defaultValue = 0.85f,
                                         valueDisplay = "${(activeSpan.highlightAlpha * 100).toInt()}%"
                                     )
                                     StudioSlider(
@@ -644,6 +648,7 @@ fun ArabicTextEditorDialog(
                                         onValueChange = { spans = RichTextSpanMapper.upsertSpan(spans, activeSpan.copy(highlightCornerRadius = it)) },
                                         valueRange = 0f..28f,
                                         step = 1f,
+                                        defaultValue = 8f,
                                         valueDisplay = "${activeSpan.highlightCornerRadius.toInt()}"
                                     )
                                     StudioSlider(
@@ -652,6 +657,7 @@ fun ArabicTextEditorDialog(
                                         onValueChange = { spans = RichTextSpanMapper.upsertSpan(spans, activeSpan.copy(highlightPaddingH = it)) },
                                         valueRange = 0f..20f,
                                         step = 1f,
+                                        defaultValue = 6f,
                                         valueDisplay = "${activeSpan.highlightPaddingH.toInt()}"
                                     )
                                     StudioSlider(
@@ -660,6 +666,7 @@ fun ArabicTextEditorDialog(
                                         onValueChange = { spans = RichTextSpanMapper.upsertSpan(spans, activeSpan.copy(highlightPaddingV = it)) },
                                         valueRange = 0f..14f,
                                         step = 1f,
+                                        defaultValue = 2f,
                                         valueDisplay = "${activeSpan.highlightPaddingV.toInt()}"
                                     )
                                     StudioSlider(
@@ -674,6 +681,7 @@ fun ArabicTextEditorDialog(
                                         },
                                         valueRange = 0f..4f,
                                         step = 0.5f,
+                                        defaultValue = 0f,
                                         valueDisplay = "${activeSpan.highlightBorderWidth}"
                                     )
                                     if (activeSpan.highlightBorderWidth > 0f) {

@@ -115,20 +115,20 @@ fun CanvasFramingSection(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onPickImage()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = GlassSurface),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surface),
                 shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, GlassBorderActive)
+                border = androidx.compose.foundation.BorderStroke(1.dp, colors.borderActive)
             ) {
                 Icon(
                     imageVector = Icons.Default.AddPhotoAlternate,
                     contentDescription = null,
-                    tint = CherryAccent,
+                    tint = colors.accentInk,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = if (state.backgroundImageUri != null) "تغيير صورة الخلفية" else "اختيار صورة من المعرض",
-                    color = PureWhite,
+                    color = colors.textPrimary,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -154,8 +154,8 @@ fun CanvasFramingSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(GlassSurface)
-                    .border(0.5.dp, if (state.isFramingMode) CherryAccent else GlassBorder, RoundedCornerShape(14.dp))
+                    .background(colors.surface)
+                    .border(0.5.dp, if (state.isFramingMode) colors.accentFill else colors.border, RoundedCornerShape(14.dp))
                     .padding(12.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -164,24 +164,24 @@ fun CanvasFramingSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             Icon(
                                 Icons.Default.Crop,
                                 contentDescription = null,
-                                tint = if (state.isFramingMode) CherryAccent else PureWhite,
+                                tint = if (state.isFramingMode) colors.accentInk else colors.textPrimary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Column {
                                 Text(
                                     text = "تأطير واختيار جزء الصورة للقص",
-                                    color = if (state.isFramingMode) CherryAccent else PureWhite,
+                                    color = if (state.isFramingMode) colors.accentInk else colors.textPrimary,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = "تحريك وتكبير الصورة بالأصابع داخل الإطار",
-                                    color = SubtleGray,
+                                    color = colors.textMuted,
                                     fontSize = 9.5.sp
                                 )
                             }
@@ -193,7 +193,7 @@ fun CanvasFramingSection(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onToggleFramingMode(it)
                             },
-                            colors = SwitchDefaults.colors(checkedThumbColor = app.xrtm8.athar.ui.theme.AmoledWhite, checkedTrackColor = CherryAccent)
+                            colors = SwitchDefaults.colors(checkedThumbColor = colors.onAccent, checkedTrackColor = colors.accentFill)
                         )
                     }
 
@@ -207,6 +207,7 @@ fun CanvasFramingSection(
                             onValueChangeFinished = onSliderChangeFinished,
                             valueRange = -1.0f..1.0f,
                             step = 0.02f,
+                            defaultValue = 0f,
                             valueDisplay = String.format(Locale.US, "%.0f%%", state.bgPhotoOffsetX * 100)
                         )
 
@@ -219,6 +220,7 @@ fun CanvasFramingSection(
                             onValueChangeFinished = onSliderChangeFinished,
                             valueRange = -1.0f..1.0f,
                             step = 0.02f,
+                            defaultValue = 0f,
                             valueDisplay = String.format(Locale.US, "%.0f%%", state.bgPhotoOffsetY * 100)
                         )
 
@@ -231,6 +233,7 @@ fun CanvasFramingSection(
                             onValueChangeFinished = onSliderChangeFinished,
                             valueRange = 1.0f..4.0f,
                             step = 0.05f,
+                            defaultValue = 1.0f,
                             valueDisplay = String.format(Locale.US, "%.1fx", state.bgPhotoScale),
                             icon = Icons.Default.ZoomIn
                         )

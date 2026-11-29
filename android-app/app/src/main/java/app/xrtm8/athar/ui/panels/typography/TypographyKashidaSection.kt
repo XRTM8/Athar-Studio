@@ -94,6 +94,7 @@ fun TypographyKashidaSection(
             valueRange = 0f..8f,
             step = 1f,
             steps = 7,
+            defaultValue = 0f,
             valueDisplay = "${stretchLevel}x",
             icon = Icons.Default.LinearScale
         )
@@ -116,8 +117,8 @@ fun TypographyKashidaSection(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) CherryAccent else GlassSurface)
-                        .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(8.dp))
+                        .background(if (isSelected) colors.accentFill else colors.surface)
+                        .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(8.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onStretchLevelChange(lvl)
@@ -128,7 +129,7 @@ fun TypographyKashidaSection(
                 ) {
                     Text(
                         text = title,
-                        color = if (isSelected) PureWhite else MutedWhite,
+                        color = if (isSelected) colors.onAccent else colors.textSecondary,
                         fontSize = 10.5.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                     )
@@ -140,7 +141,7 @@ fun TypographyKashidaSection(
 
         Text(
             text = "نمط توزيع المد:",
-            color = MutedWhite,
+            color = colors.textSecondary,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Medium
         )

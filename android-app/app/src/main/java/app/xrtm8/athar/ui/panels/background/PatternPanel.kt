@@ -47,6 +47,7 @@ fun PatternPanel(
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
     var showColorPicker by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -59,14 +60,14 @@ fun PatternPanel(
             ) {
                 Text(
                     text = "نمط الباترن والشبكة المجهرية",
-                    color = PureWhite,
+                    color = colors.textPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
                 if (state.isEnabled) {
                     Text(
                         text = "إعادة تعيين",
-                        color = CherryAccent,
+                        color = colors.accentInk,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.clickable {
@@ -88,8 +89,8 @@ fun PatternPanel(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) BurgundyAccent else StudioSurface)
-                            .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(10.dp))
+                            .background(if (isSelected) colors.accentFill else colors.surface)
+                            .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(10.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onPatternTypeChange(type)
@@ -99,7 +100,7 @@ fun PatternPanel(
                     ) {
                         Text(
                             text = type.label,
-                            color = if (isSelected) PureWhite else MutedWhite,
+                            color = if (isSelected) colors.onAccent else colors.textSecondary,
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                         )
@@ -114,6 +115,8 @@ fun PatternPanel(
                 title = "شفافية الباترن",
                 value = state.opacity,
                 valueRange = 0.05f..1.0f,
+                step = 0.05f,
+                defaultValue = 0.30f,
                 valueDisplay = "${(state.opacity * 100).toInt()}%",
                 onValueChange = onOpacityChange,
                 onValueChangeFinished = onSliderChangeFinished
@@ -123,6 +126,8 @@ fun PatternPanel(
                 title = "كثافة وحجم الخطوط",
                 value = state.scale,
                 valueRange = 0.5f..3.0f,
+                step = 0.1f,
+                defaultValue = 1.0f,
                 valueDisplay = String.format("%.1fx", state.scale),
                 onValueChange = onScaleChange,
                 onValueChangeFinished = onSliderChangeFinished
@@ -134,6 +139,7 @@ fun PatternPanel(
                     value = state.rotationDegrees,
                     valueRange = 0f..180f,
                     step = 5f,
+                    defaultValue = 0f,
                     valueDisplay = "${state.rotationDegrees.toInt()}°",
                     onValueChange = onRotationChange,
                     onValueChangeFinished = onSliderChangeFinished
@@ -146,15 +152,15 @@ fun PatternPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "لون الباترن", color = SubtleGray, fontSize = 11.5.sp)
+                Text(text = "لون الباترن", color = colors.textMuted, fontSize = 11.5.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(true to "فاتح / أبيض", false to "داكن / أسود").forEach { (isLight, label) ->
                         val isSelected = state.customColorLong == null && state.isLightTint == isLight
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (isSelected) StudioSurfaceElevated else StudioSurface)
-                                .border(0.5.dp, if (isSelected) BurgundyAccent else GlassBorder, RoundedCornerShape(8.dp))
+                                .background(if (isSelected) colors.elevated else colors.surface)
+                                .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(8.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onToggleLightTint(isLight)
@@ -163,7 +169,7 @@ fun PatternPanel(
                         ) {
                             Text(
                                 text = label,
-                                color = if (isSelected) PureWhite else MutedWhite,
+                                color = if (isSelected) colors.textPrimary else colors.textSecondary,
                                 fontSize = 10.5.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                             )
@@ -174,12 +180,12 @@ fun PatternPanel(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (isCustom) CherryAccent.copy(alpha = 0.25f) else StudioSurface)
-                                .border(0.5.dp, if (isCustom) CherryAccent else GlassBorder, RoundedCornerShape(8.dp))
+                                .background(if (isCustom) colors.accentSoft else colors.surface)
+                                .border(0.5.dp, if (isCustom) colors.accentFill else colors.border, RoundedCornerShape(8.dp))
                                 .clickable { showColorPicker = true }
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
-                            Text("مخصص", color = if (isCustom) PureWhite else CherryAccent, fontSize = 10.5.sp)
+                            Text("مخصص", color = if (isCustom) colors.textPrimary else colors.accentInk, fontSize = 10.5.sp)
                         }
                     }
                 }
@@ -195,7 +201,7 @@ fun PatternPanel(
 
             // Blend Mode Chips
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(text = "نمط الدمج (Blend Mode)", color = SubtleGray, fontSize = 11.5.sp)
+                Text(text = "نمط الدمج (Blend Mode)", color = colors.textMuted, fontSize = 11.5.sp)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -206,8 +212,8 @@ fun PatternPanel(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (isSelected) BurgundyAccent else StudioSurface)
-                                .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(8.dp))
+                                .background(if (isSelected) colors.accentFill else colors.surface)
+                                .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(8.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onBlendModeChange(blend)
@@ -217,7 +223,7 @@ fun PatternPanel(
                         ) {
                             Text(
                                 text = blend.label,
-                                color = if (isSelected) PureWhite else MutedWhite,
+                                color = if (isSelected) colors.onAccent else colors.textSecondary,
                                 fontSize = 10.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                             )

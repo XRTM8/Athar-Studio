@@ -30,6 +30,7 @@ fun TypographyMetricsSection(
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
 
     Column(modifier = modifier.fillMaxWidth()) {
         // Font Size Slider (Range from 6sp to 100sp)
@@ -40,6 +41,7 @@ fun TypographyMetricsSection(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = 6f..100f,
             step = 1f,
+            defaultValue = 52f,
             valueDisplay = "${fontSize.toInt()} sp",
             icon = Icons.Default.FormatSize
         )
@@ -52,6 +54,7 @@ fun TypographyMetricsSection(
             value = (boxWidthRatio * 100f).coerceIn(30f, 100f),
             onValueChange = { onBoxWidthRatioChange(it / 100f) },
             valueRange = 30f..100f,
+            defaultValue = 85f,
             valueDisplay = "${((boxWidthRatio * 100f).toInt())}%",
             onValueChangeFinished = onSliderChangeFinished
         )
@@ -73,8 +76,8 @@ fun TypographyMetricsSection(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) CherryAccent else GlassSurface)
-                        .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(8.dp))
+                        .background(if (isSelected) colors.accentFill else colors.surface)
+                        .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(8.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onBoxWidthRatioChange(ratio)
@@ -85,7 +88,7 @@ fun TypographyMetricsSection(
                 ) {
                     Text(
                         text = label,
-                        color = if (isSelected) PureWhite else MutedWhite,
+                        color = if (isSelected) colors.onAccent else colors.textSecondary,
                         fontSize = 10.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                     )

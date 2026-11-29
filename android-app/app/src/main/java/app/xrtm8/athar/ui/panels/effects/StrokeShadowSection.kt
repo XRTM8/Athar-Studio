@@ -48,6 +48,7 @@ fun StrokeShadowSection(
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
     var showCustomStrokeColorDialog by remember { mutableStateOf(false) }
     var showCustomShadowColorDialog by remember { mutableStateOf(false) }
     var showCustomGlowColorDialog by remember { mutableStateOf(false) }
@@ -64,13 +65,13 @@ fun StrokeShadowSection(
                     Icon(
                         Icons.Default.CropFree,
                         contentDescription = null,
-                        tint = if (isHollowText) CherryAccent else SubtleGray,
+                        tint = if (isHollowText) colors.accentInk else colors.textMuted,
                         modifier = Modifier.size(17.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         "تفريغ الحروف (تحديد خارجي فقط)",
-                        color = if (isHollowText) PureWhite else MutedWhite,
+                        color = if (isHollowText) colors.textPrimary else colors.textSecondary,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -81,7 +82,7 @@ fun StrokeShadowSection(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onToggleHollowText(it)
                     },
-                    colors = SwitchDefaults.colors(checkedThumbColor = app.xrtm8.athar.ui.theme.AmoledWhite, checkedTrackColor = CherryAccent),
+                    colors = SwitchDefaults.colors(checkedThumbColor = colors.onAccent, checkedTrackColor = colors.accentFill),
                     modifier = Modifier.height(24.dp)
                 )
             }
@@ -96,6 +97,7 @@ fun StrokeShadowSection(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = 0f..20f,
             step = 1f,
+            defaultValue = 0f,
             valueDisplay = "${strokeWidth.toInt()} px",
             icon = Icons.Default.BorderColor
         )
@@ -109,8 +111,8 @@ fun StrokeShadowSection(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(CherryAccent.copy(alpha = 0.2f))
-                    .border(1.dp, CherryAccent, RoundedCornerShape(8.dp))
+                    .background(colors.accentSoft)
+                    .border(1.dp, colors.accentFill, RoundedCornerShape(8.dp))
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showCustomStrokeColorDialog = true
@@ -120,7 +122,7 @@ fun StrokeShadowSection(
             ) {
                 Text(
                     text = "+ مخصص",
-                    color = CherryAccent,
+                    color = colors.accentInk,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -137,8 +139,8 @@ fun StrokeShadowSection(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) CherryAccent else GlassSurface)
-                        .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(8.dp))
+                        .background(if (isSelected) colors.accentFill else colors.surface)
+                        .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(8.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onStrokeColorChange(colorLong)
@@ -148,7 +150,7 @@ fun StrokeShadowSection(
                 ) {
                     Text(
                         text = name,
-                        color = if (isSelected) app.xrtm8.athar.ui.theme.AmoledWhite else PureWhite,
+                        color = if (isSelected) colors.onAccent else colors.textPrimary,
                         fontSize = 10.5.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                     )
@@ -166,6 +168,7 @@ fun StrokeShadowSection(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = 0f..50f,
             step = 2f,
+            defaultValue = 16f,
             valueDisplay = "${shadowRadius.toInt()} px",
             icon = Icons.Default.BlurOn
         )
@@ -180,6 +183,7 @@ fun StrokeShadowSection(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = -15f..35f,
             step = 1f,
+            defaultValue = 6f,
             valueDisplay = "${shadowDy.toInt()} px"
         )
 
@@ -192,12 +196,13 @@ fun StrokeShadowSection(
             onValueChangeFinished = onSliderChangeFinished,
             valueRange = -25f..25f,
             step = 1f,
+            defaultValue = 0f,
             valueDisplay = "${shadowDx.toInt()} px"
         )
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        Text(text = "لون الظل:", color = MutedWhite, fontSize = 11.5.sp)
+        Text(text = "لون الظل:", color = colors.textSecondary, fontSize = 11.5.sp)
         Spacer(modifier = Modifier.height(4.dp))
 
         Row(
@@ -208,8 +213,8 @@ fun StrokeShadowSection(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(CherryAccent.copy(alpha = 0.2f))
-                    .border(1.dp, CherryAccent, RoundedCornerShape(8.dp))
+                    .background(colors.accentSoft)
+                    .border(1.dp, colors.accentFill, RoundedCornerShape(8.dp))
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showCustomShadowColorDialog = true
@@ -219,7 +224,7 @@ fun StrokeShadowSection(
             ) {
                 Text(
                     text = "+ مخصص",
-                    color = CherryAccent,
+                    color = colors.accentInk,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -237,8 +242,8 @@ fun StrokeShadowSection(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) CherryAccent else GlassSurface)
-                        .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(8.dp))
+                        .background(if (isSelected) colors.accentFill else colors.surface)
+                        .border(0.5.dp, if (isSelected) colors.accentFill else colors.border, RoundedCornerShape(8.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onShadowColorChange(colorLong)
@@ -248,7 +253,7 @@ fun StrokeShadowSection(
                 ) {
                     Text(
                         text = name,
-                        color = if (isSelected) app.xrtm8.athar.ui.theme.AmoledWhite else PureWhite,
+                        color = if (isSelected) colors.onAccent else colors.textPrimary,
                         fontSize = 10.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                     )
@@ -283,6 +288,7 @@ fun StrokeShadowSection(
                 onValueChangeFinished = onSliderChangeFinished,
                 valueRange = 0f..50f,
                 step = 1f,
+                defaultValue = 0f,
                 valueDisplay = "${outerGlowRadius.toInt()}",
                 icon = Icons.Default.BlurOn
             )
