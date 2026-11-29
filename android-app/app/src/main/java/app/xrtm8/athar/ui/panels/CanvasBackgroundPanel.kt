@@ -203,6 +203,7 @@ fun CanvasBackgroundPanel(
                     onHighlightsChange = { viewModel.setBackgroundHighlights(it) },
                     onShadowsChange = { viewModel.setBackgroundShadows(it) },
                     onTemperatureChange = { viewModel.setBackgroundTemperature(it) },
+                    onDetailEnhancerChange = { viewModel.setDetailEnhancerState(it) },
                     onResetAdjustments = { viewModel.resetPhotoAdjustments() }, onSliderChangeFinished = { viewModel.commitHistoryCheckpoint() }
                 )
                 7 -> ColorMixPanel(

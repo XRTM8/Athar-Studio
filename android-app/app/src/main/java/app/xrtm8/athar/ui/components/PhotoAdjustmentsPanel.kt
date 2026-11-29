@@ -46,10 +46,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.xrtm8.athar.model.CanvasState
+import app.xrtm8.athar.model.DetailEnhancerPreset
+import app.xrtm8.athar.model.DetailEnhancerState
 import app.xrtm8.athar.model.FlutedGlassState
 import app.xrtm8.athar.ui.theme.GlassBorder
 import app.xrtm8.athar.ui.theme.GlassSurface
 import app.xrtm8.athar.ui.theme.CherryAccent
+import app.xrtm8.athar.ui.theme.LocalAtharColors
 import app.xrtm8.athar.ui.theme.MutedWhite
 import app.xrtm8.athar.ui.theme.PureWhite
 
@@ -66,6 +69,7 @@ fun PhotoAdjustmentsPanel(
     onHighlightsChange: (Float) -> Unit = {},
     onShadowsChange: (Float) -> Unit = {},
     onTemperatureChange: (Float) -> Unit = {},
+    onDetailEnhancerChange: (DetailEnhancerState) -> Unit = {},
     onResetAdjustments: () -> Unit,
     modifier: Modifier = Modifier,
     onSliderChangeFinished: (() -> Unit)? = null
@@ -384,6 +388,62 @@ fun PhotoAdjustmentsPanel(
         )
 
         Spacer(modifier = Modifier.height(6.dp))
+
+        // Topaz-style DSP Detail & Clarity Enhancer
+        val colors = LocalAtharColors.current
+        val detail = state.detailEnhancerState
+        Text(
+            text = "تحسين التفاصيل والوضوح (DSP):",
+            color = colors.textSecondary,
+            fontSize = 11.5.sp
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            DetailEnhancerPreset.entries.forEach { preset ->
+                val isSelected = detail.preset == preset
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (isSelected) CherryAccent else colors.surface)
+                        .border(0.5.dp, if (isSelected) CherryAccent else colors.border, RoundedCornerShape(9.dp))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onDetailEnhancerChange(detail.copy(preset = preset))
+                            onSliderChangeFinished?.invoke()
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = preset.labelAr,
+                        color = if (isSelected) PureWhite else colors.textSecondary,
+                        fontSize = 10.5.sp
+                    )
+                }
+            }
+        }
+        AnimatedVisibility(visible = detail.preset != DetailEnhancerPreset.NONE) {
+            Column {
+                Spacer(modifier = Modifier.height(6.dp))
+                StudioSlider(
+                    title = "شدة التحسين",
+                    value = detail.intensity,
+                    onValueChange = { onDetailEnhancerChange(detail.copy(intensity = it)) },
+                    onValueChangeFinished = onSliderChangeFinished,
+                    valueRange = 0f..1f,
+                    step = 0.05f,
+                    valueDisplay = "${(detail.intensity * 100).toInt()}%",
+                    icon = Icons.Default.AutoAwesome
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Reset Button
         Row(

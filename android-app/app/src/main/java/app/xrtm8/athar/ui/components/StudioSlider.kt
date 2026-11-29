@@ -1,8 +1,13 @@
 package app.xrtm8.athar.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,22 +16,27 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.xrtm8.athar.ui.theme.*
+import kotlin.math.abs
 
 /**
  * High-precision luxury studio slider with numeric badge, micro-increment buttons,
- * and haptic feedback for professional design control.
+ * double-tap thumb/badge reset to default, and haptic feedback.
  */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun StudioSlider(
     title: String,
@@ -38,6 +48,7 @@ fun StudioSlider(
     icon: ImageVector? = null,
     step: Float = (valueRange.endInclusive - valueRange.start) / 20f,
     steps: Int = 0,
+    defaultValue: Float? = null,
     onValueChangeFinished: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
@@ -49,6 +60,19 @@ fun StudioSlider(
     val inactiveIconTint = if (isAmoledWhite) DarkTextSubtle else SubtleGray
     val inactiveTrack = if (isAmoledWhite) WhiteSurfaceActive else GlassSurface
     val activeTick = if (isAmoledWhite) AmoledWhite else AmoledBlack
+    val resolvedDefault = (defaultValue ?: when {
+        0f in valueRange -> 0f
+        valueRange.start > 0f && 1f in valueRange -> 1f
+        else -> (valueRange.start + valueRange.endInclusive) / 2f
+    }).coerceIn(valueRange.start, valueRange.endInclusive)
+    val interactionSource = remember { MutableInteractionSource() }
+    val sliderColors = SliderDefaults.colors(
+        thumbColor = CherryAccent,
+        activeTrackColor = CherryAccent,
+        inactiveTrackColor = inactiveTrack,
+        activeTickColor = activeTick,
+        inactiveTickColor = badgeBorder
+    )
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -110,7 +134,17 @@ fun StudioSlider(
                     color = CherryAccent,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .combinedClickable(
+                            onClick = {},
+                            onDoubleClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onValueChange(resolvedDefault)
+                                onValueChangeFinished?.invoke()
+                            }
+                        )
+                        .padding(horizontal = 4.dp)
                 )
 
                 // Micro increment button
@@ -147,13 +181,43 @@ fun StudioSlider(
             onValueChangeFinished = onValueChangeFinished,
             valueRange = valueRange,
             steps = steps,
-            colors = SliderDefaults.colors(
-                thumbColor = CherryAccent,
-                activeTrackColor = CherryAccent,
-                inactiveTrackColor = inactiveTrack,
-                activeTickColor = activeTick,
-                inactiveTickColor = badgeBorder
-            ),
+            interactionSource = interactionSource,
+            colors = sliderColors,
+            thumb = {
+                SliderDefaults.Thumb(
+                    interactionSource = interactionSource,
+                    colors = sliderColors,
+                    modifier = Modifier.pointerInput(resolvedDefault) {
+                        var lastTapTime = 0L
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            val downTime = System.currentTimeMillis()
+                            var movedTooMuch = false
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                val upPos = change.position
+                                if (abs(upPos.x - down.position.x) > 14f || abs(upPos.y - down.position.y) > 14f) {
+                                    movedTooMuch = true
+                                }
+                                if (!change.pressed) break
+                            }
+                            val tapDuration = System.currentTimeMillis() - downTime
+                            if (!movedTooMuch && tapDuration < 240L) {
+                                val now = System.currentTimeMillis()
+                                if (now - lastTapTime < 340L) {
+                                    lastTapTime = 0L
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onValueChange(resolvedDefault)
+                                    onValueChangeFinished?.invoke()
+                                } else {
+                                    lastTapTime = now
+                                }
+                            }
+                        }
+                    }
+                )
+            },
             modifier = Modifier.fillMaxWidth().height(32.dp)
         )
     }

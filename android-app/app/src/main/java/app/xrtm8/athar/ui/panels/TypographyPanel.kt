@@ -125,7 +125,7 @@ fun TypographyPanel(
             isItalic = state.isItalic,
             isUnderline = state.isUnderline,
             textAlign = state.textAlign,
-            hasMultiline = state.rawText.contains("\n"),
+            hasMultiline = state.rawText.contains("\n") || state.displayText.contains("\n"),
             onToggleBold = onToggleBold,
             onToggleItalic = onToggleItalic,
             onToggleUnderline = onToggleUnderline,

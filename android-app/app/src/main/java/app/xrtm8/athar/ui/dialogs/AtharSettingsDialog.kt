@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.IosShare
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -59,6 +60,12 @@ fun AtharSettingsDialog(
     var cacheSizeBytes by remember { mutableLongStateOf(0L) }
     var isClearingCache by remember { mutableStateOf(false) }
     var cacheMessage by remember { mutableStateOf<String?>(null) }
+
+    val updateManager = remember { AtharUpdateManager(context) }
+    val downloadProgress by updateManager.downloadProgress.collectAsState()
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var updateStatusText by remember { mutableStateOf<String?>(null) }
+    var foundUpdate by remember { mutableStateOf<app.xrtm8.athar.model.UpdateInfo?>(null) }
 
     LaunchedEffect(Unit) {
         cacheSizeBytes = AtharProjectManager.getCacheSizeBytes(context)
@@ -318,7 +325,7 @@ fun AtharSettingsDialog(
                     }
                 }
 
-                // Section 4: App Info & Share
+                // Section 4: App Info, Updates & Share
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -337,7 +344,12 @@ fun AtharSettingsDialog(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(text = "أثر (Athar)", color = primaryText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
-                        Text(text = "الإصدار ${app.xrtm8.athar.BuildConfig.VERSION_NAME}", color = CherryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "v${app.xrtm8.athar.BuildConfig.VERSION_NAME} (${app.xrtm8.athar.BuildConfig.VERSION_CODE})",
+                            color = CherryAccent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -345,7 +357,75 @@ fun AtharSettingsDialog(
                         text = "أداة تصميم وكتابة عربية تدعم الكشيدة السياقية وتنسيق الطبقات والتصدير متعدد الصيغ.",
                         color = subtleText, fontSize = 11.5.sp, lineHeight = 16.sp
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    OutlinedButton(
+                        onClick = {
+                            if (!isCheckingUpdate) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                isCheckingUpdate = true
+                                updateStatusText = null
+                                coroutineScope.launch {
+                                    val info = updateManager.checkForUpdates(showNotificationOnFound = false)
+                                    foundUpdate = info
+                                    updateStatusText = if (info != null && info.hasUpdate) {
+                                        "يتوفر تحديث جديد: v${info.latestVersionName}"
+                                    } else {
+                                        "أنت تستخدم أحدث إصدار بالفعل (v${app.xrtm8.athar.BuildConfig.VERSION_NAME})"
+                                    }
+                                    isCheckingUpdate = false
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        enabled = !isCheckingUpdate && downloadProgress == null
+                    ) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isCheckingUpdate) "جارٍ البحث عن تحديث..." else "البحث عن تحديث",
+                            color = primaryText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    if (updateStatusText != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = updateStatusText ?: "",
+                            color = if (foundUpdate?.hasUpdate == true) CherryAccent else subtleText,
+                            fontSize = 11.sp,
+                            fontWeight = if (foundUpdate?.hasUpdate == true) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+
+                    val pendingUpdate = foundUpdate
+                    if (pendingUpdate != null && pendingUpdate.hasUpdate) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Button(
+                            onClick = {
+                                coroutineScope.launch {
+                                    updateManager.downloadAndInstallApk(pendingUpdate.downloadUrl)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            enabled = downloadProgress == null,
+                            colors = ButtonDefaults.buttonColors(containerColor = CherryAccent)
+                        ) {
+                            val pct = ((downloadProgress ?: 0f) * 100).toInt()
+                            Text(
+                                text = if (downloadProgress != null) "جارٍ التحميل... $pct%" else "تنزيل وتثبيت v${pendingUpdate.latestVersionName}",
+                                color = PureWhite,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     Button(
                         onClick = {

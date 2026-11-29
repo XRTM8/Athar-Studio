@@ -48,7 +48,8 @@ data class CanvasState(
     val glitchEffectState: GlitchEffectState = GlitchEffectState(),
     val opticalLensState: OpticalLensState = OpticalLensState(),
     val flutedGlassState: FlutedGlassState = FlutedGlassState(),
-    val toneCurveState: ToneCurveState = ToneCurveState()
+    val toneCurveState: ToneCurveState = ToneCurveState(),
+    val detailEnhancerState: DetailEnhancerState = DetailEnhancerState()
 ) {
     val activeLayer: TextLayer
         get() = layers.find { it.id == activeLayerId } ?: layers.firstOrNull() ?: TextLayer()

@@ -106,6 +106,11 @@ internal object AtharEffectsJsonCodec {
                 put("tc_hi_hue", tc.splitHighlightHue.toDouble())
                 put("tc_hi_sat", tc.splitHighlightSat.toDouble())
             }
+            val de = state.detailEnhancerState
+            if (de.isEnabled) {
+                put("detail_preset", de.preset.name)
+                put("detail_intensity", de.intensity.toDouble())
+            }
 
             val col = state.collageState
             put("collage_layout", col.layout.name)
@@ -247,5 +252,10 @@ internal object AtharEffectsJsonCodec {
             placement = enumOrDefault(c.optString("mask_bg_grad_placement", BlackGradientPlacement.BOTTOM.name), BlackGradientPlacement.BOTTOM),
             coverage = c.optDouble("mask_bg_grad_coverage", 0.55).toFloat()
         )
+    )
+
+    fun readDetailEnhancer(c: JSONObject): DetailEnhancerState = DetailEnhancerState(
+        preset = enumOrDefault(c.optString("detail_preset", DetailEnhancerPreset.NONE.name), DetailEnhancerPreset.NONE),
+        intensity = c.optDouble("detail_intensity", 0.65).toFloat().coerceIn(0f, 1f)
     )
 }

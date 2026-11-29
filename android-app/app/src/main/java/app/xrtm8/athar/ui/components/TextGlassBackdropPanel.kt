@@ -88,6 +88,8 @@ fun TextGlassBackdropPanel(
     onBorderColorChange: (Long) -> Unit = {},
     onBorderWidthChange: (Float) -> Unit = {},
     onBorderOpacityChange: (Float) -> Unit = {},
+    onPaddingVChange: (Float) -> Unit = {},
+    onSolidModeChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
@@ -133,47 +135,86 @@ fun TextGlassBackdropPanel(
         }
 
         if (state.enableGlassBackdrop) {
+            val isSolid = state.activeLayer.glassBackdropIsSolid
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Presets Horizontal Carousel
-            Text(text = "أنماط الزجاج:", color = mutedColor, fontSize = 11.5.sp)
-            Spacer(modifier = Modifier.height(5.dp))
-
+            // Mode Switcher: Frosted Glass vs Free Solid Background Color
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(surfaceColor)
+                    .border(0.5.dp, borderColor, RoundedCornerShape(10.dp))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                GLASS_BACKDROP_PRESETS.forEach { preset ->
-                    val isSelected = state.glassBackdropColorLong == preset.bgArgb &&
-                        state.glassBackdropBorderColorLong == preset.strokeArgb
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                listOf(false to "لوح زجاجي", true to "لون خلفية حر").forEach { (solidMode, label) ->
+                    val active = isSolid == solidMode
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) CherryAccent else surfaceColor)
-                            .border(0.5.dp, if (isSelected) CherryAccent else borderColor, RoundedCornerShape(10.dp))
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (active) CherryAccent else Color.Transparent)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelectPreset(preset)
+                                onSolidModeChange(solidMode)
                             }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(Color(preset.bgArgb.toInt()))
-                                .border(1.dp, Color(preset.strokeArgb.toInt()), CircleShape)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = preset.name,
-                            color = if (isSelected) AmoledWhite else titleColor,
+                            text = label,
+                            color = if (active) AmoledWhite else mutedColor,
                             fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
                         )
+                    }
+                }
+            }
+
+            if (!isSolid) {
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Presets Horizontal Carousel
+                Text(text = "أنماط الزجاج:", color = mutedColor, fontSize = 11.5.sp)
+                Spacer(modifier = Modifier.height(5.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    GLASS_BACKDROP_PRESETS.forEach { preset ->
+                        val isSelected = state.glassBackdropColorLong == preset.bgArgb &&
+                            state.glassBackdropBorderColorLong == preset.strokeArgb
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isSelected) CherryAccent else surfaceColor)
+                                .border(0.5.dp, if (isSelected) CherryAccent else borderColor, RoundedCornerShape(10.dp))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectPreset(preset)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(preset.bgArgb.toInt()))
+                                    .border(1.dp, Color(preset.strokeArgb.toInt()), CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = preset.name,
+                                color = if (isSelected) AmoledWhite else titleColor,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
                     }
                 }
             }
@@ -206,8 +247,9 @@ fun TextGlassBackdropPanel(
                 value = state.glassBackdropOpacity,
                 onValueChange = onOpacityChange,
                 onValueChangeFinished = onSliderChangeFinished,
-                valueRange = 0.10f..0.98f,
+                valueRange = if (isSolid) 0.05f..1.0f else 0.10f..0.98f,
                 step = 0.05f,
+                defaultValue = if (isSolid) 0.90f else 0.65f,
                 valueDisplay = "${(state.glassBackdropOpacity * 100).toInt()}%",
                 icon = Icons.Default.Opacity
             )
@@ -268,23 +310,41 @@ fun TextGlassBackdropPanel(
                 value = state.glassBackdropCornerRadius,
                 onValueChange = onCornerRadiusChange,
                 onValueChangeFinished = onSliderChangeFinished,
-                valueRange = 6f..44f,
+                valueRange = if (isSolid) 0f..48f else 4f..48f,
                 step = 2f,
+                defaultValue = 22f,
                 valueDisplay = "${state.glassBackdropCornerRadius.toInt()}dp",
                 icon = Icons.Default.RoundedCorner
             )
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            // Padding Slider
+            // Horizontal Padding Slider
             StudioSlider(
-                title = "اتساع وهوامش البطاقة",
+                title = "الهامش الأفقي للبطاقة",
                 value = state.glassBackdropPadding,
                 onValueChange = onPaddingChange,
                 onValueChangeFinished = onSliderChangeFinished,
-                valueRange = 10f..48f,
+                valueRange = 4f..56f,
                 step = 2f,
+                defaultValue = 22f,
                 valueDisplay = "${state.glassBackdropPadding.toInt()}dp",
+                icon = Icons.Default.CropSquare
+            )
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            // Vertical Padding Slider
+            val effectivePadV = state.activeLayer.glassBackdropPaddingV ?: state.glassBackdropPadding
+            StudioSlider(
+                title = "الهامش العمودي للبطاقة",
+                value = effectivePadV,
+                onValueChange = onPaddingVChange,
+                onValueChangeFinished = onSliderChangeFinished,
+                valueRange = 4f..56f,
+                step = 2f,
+                defaultValue = 22f,
+                valueDisplay = "${effectivePadV.toInt()}dp",
                 icon = Icons.Default.CropSquare
             )
         }

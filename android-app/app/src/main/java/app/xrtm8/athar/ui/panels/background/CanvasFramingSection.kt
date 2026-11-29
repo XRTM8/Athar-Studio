@@ -46,10 +46,11 @@ fun CanvasFramingSection(
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
 
     Column(modifier = modifier.fillMaxWidth()) {
         // Aspect Ratio Selector
-        Text(text = "أبعاد التصميم:", color = MutedWhite, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+        Text(text = "أبعاد التصميم:", color = colors.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
         Spacer(modifier = Modifier.height(5.dp))
         Row(
             modifier = Modifier
@@ -62,8 +63,8 @@ fun CanvasFramingSection(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (isSelected) CherryAccent else GlassSurface)
-                        .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(10.dp))
+                        .background(if (isSelected) CherryAccent else colors.surface)
+                        .border(0.5.dp, if (isSelected) CherryAccent else colors.border, RoundedCornerShape(10.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onAspectRatioChange(ratio)
@@ -73,7 +74,7 @@ fun CanvasFramingSection(
                 ) {
                     Text(
                         text = ratio.label,
-                        color = if (isSelected) PureWhite else MutedWhite,
+                        color = if (isSelected) PureWhite else colors.textSecondary,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                         fontSize = 11.sp
                     )
@@ -88,7 +89,7 @@ fun CanvasFramingSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "إظهار شبكة المحاذاة", color = MutedWhite, fontSize = 11.5.sp)
+            Text(text = "إظهار شبكة المحاذاة", color = colors.textSecondary, fontSize = 11.5.sp)
             Switch(
                 checked = state.showGridGuides,
                 onCheckedChange = { onToggleGridGuides() },

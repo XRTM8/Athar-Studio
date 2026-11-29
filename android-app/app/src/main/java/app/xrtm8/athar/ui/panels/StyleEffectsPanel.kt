@@ -59,6 +59,8 @@ fun StyleEffectsPanel(
     onGlassBorderColorChange: (Long) -> Unit = {},
     onGlassBorderWidthChange: (Float) -> Unit = {},
     onGlassBorderOpacityChange: (Float) -> Unit = {},
+    onGlassPaddingVChange: (Float) -> Unit = {},
+    onGlassSolidModeChange: (Boolean) -> Unit = {},
     onBlendModeChange: (LayerBlendMode) -> Unit = {},
     extractedPalette: AtharPaletteExtractor.ExtractedPalette? = null,
     onSelectGradientPreset: ((LuxuryGradientPreset) -> Unit)? = null,
@@ -188,6 +190,8 @@ fun StyleEffectsPanel(
                     onBorderColorChange = onGlassBorderColorChange,
                     onBorderWidthChange = onGlassBorderWidthChange,
                     onBorderOpacityChange = onGlassBorderOpacityChange,
+                    onPaddingVChange = onGlassPaddingVChange,
+                    onSolidModeChange = onGlassSolidModeChange,
                     onSliderChangeFinished = onSliderChangeFinished
                 )
             }

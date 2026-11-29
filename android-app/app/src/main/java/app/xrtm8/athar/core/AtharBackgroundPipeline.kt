@@ -103,7 +103,8 @@ object AtharBackgroundPipeline {
             state.opticalLensState.isEnabled ||
             state.cinematicGlowState.isEnabled ||
             state.filmGrainState.isEnabled ||
-            state.glitchEffectState.isEnabled
+            state.glitchEffectState.isEnabled ||
+            state.detailEnhancerState.isEnabled
 
     fun hasHeavyCollageCompositeEffects(state: CanvasState): Boolean =
         hasColorMix(state) || hasSinglePhotoRasterEffects(state)
@@ -273,6 +274,12 @@ object AtharBackgroundPipeline {
             current = adjusted
         }
 
+        if (state.detailEnhancerState.isEnabled) {
+            val enhanced = AtharDetailEnhancerEngine.processBitmap(current, state.detailEnhancerState, inPlace = true)
+            if (enhanced !== current && !current.isRecycled) current.recycle()
+            current = enhanced
+        }
+
         val colorFilter = buildCompositeColorFilter(state, includeFilmMatrix = false)
         if (colorFilter != null) {
             val filtered = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -374,6 +381,18 @@ object AtharBackgroundPipeline {
             if (adjusted !== current) {
                 if (current !== input && !current.isRecycled) current.recycle()
                 current = adjusted
+            }
+        }
+
+        if (state.detailEnhancerState.isEnabled) {
+            val enhanced = AtharDetailEnhancerEngine.processBitmap(
+                source = current,
+                state = state.detailEnhancerState,
+                inPlace = (current !== input)
+            )
+            if (enhanced !== current) {
+                if (current !== input && !current.isRecycled) current.recycle()
+                current = enhanced
             }
         }
 

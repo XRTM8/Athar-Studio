@@ -82,7 +82,8 @@ object TextGlassBackdropRenderer {
             textSizePx = textSizePx,
             density = density,
             glassBackdropBorderWidth = layer.glassBackdropBorderWidth,
-            glassBackdropBorderOpacity = layer.glassBackdropBorderOpacity
+            glassBackdropBorderOpacity = layer.glassBackdropBorderOpacity,
+            isSolid = layer.glassBackdropIsSolid
         )
     }
 
@@ -100,7 +101,8 @@ object TextGlassBackdropRenderer {
         density: Float,
         glassBackdropPaddingV: Float? = null,
         glassBackdropBorderWidth: Float = 1.2f,
-        glassBackdropBorderOpacity: Float = 1.0f
+        glassBackdropBorderOpacity: Float = 1.0f,
+        isSolid: Boolean = false
     ) {
         if (!enableGlassBackdrop || layout.maxLineWidth <= 0f) return
 
@@ -113,18 +115,28 @@ object TextGlassBackdropRenderer {
         val bBottom = layout.startY + layout.totalHeight + textSizePx * 0.25f + padV
 
         s.rectF.set(bLeft, bTop, bRight, bBottom)
-        val cornerR = (glassBackdropCornerRadius * density).coerceAtLeast(4f)
+        val cornerR = if (isSolid) {
+            (glassBackdropCornerRadius * density).coerceAtLeast(0f)
+        } else {
+            (glassBackdropCornerRadius * density).coerceAtLeast(4f)
+        }
 
-        s.shadowPaint.maskFilter = s.getShadowBlurFilter(density)
-        canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.shadowPaint)
+        if (!isSolid) {
+            s.shadowPaint.maskFilter = s.getShadowBlurFilter(density)
+            canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.shadowPaint)
+        }
 
         val baseColor = glassBackdropColorLong.toInt()
-        val alphaInt = (glassBackdropOpacity.coerceIn(0.1f, 0.98f) * 255).toInt()
+        val maxAlpha = if (isSolid) 1.0f else 0.98f
+        val minAlpha = if (isSolid) 0.05f else 0.1f
+        val alphaInt = (glassBackdropOpacity.coerceIn(minAlpha, maxAlpha) * 255).toInt()
         s.fillPaint.color = (baseColor and 0x00FFFFFF) or (alphaInt shl 24)
         canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.fillPaint)
 
-        s.sheenPaint.shader = s.getSheenShader(bLeft, bTop, bRight, bBottom, alphaInt)
-        canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.sheenPaint)
+        if (!isSolid) {
+            s.sheenPaint.shader = s.getSheenShader(bLeft, bTop, bRight, bBottom, alphaInt)
+            canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.sheenPaint)
+        }
 
         if (glassBackdropBorderWidth > 0.05f && glassBackdropBorderOpacity > 0.01f) {
             val rawBorder = glassBackdropBorderColorLong.toInt()

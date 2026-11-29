@@ -64,5 +64,6 @@ data class TextLayer(
     val outerGlowRadius: Float = 0f,
     val outerGlowColorLong: Long = 0xFFE5C07BL,
     val glassBackdropPaddingV: Float? = null,
+    val glassBackdropIsSolid: Boolean = false,
     val shapeConfig: ShapeLayerConfig = ShapeLayerConfig()
 )

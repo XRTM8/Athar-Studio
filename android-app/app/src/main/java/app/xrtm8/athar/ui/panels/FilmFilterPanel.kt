@@ -51,6 +51,7 @@ fun FilmFilterPanel(
     previewThumbnailBitmap: Bitmap? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
     var mainFilterSubTab by remember { mutableIntStateOf(0) }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -59,8 +60,8 @@ fun FilmFilterPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(GlassSurface)
-                .border(0.5.dp, GlassBorder, RoundedCornerShape(12.dp))
+                .background(colors.surface)
+                .border(0.5.dp, colors.border, RoundedCornerShape(12.dp))
                 .padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -84,7 +85,7 @@ fun FilmFilterPanel(
                 ) {
                     Text(
                         text = title,
-                        color = if (isSelected) PureWhite else MutedWhite,
+                        color = if (isSelected) PureWhite else colors.textSecondary,
                         fontSize = 11.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                     )

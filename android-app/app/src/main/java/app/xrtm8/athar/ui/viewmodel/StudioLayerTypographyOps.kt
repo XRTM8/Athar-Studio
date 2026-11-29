@@ -6,6 +6,7 @@ import app.xrtm8.athar.core.PureArabicKashidaEngine
 import app.xrtm8.athar.model.*
 import app.xrtm8.athar.typography.ArabicParagraphJustifier
 import app.xrtm8.athar.typography.AtharFontManager
+import app.xrtm8.athar.typography.AtharTextLayout
 import java.util.UUID
 
 /**
@@ -16,15 +17,27 @@ internal object StudioLayerTypographyOps {
 
     fun TextLayer.withKashida(context: Context? = null): TextLayer {
         val stretched = PureArabicKashidaEngine.stretchText(rawText, stretchLevel, kashidaMode, kashidaTargetIndex)
-        val finalDisplay = if (stretched.contains('\n')) {
-            val paint = context?.let { buildTextMeasurePaint(it, this) }
-            when (paragraphBalanceMode) {
-                ParagraphBalanceMode.JUSTIFY -> ArabicParagraphJustifier.justifyLines(stretched, paint)
-                ParagraphBalanceMode.BALANCE -> ArabicParagraphJustifier.balanceArabicBlock(stretched, paint)
-                ParagraphBalanceMode.NONE -> stretched
-            }
+        val paint = context?.let { buildTextMeasurePaint(it, this) }
+        val textForBalance = if (!stretched.contains('\n') && paragraphBalanceMode != ParagraphBalanceMode.NONE && paint != null) {
+            val wrapped = AtharTextLayout.computeLayout(
+                text = stretched,
+                paint = paint,
+                lineSpacingMultiplier = lineSpacingMultiplier,
+                textAlign = textAlign,
+                maxWidth = (380f * 3f) * boxWidthRatio.coerceIn(0.2f, 1.0f)
+            ).lines
+            if (wrapped.size > 1) wrapped.joinToString("\n") else stretched
         } else {
             stretched
+        }
+        val finalDisplay = if (textForBalance.contains('\n')) {
+            when (paragraphBalanceMode) {
+                ParagraphBalanceMode.JUSTIFY -> ArabicParagraphJustifier.justifyLines(textForBalance, paint)
+                ParagraphBalanceMode.BALANCE -> ArabicParagraphJustifier.balanceArabicBlock(textForBalance, paint)
+                ParagraphBalanceMode.NONE -> textForBalance
+            }
+        } else {
+            textForBalance
         }
         return copy(displayText = finalDisplay)
     }
@@ -105,6 +118,8 @@ internal object StudioLayerTypographyOps {
         glassBackdropBorderOpacity = style.glassBackdropBorderOpacity,
         glassBackdropCornerRadius = style.glassBackdropCornerRadius,
         glassBackdropPadding = style.glassBackdropPadding,
+        glassBackdropPaddingV = style.glassBackdropPaddingV,
+        glassBackdropIsSolid = style.glassBackdropIsSolid,
         blendMode = style.blendMode,
         gradientPreset = style.gradientPreset,
         gradientAngle = style.gradientAngle,

@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.xrtm8.athar.BuildConfig
 import app.xrtm8.athar.ui.theme.*
 
 @Composable
@@ -39,29 +38,12 @@ fun HomeHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "أثر",
-                    color = primaryTextColor,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(CherryAccent.copy(alpha = 0.15f))
-                        .border(0.5.dp, CherryAccent.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "v${BuildConfig.VERSION_NAME}",
-                        color = CherryAccent,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+            Text(
+                text = "أثر",
+                color = primaryTextColor,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold
+            )
             Text(
                 text = "محرر ومصمم النصوص العربية",
                 color = secondaryTextColor,

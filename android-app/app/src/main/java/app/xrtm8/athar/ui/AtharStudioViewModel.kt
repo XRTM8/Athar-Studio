@@ -306,15 +306,27 @@ class AtharStudioViewModel : ViewModel() {
     fun setScale(scale: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(scaleFactor = scale.coerceIn(0.25f, 4.0f)) } }
     fun setTextAlign(alignment: TextAlignOption) = history.pushActiveLayerHistory { it.copy(textAlign = alignment) }
     fun setLineSpacing(multiplier: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(lineSpacingMultiplier = multiplier.coerceIn(1.0f, 2.5f)) } }
-    fun setBoxWidthRatio(ratio: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(boxWidthRatio = ratio.coerceIn(0.30f, 1.0f)) } }
+    fun setBoxWidthRatio(ratio: Float, context: Context? = null) {
+        history.markSliderChange()
+        history.updateActiveLayer { it.copy(boxWidthRatio = ratio.coerceIn(0.30f, 1.0f)).withTypographyRefresh(context) }
+    }
     fun setStylisticSet(set: Int) = history.pushActiveLayerHistory { it.copy(stylisticSet = set.coerceIn(0, 20)) }
     fun toggleSwash(enabled: Boolean) = history.pushActiveLayerHistory { it.copy(enableSwash = enabled) }
     fun toggleDiscretionaryLigatures(enabled: Boolean) = history.pushActiveLayerHistory { it.copy(enableDiscretionaryLigatures = enabled) }
     fun setWordSpacing(spacing: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(wordSpacing = spacing.coerceIn(-20f, 60f)) } }
     fun toggleGlassBackdrop(enabled: Boolean) = history.pushActiveLayerHistory { it.copy(enableGlassBackdrop = enabled) }
-    fun setGlassBackdropOpacity(opacity: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(glassBackdropOpacity = opacity.coerceIn(0.1f, 0.98f)) } }
-    fun setGlassBackdropCornerRadius(radius: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(glassBackdropCornerRadius = radius.coerceIn(4f, 48f)) } }
-    fun setGlassBackdropPadding(padding: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(glassBackdropPadding = padding.coerceIn(8f, 56f)) } }
+    fun setGlassBackdropSolidMode(isSolid: Boolean) = history.pushActiveLayerHistory {
+        it.copy(
+            enableGlassBackdrop = true,
+            glassBackdropIsSolid = isSolid,
+            glassBackdropBorderWidth = if (isSolid && it.glassBackdropBorderWidth == 1.2f) 0f else it.glassBackdropBorderWidth,
+            glassBackdropOpacity = if (isSolid && it.glassBackdropOpacity == 0.65f) 0.90f else it.glassBackdropOpacity
+        )
+    }
+    fun setGlassBackdropOpacity(opacity: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(glassBackdropOpacity = opacity.coerceIn(0.05f, 1.0f)) } }
+    fun setGlassBackdropCornerRadius(radius: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(glassBackdropCornerRadius = radius.coerceIn(0f, 48f)) } }
+    fun setGlassBackdropPadding(padding: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(glassBackdropPadding = padding.coerceIn(4f, 56f)) } }
+    fun setGlassBackdropPaddingV(paddingV: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(glassBackdropPaddingV = paddingV.coerceIn(4f, 56f)) } }
     fun setFontSize(size: Float, context: Context? = null) {
         history.markSliderChange()
         history.updateActiveLayer { it.copy(fontSize = size.coerceIn(6f, 100f)).withTypographyRefresh(context) }
@@ -336,6 +348,7 @@ class AtharStudioViewModel : ViewModel() {
     fun setGlassBackdropPreset(preset: GlassBackdropPreset) = history.pushActiveLayerHistory {
         it.copy(
             enableGlassBackdrop = true,
+            glassBackdropIsSolid = false,
             glassBackdropColorLong = preset.bgArgb,
             glassBackdropBorderColorLong = preset.strokeArgb,
             glassBackdropOpacity = preset.opacity,
@@ -570,6 +583,13 @@ class AtharStudioViewModel : ViewModel() {
     fun fillCollageWithPhotos(uris: List<Uri>) = history.pushHistory(StudioEffectsCollageOps.fillCollageCellsWithUris(history.current(), uris))
     fun removeCollageCellPhoto(cellId: String) = history.pushHistory(StudioEffectsCollageOps.updateCollageCell(history.current(), cellId) { StudioEffectsCollageOps.resetCellFraming(it, clearPhoto = true) })
 
+    fun setDetailEnhancerState(detailState: DetailEnhancerState) {
+        history.markSliderChange()
+        history.updateState {
+            it.copy(detailEnhancerState = detailState.copy(intensity = detailState.intensity.coerceIn(0f, 1f)))
+        }
+    }
+
     fun resetPhotoAdjustments() = history.pushHistory(
         history.current().copy(
             backgroundBlur = 0f,
@@ -581,7 +601,8 @@ class AtharStudioViewModel : ViewModel() {
             backgroundHighlights = 0f,
             backgroundShadows = 0f,
             backgroundTemperature = 0f,
-            backgroundDim = 0.25f
+            backgroundDim = 0.25f,
+            detailEnhancerState = DetailEnhancerState()
         )
     )
 

@@ -85,6 +85,8 @@ internal object AtharLayerJsonCodec {
             put("glass_backdrop_border_opacity", layer.glassBackdropBorderOpacity.toDouble())
             put("glass_backdrop_corner_radius", layer.glassBackdropCornerRadius.toDouble())
             put("glass_backdrop_padding", layer.glassBackdropPadding.toDouble())
+            if (layer.glassBackdropPaddingV != null) put("glass_backdrop_padding_v", layer.glassBackdropPaddingV.toDouble())
+            if (layer.glassBackdropIsSolid) put("glass_backdrop_solid", true)
             put("box_width_ratio", layer.boxWidthRatio.toDouble())
             put("custom_font_path", layer.customFontPath ?: "")
             put("custom_font_name", layer.customFontName ?: "")
@@ -230,6 +232,7 @@ internal object AtharLayerJsonCodec {
             outerGlowRadius = obj.optDouble("outer_glow_radius", 0.0).toFloat().coerceIn(0f, 60f),
             outerGlowColorLong = obj.optLong("outer_glow_color", 0xFFE5C07BL),
             glassBackdropPaddingV = if (obj.has("glass_backdrop_padding_v")) obj.optDouble("glass_backdrop_padding_v").toFloat() else null,
+            glassBackdropIsSolid = obj.optBoolean("glass_backdrop_solid", false),
             shapeConfig = ShapeLayerConfig(
                 type = enumOrDefault(obj.optString("shape_type", ShapeType.NONE.name), ShapeType.NONE),
                 widthRatio = obj.optDouble("shape_w", 0.65).toFloat().coerceIn(0.05f, 1.0f),

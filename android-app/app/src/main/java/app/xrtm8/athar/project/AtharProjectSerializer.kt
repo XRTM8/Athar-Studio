@@ -139,7 +139,8 @@ object AtharProjectSerializer {
                 splitShadowSat = c.optDouble("tc_sh_sat", 0.0).toFloat().coerceIn(0f, 0.6f),
                 splitHighlightHue = c.optDouble("tc_hi_hue", 40.0).toFloat().coerceIn(0f, 360f),
                 splitHighlightSat = c.optDouble("tc_hi_sat", 0.0).toFloat().coerceIn(0f, 0.6f)
-            )
+            ),
+            detailEnhancerState = AtharEffectsJsonCodec.readDetailEnhancer(c)
         )
     }
 }
