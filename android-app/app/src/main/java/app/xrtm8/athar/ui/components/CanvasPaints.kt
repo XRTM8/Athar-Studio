@@ -3,15 +3,32 @@ package app.xrtm8.athar.ui.components
 import android.graphics.BlurMaskFilter
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Picture
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import app.xrtm8.athar.model.LayerBlendMode
+import app.xrtm8.athar.typography.TypographyLayoutResult
 import java.util.Locale
 
-class CanvasPaintPool(density: Float) {
+class CanvasPaintPool(
+    density: Float,
+    val enablePictureCache: Boolean = false
+) {
+    data class CachedLayerPicture(
+        val contentKey: Int,
+        val canvasWidthBits: Int,
+        val picture: Picture,
+        val layout: TypographyLayoutResult
+    )
+
+    val layerPictureCache = LinkedHashMap<String, CachedLayerPicture>(24, 0.75f, true)
+    val shaderCache = object : LinkedHashMap<Int, Shader>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Shader>?): Boolean = size > 64
+    }
     val compositePaint = Paint()
     val basePaint = Paint().apply { isAntiAlias = true; isDither = true }
     val shadowPaint = Paint().apply { isAntiAlias = true; isDither = true }
@@ -74,5 +91,5 @@ class CanvasPaintPool(density: Float) {
 
 @Composable
 fun rememberCanvasPaints(density: Float): CanvasPaintPool {
-    return remember(density) { CanvasPaintPool(density) }
+    return remember(density) { CanvasPaintPool(density, enablePictureCache = true) }
 }

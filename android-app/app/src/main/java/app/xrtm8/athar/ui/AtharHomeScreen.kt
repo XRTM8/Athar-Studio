@@ -47,8 +47,24 @@ fun AtharHomeScreen(
     val coroutineScope = rememberCoroutineScope()
 
     val projectsList by viewModel.projectsList.collectAsState()
+    val hasRecoveryDraft by viewModel.hasRecoveryDraft.collectAsState()
+    val exportMessage by viewModel.exportMessage.collectAsState()
     val updateInfo by updateManager.updateState.collectAsState()
     val downloadProgress by updateManager.downloadProgress.collectAsState()
+    val updateError by updateManager.updateError.collectAsState()
+
+    LaunchedEffect(exportMessage) {
+        exportMessage?.let { msg ->
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            viewModel.clearExportMessage()
+        }
+    }
+    LaunchedEffect(updateError) {
+        updateError?.let { err ->
+            Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+            updateManager.clearUpdateError()
+        }
+    }
 
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
     BackHandler {
@@ -124,6 +140,56 @@ fun AtharHomeScreen(
                         updateManager.dismissUpdate()
                     }
                 )
+            }
+
+            if (hasRecoveryDraft) {
+                item {
+                    androidx.compose.material3.Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                        color = cardBackground,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CherryAccent.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                androidx.compose.material3.Text(
+                                    text = "توجد جلسة عمل غير محفوظة",
+                                    color = primaryTextColor,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                androidx.compose.material3.Text(
+                                    text = "استعد آخر تعديلاتك قبل إغلاق التطبيق",
+                                    color = subtleTextColor,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                androidx.compose.material3.TextButton(
+                                    onClick = { viewModel.dismissRecoveryDraft(context) }
+                                ) {
+                                    androidx.compose.material3.Text("تجاهل", color = subtleTextColor, fontSize = 11.5.sp)
+                                }
+                                androidx.compose.material3.Button(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        viewModel.restoreRecoveryDraft(context) { onNavigateToStudio() }
+                                    },
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = CherryAccent),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    androidx.compose.material3.Text("استعادة", color = PureWhite, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // 2. Header & Theme Switcher
@@ -230,7 +296,7 @@ fun AtharHomeScreen(
         }
 
         HomeModals(
-            context = context, viewModel = viewModel, haptic = haptic,
+            context = context, viewModel = viewModel, updateManager = updateManager, haptic = haptic,
             selectedAspectRatio = selectedAspectRatio,
             projectToDelete = projectToDelete, onDismissDelete = { projectToDelete = null },
             projectToRename = projectToRename, onDismissRename = { projectToRename = null },

@@ -45,7 +45,7 @@ object AtharTextLayout {
         val wordSpacing: Float = 0f
     )
 
-    private const val MAX_CACHE_ENTRIES = 128
+    private const val MAX_CACHE_ENTRIES = 256
 
     private val cache = Collections.synchronizedMap(
         object : LinkedHashMap<LayoutKey, TypographyLayoutResult>(MAX_CACHE_ENTRIES, 0.75f, true) {
@@ -133,7 +133,9 @@ object AtharTextLayout {
 
         val rawLines = text.split("\n")
         val lines = if (maxWidth > 0f && maxWidth < Float.MAX_VALUE) {
-            val wrapped = ArrayList<String>()
+            val spaceWidth = measurer(" ")
+            val wordWidthCache = HashMap<String, Float>()
+            val wrapped = ArrayList<String>(rawLines.size)
             for (rawLine in rawLines) {
                 val trimmed = rawLine.trim()
                 if (trimmed.isEmpty()) {
@@ -143,20 +145,27 @@ object AtharTextLayout {
                 if (measurer(trimmed) <= maxWidth) {
                     wrapped.add(trimmed)
                 } else {
-                    val words = trimmed.split(Regex("\\s+"))
                     var currentLine = StringBuilder()
-                    for (word in words) {
-                        if (word.isEmpty()) continue
+                    var currentLineWidth = 0f
+                    var i = 0
+                    val len = trimmed.length
+                    while (i < len) {
+                        while (i < len && trimmed[i].isWhitespace()) i++
+                        if (i >= len) break
+                        val start = i
+                        while (i < len && !trimmed[i].isWhitespace()) i++
+                        val word = trimmed.substring(start, i)
+                        val wordW = wordWidthCache.getOrPut(word) { measurer(word) }
                         if (currentLine.isEmpty()) {
                             currentLine.append(word)
+                            currentLineWidth = wordW
+                        } else if (currentLineWidth + spaceWidth + wordW <= maxWidth) {
+                            currentLine.append(' ').append(word)
+                            currentLineWidth += spaceWidth + wordW
                         } else {
-                            val candidate = currentLine.toString() + " " + word
-                            if (measurer(candidate) <= maxWidth) {
-                                currentLine.append(" ").append(word)
-                            } else {
-                                wrapped.add(currentLine.toString())
-                                currentLine = StringBuilder(word)
-                            }
+                            wrapped.add(currentLine.toString())
+                            currentLine = StringBuilder(word)
+                            currentLineWidth = wordW
                         }
                     }
                     if (currentLine.isNotEmpty()) {

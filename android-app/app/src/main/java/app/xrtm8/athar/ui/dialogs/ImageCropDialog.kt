@@ -69,7 +69,7 @@ fun ImageCropDialog(
     LaunchedEffect(sourceUri, rotationAngle) {
         withContext(Dispatchers.IO) {
             try {
-                val raw = AtharImageProcessor.decodeSampledBitmap(context, sourceUri, 2048, 2048)
+                val raw = AtharImageProcessor.decodeSampledBitmap(context, sourceUri, 4096, 4096)
                 if (raw != null) {
                     if (rotationAngle != 0) {
                         val matrix = Matrix().apply { postRotate(rotationAngle.toFloat()) }
@@ -196,7 +196,7 @@ fun ImageCropDialog(
                                             val bw = ((cropRight - cropLeft) * bm.width).toInt().coerceIn(2, bm.width - bx)
                                             val bh = ((cropBottom - cropTop) * bm.height).toInt().coerceIn(2, bm.height - by)
                                             val cropped = Bitmap.createBitmap(bm, bx, by, bw, bh)
-                                            val cropFile = File(context.cacheDir, "crop_${System.currentTimeMillis()}.png")
+                                            val cropFile = app.xrtm8.athar.project.AtharMediaStaging.createCropOutputFile(context)
                                             FileOutputStream(cropFile).use { out -> cropped.compress(Bitmap.CompressFormat.PNG, 95, out) }
                                             if (cropped !== bm && !cropped.isRecycled) cropped.recycle()
                                             Uri.fromFile(cropFile)

@@ -156,19 +156,41 @@ object AtharExportManager {
         val width = src.width
         val height = src.height
 
-        val rowPixels = IntArray(width)
+        val chunkHeight = 64.coerceAtMost(height)
+        val chunkPixels = IntArray(width * chunkHeight)
         var left = width
         var right = -1
         var top = height
         var bottom = -1
-        for (y in 0 until height) {
-            src.getPixels(rowPixels, 0, width, 0, y, width, 1)
-            val first = rowPixels.indexOfFirst { (it ushr 24) != 0 }
-            if (first < 0) continue
-            left = minOf(left, first)
-            right = maxOf(right, rowPixels.indexOfLast { (it ushr 24) != 0 })
-            top = minOf(top, y)
-            bottom = y
+
+        var yStart = 0
+        while (yStart < height) {
+            val rows = (height - yStart).coerceAtMost(chunkHeight)
+            src.getPixels(chunkPixels, 0, width, 0, yStart, width, rows)
+            for (r in 0 until rows) {
+                val rowOffset = r * width
+                var first = -1
+                var last = -1
+                for (x in 0 until width) {
+                    if ((chunkPixels[rowOffset + x] ushr 24) != 0) {
+                        first = x
+                        break
+                    }
+                }
+                if (first < 0) continue
+                for (x in (width - 1) downTo first) {
+                    if ((chunkPixels[rowOffset + x] ushr 24) != 0) {
+                        last = x
+                        break
+                    }
+                }
+                val y = yStart + r
+                if (first < left) left = first
+                if (last > right) right = last
+                if (y < top) top = y
+                bottom = y
+            }
+            yStart += rows
         }
         if (right < 0) return src
 

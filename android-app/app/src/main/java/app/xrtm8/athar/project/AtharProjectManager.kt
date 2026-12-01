@@ -81,15 +81,19 @@ object AtharProjectManager {
         return clean
     }
 
-    private fun readExistingManifestTitle(projectFile: File): String? {
-        if (!projectFile.exists()) return null
+    private data class ExistingManifestMeta(val title: String?, val createdAt: Long?)
+
+    private fun readExistingManifestMeta(projectFile: File): ExistingManifestMeta {
+        if (!projectFile.exists()) return ExistingManifestMeta(null, null)
         return runCatching {
             ZipFile(projectFile).use { archive ->
-                val manifest = archive.getEntry(MANIFEST_ENTRY_NAME) ?: return null
+                val manifest = archive.getEntry(MANIFEST_ENTRY_NAME) ?: return ExistingManifestMeta(null, null)
                 val json = archive.getInputStream(manifest).bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
-                json.optString("title", "").takeIf { it.isNotBlank() }
+                val title = json.optString("title", "").takeIf { it.isNotBlank() }
+                val createdAt = json.optLong("created_at", 0L).takeIf { it > 0L }
+                ExistingManifestMeta(title, createdAt)
             }
-        }.getOrNull()
+        }.getOrDefault(ExistingManifestMeta(null, null))
     }
 
     @JvmOverloads
@@ -107,9 +111,8 @@ object AtharProjectManager {
         val projectFile = File(projectsDir, "$projId.athar")
         val thumbFile = File(thumbsDir, "$projId.png")
 
-        val resolvedExistingTitle = if (projectTitle == null && safeExistingId != null) {
-            readExistingManifestTitle(projectFile)
-        } else null
+        val existingMeta = if (safeExistingId != null) readExistingManifestMeta(projectFile) else ExistingManifestMeta(null, null)
+        val resolvedExistingTitle = if (projectTitle == null) existingMeta.title else null
         val fallbackLayerText = state.rawText.ifBlank {
             state.layers.firstOrNull { it.rawText.isNotBlank() }?.rawText ?: ""
         }
@@ -147,11 +150,12 @@ object AtharProjectManager {
         }
 
         val nowMs = System.currentTimeMillis()
+        val createdAtMs = existingMeta.createdAt ?: nowMs
         val json = JSONObject().apply {
             put("athar_schema_version", CURRENT_SCHEMA_VERSION)
             put("project_id", projId)
             put("title", title)
-            put("created_at", nowMs)
+            put("created_at", createdAtMs)
             put("updated_at", nowMs)
             put("canvas", AtharProjectSerializer.serializeCanvasState(state, hasBg))
         }
@@ -205,13 +209,64 @@ object AtharProjectManager {
             pendingThumb.delete()
         }
 
-        AtharProjectMeta(
+        val resultMeta = AtharProjectMeta(
             id = projId,
             title = title,
-            lastModified = System.currentTimeMillis(),
+            lastModified = nowMs,
             thumbnailPath = thumbFile.absolutePath,
             fileSizeBytes = projectFile.length()
         )
+        upsertProjectIndexEntry(projectsDir, resultMeta, projectFile.lastModified())
+        resultMeta
+    }
+
+    private fun getIndexFile(projectsDir: File): File = File(projectsDir, "projects_index.json")
+
+    private fun readProjectIndex(projectsDir: File): MutableMap<String, JSONObject> {
+        val map = LinkedHashMap<String, JSONObject>()
+        val idxFile = getIndexFile(projectsDir)
+        if (!idxFile.exists()) return map
+        runCatching {
+            val root = JSONObject(idxFile.readText(Charsets.UTF_8))
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                root.optJSONObject(id)?.let { map[id] = it }
+            }
+        }
+        return map
+    }
+
+    private fun writeProjectIndex(projectsDir: File, map: Map<String, JSONObject>) {
+        runCatching {
+            val root = JSONObject()
+            map.forEach { (id, obj) -> root.put(id, obj) }
+            val tmp = File.createTempFile("idx-", ".part", projectsDir)
+            try {
+                tmp.writeText(root.toString(), Charsets.UTF_8)
+                Files.move(tmp.toPath(), getIndexFile(projectsDir).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            } finally {
+                tmp.delete()
+            }
+        }
+    }
+
+    private fun upsertProjectIndexEntry(projectsDir: File, meta: AtharProjectMeta, fileMtime: Long) {
+        val map = readProjectIndex(projectsDir)
+        map[meta.id] = JSONObject().apply {
+            put("title", meta.title)
+            put("last_modified", meta.lastModified)
+            put("file_size", meta.fileSizeBytes)
+            put("file_mtime", fileMtime)
+        }
+        writeProjectIndex(projectsDir, map)
+    }
+
+    private fun removeProjectIndexEntry(projectsDir: File, projectId: String) {
+        val map = readProjectIndex(projectsDir)
+        if (map.remove(projectId) != null) {
+            writeProjectIndex(projectsDir, map)
+        }
     }
 
     suspend fun listProjects(context: Context): List<AtharProjectMeta> = withContext(Dispatchers.IO) {
@@ -220,14 +275,35 @@ object AtharProjectManager {
         val thumbsDir = getThumbsDir(context)
 
         val files = projectsDir.listFiles { _, name -> name.endsWith(".athar", ignoreCase = true) } ?: emptyArray()
+        val indexMap = readProjectIndex(projectsDir)
+        var indexDirty = false
+        val seenIds = HashSet<String>(files.size)
 
-        files.mapNotNull { file ->
+        val list = files.mapNotNull { file ->
             try {
                 val projId = file.nameWithoutExtension
+                seenIds.add(projId)
                 val thumbFile = File(thumbsDir, "$projId.png")
+                val fileSize = file.length()
+                val fileMtime = file.lastModified()
+
+                val cached = indexMap[projId]
+                if (cached != null &&
+                    cached.optLong("file_size", -1L) == fileSize &&
+                    cached.optLong("file_mtime", -1L) == fileMtime &&
+                    thumbFile.exists()
+                ) {
+                    return@mapNotNull AtharProjectMeta(
+                        id = projId,
+                        title = cached.optString("title", projId),
+                        lastModified = cached.optLong("last_modified", fileMtime),
+                        thumbnailPath = thumbFile.absolutePath,
+                        fileSizeBytes = fileSize
+                    )
+                }
 
                 var title = projId
-                var createdAt = file.lastModified()
+                var createdAt = fileMtime
 
                 ZipFile(file).use { archive ->
                     val manifest = archive.getEntry(MANIFEST_ENTRY_NAME) ?: return@mapNotNull null
@@ -237,7 +313,8 @@ object AtharProjectManager {
                     }
                     val json = JSONObject(manifestOut.toString(Charsets.UTF_8.name()))
                     title = json.optString("title", title)
-                    createdAt = json.optLong("created_at", createdAt)
+                    val updatedAt = json.optLong("updated_at", 0L)
+                    createdAt = if (updatedAt > 0L) updatedAt else json.optLong("created_at", createdAt)
                     if (!thumbFile.exists()) {
                         archive.getEntry(THUMBNAIL_ENTRY_NAME)?.let { thumbnail ->
                             val pendingThumb = File.createTempFile("thumb-list-", ".part", thumbsDir)
@@ -255,17 +332,35 @@ object AtharProjectManager {
                     }
                 }
 
-                AtharProjectMeta(
+                val meta = AtharProjectMeta(
                     id = projId,
                     title = title,
                     lastModified = createdAt,
                     thumbnailPath = thumbFile.absolutePath,
-                    fileSizeBytes = file.length()
+                    fileSizeBytes = fileSize
                 )
+                indexMap[projId] = JSONObject().apply {
+                    put("title", title)
+                    put("last_modified", createdAt)
+                    put("file_size", fileSize)
+                    put("file_mtime", fileMtime)
+                }
+                indexDirty = true
+                meta
             } catch (_: Exception) {
                 null
             }
         }.sortedByDescending { it.lastModified }
+
+        val staleKeys = indexMap.keys.filter { it !in seenIds }
+        if (staleKeys.isNotEmpty()) {
+            staleKeys.forEach { indexMap.remove(it) }
+            indexDirty = true
+        }
+        if (indexDirty) {
+            writeProjectIndex(projectsDir, indexMap)
+        }
+        list
     }
 
     @JvmOverloads
@@ -420,6 +515,7 @@ object AtharProjectManager {
 
         val deletedFile = !file.exists() || file.delete()
         val deletedThumb = !thumb.exists() || thumb.delete()
+        if (deletedFile) removeProjectIndexEntry(projectsDir, safeId)
         deletedFile && deletedThumb
     }
 
@@ -463,7 +559,16 @@ object AtharProjectManager {
                     }
                 }
 
-                if (updated) Files.move(tempFile.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                if (updated) {
+                    Files.move(tempFile.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                    val existingIdx = readProjectIndex(projectsDir)[safeId]
+                    val lastMod = existingIdx?.optLong("last_modified", file.lastModified()) ?: file.lastModified()
+                    upsertProjectIndexEntry(
+                        projectsDir,
+                        AtharProjectMeta(safeId, cleanTitle, lastMod, File(getThumbsDir(context), "$safeId.png").absolutePath, file.length()),
+                        file.lastModified()
+                    )
+                }
                 updated
             } finally {
                 tempFile.delete()
@@ -580,6 +685,7 @@ object AtharProjectManager {
             }
 
             pruneStaleExtractedAssets(context, maxAgeMs = oneDayMs)
+            AtharMediaStaging.pruneOldSessionMedia(context)
         } catch (_: Exception) {
             // Safe ignore
         }

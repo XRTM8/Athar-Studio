@@ -59,6 +59,7 @@ fun CanvasBackgroundPanel(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val colors = LocalAtharColors.current
     var subSection by remember { mutableIntStateOf(0) }
 
@@ -196,7 +197,7 @@ fun CanvasBackgroundPanel(
                     onRotateCell90 = { viewModel.rotateCollageCell90(it) }, onToggleCellFlipH = { viewModel.toggleCollageCellFlipH(it) },
                     onToggleCellFlipV = { viewModel.toggleCollageCellFlipV(it) },
                     onSwapCellWithNext = { viewModel.swapCollageCellWithNext(it) },
-                    onBatchPickPhotos = { uris -> viewModel.fillCollageWithPhotos(uris) },
+                    onBatchPickPhotos = { uris -> viewModel.fillCollageWithPhotos(uris, context) },
                     onSliderChangeFinished = { viewModel.commitHistoryCheckpoint() }
                 )
                 4 -> CinematicEffectsPanel(

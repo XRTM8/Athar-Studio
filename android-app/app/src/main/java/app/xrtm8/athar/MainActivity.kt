@@ -88,14 +88,18 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        // Preload authentic Arabic typefaces into memory
-        AtharFontManager.preload(this)
+        // Preload Arabic typefaces asynchronously so cold-start UI renders immediately
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { AtharFontManager.preload(applicationContext) }
+        }
         studioViewModel.initTheme(this)
 
         val initialProjectUri = if (intent?.action == Intent.ACTION_VIEW) intent.data else null
 
         if (initialProjectUri != null) {
             studioViewModel.openInitialProject(this, initialProjectUri)
+        } else {
+            studioViewModel.checkRecoveryDraft(this)
         }
 
         setContent {

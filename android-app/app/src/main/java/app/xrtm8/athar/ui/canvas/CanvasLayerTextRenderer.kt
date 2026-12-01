@@ -138,28 +138,11 @@ object CanvasLayerTextRenderer {
             nativeCanvas.rotate(layerRotation)
             nativeCanvas.scale(layerScale, layerScale)
 
-            val richPaint = AtharRichTextEngine.buildTextPaintFromLayer(context, layer, canvasWidth, fontFeatures)
-            val (preLayout, _) = AtharRichTextEngine.buildRichStaticLayout(context, layer, richPaint, canvasWidth, includeColorSpans = false)
-            val preMaxW = (0 until preLayout.lineCount).maxOfOrNull { preLayout.getLineWidth(it) } ?: 0f
-            val preLineCount = preLayout.lineCount.coerceAtLeast(1)
-            val preLineH = preLayout.height.toFloat() / preLineCount
-            val preResult = app.xrtm8.athar.typography.TypographyLayoutResult(
-                lines = emptyList(),
-                lineHeight = preLineH,
-                totalHeight = preLayout.height.toFloat(),
-                startY = -preLayout.height.toFloat() / 2f + preLineH * 0.75f,
-                maxLineWidth = preMaxW,
-                halfBlockW = preMaxW / 2f,
-                lineX = when (layer.textAlign) {
-                    TextAlignOption.CENTER -> 0f
-                    TextAlignOption.RIGHT -> preMaxW / 2f
-                    TextAlignOption.LEFT -> -preMaxW / 2f
-                }
-            )
+            val richLayout = AtharRichTextEngine.computeRichLayoutResult(context, layer, canvasWidth, fontFeatures)
             TextGlassBackdropRenderer.drawGlassBackdrop(
                 canvas = nativeCanvas,
                 layer = layer,
-                layout = preResult,
+                layout = richLayout,
                 textSizePx = textSizePx,
                 density = canvasDensityFactor
             )
@@ -171,21 +154,52 @@ object CanvasLayerTextRenderer {
                     paints.blendModeXfermode.getOrPut(layer.blendMode) { PorterDuffXfermode(layer.blendMode.porterDuffMode) }
                 nativeCanvas.saveLayer(null, paints.compositePaint)
             }
-            val richResult = AtharRichTextEngine.drawRichText(
-                canvas = nativeCanvas,
-                context = context,
-                layer = layer,
-                canvasWidth = canvasWidth,
-                fontFeatures = fontFeatures,
-                shadowBlurFilter = shadowBlurFilter
-            )
+            val contentKey = computeLayerContentKey(layer, fontFeatures)
+            val cwBits = canvasWidth.toBits()
+            val cached = if (paints.enablePictureCache) paints.layerPictureCache[layer.id] else null
+            if (cached != null && cached.contentKey == contentKey && cached.canvasWidthBits == cwBits) {
+                nativeCanvas.save()
+                nativeCanvas.translate(-cached.picture.width / 2f, -cached.picture.height / 2f)
+                nativeCanvas.drawPicture(cached.picture)
+                nativeCanvas.restore()
+            } else if (paints.enablePictureCache) {
+                val picture = Picture()
+                val margin = ((textSizePx * 4f) + (abs(layer.shadowDx) + abs(layer.shadowDy) + layer.shadowRadius * 2f + layer.outerGlowRadius * 2f + layer.strokeWidth * 2f) * canvasDensityFactor)
+                val recW = ((richLayout.maxLineWidth + margin * 2f).toInt().coerceAtLeast(64) + 1) and 1.inv()
+                val recH = ((richLayout.totalHeight + margin * 2f).toInt().coerceAtLeast(64) + 1) and 1.inv()
+                val rec = picture.beginRecording(recW, recH)
+                rec.translate(recW / 2f, recH / 2f)
+                AtharRichTextEngine.drawRichText(
+                    canvas = rec,
+                    context = context,
+                    layer = layer,
+                    canvasWidth = canvasWidth,
+                    fontFeatures = fontFeatures,
+                    shadowBlurFilter = shadowBlurFilter
+                )
+                picture.endRecording()
+                paints.layerPictureCache[layer.id] = CanvasPaintPool.CachedLayerPicture(contentKey, cwBits, picture, richLayout)
+                nativeCanvas.save()
+                nativeCanvas.translate(-recW / 2f, -recH / 2f)
+                nativeCanvas.drawPicture(picture)
+                nativeCanvas.restore()
+            } else {
+                AtharRichTextEngine.drawRichText(
+                    canvas = nativeCanvas,
+                    context = context,
+                    layer = layer,
+                    canvasWidth = canvasWidth,
+                    fontFeatures = fontFeatures,
+                    shadowBlurFilter = shadowBlurFilter
+                )
+            }
             if (composite) nativeCanvas.restore()
 
             if (isCurrentActive && !isFramingMode) {
                 CanvasBoundingBoxRenderer.drawBoundingBox(
                     nativeCanvas = nativeCanvas,
                     textAlign = layer.textAlign,
-                    layout = richResult,
+                    layout = richLayout,
                     textSizePx = textSizePx,
                     density = density,
                     selectBoxPaint = paints.selectBoxPaint,
@@ -230,6 +244,127 @@ object CanvasLayerTextRenderer {
                 paints.blendModeXfermode.getOrPut(layer.blendMode) { PorterDuffXfermode(layer.blendMode.porterDuffMode) }
             nativeCanvas.saveLayer(null, paints.compositePaint)
         }
+
+        val plainContentKey = computeLayerContentKey(layer, fontFeatures)
+        val cwBits = canvasWidth.toBits()
+        val cachedPlain = if (paints.enablePictureCache) paints.layerPictureCache[layer.id] else null
+        if (cachedPlain != null && cachedPlain.contentKey == plainContentKey && cachedPlain.canvasWidthBits == cwBits) {
+            nativeCanvas.save()
+            nativeCanvas.translate(-cachedPlain.picture.width / 2f, -cachedPlain.picture.height / 2f)
+            nativeCanvas.drawPicture(cachedPlain.picture)
+            nativeCanvas.restore()
+        } else if (paints.enablePictureCache) {
+            val picture = Picture()
+            val margin = ((textSizePx * 4f) + (abs(layer.shadowDx) + abs(layer.shadowDy) + layer.shadowRadius * 2f + layer.outerGlowRadius * 2f + layer.strokeWidth * 2f) * canvasDensityFactor)
+            val curvePad = if (layer.isCurved) layerLayout.maxLineWidth * 0.5f else 0f
+            val recW = ((layerLayout.maxLineWidth + margin * 2f + curvePad).toInt().coerceAtLeast(64) + 1) and 1.inv()
+            val recH = ((layerLayout.totalHeight + margin * 2f + curvePad).toInt().coerceAtLeast(64) + 1) and 1.inv()
+            val rec = picture.beginRecording(recW, recH)
+            rec.translate(recW / 2f, recH / 2f)
+            drawPlainTextLines(
+                nativeCanvas = rec,
+                layer = layer,
+                layerLayout = layerLayout,
+                textSizePx = textSizePx,
+                canvasWidth = canvasWidth,
+                effectiveStroke = effectiveStroke,
+                shadowDxPx = shadowDxPx,
+                shadowDyPx = shadowDyPx,
+                shadowBlurFilter = shadowBlurFilter,
+                paints = paints
+            )
+            picture.endRecording()
+            paints.layerPictureCache[layer.id] = CanvasPaintPool.CachedLayerPicture(plainContentKey, cwBits, picture, layerLayout)
+            nativeCanvas.save()
+            nativeCanvas.translate(-recW / 2f, -recH / 2f)
+            nativeCanvas.drawPicture(picture)
+            nativeCanvas.restore()
+        } else {
+            drawPlainTextLines(
+                nativeCanvas = nativeCanvas,
+                layer = layer,
+                layerLayout = layerLayout,
+                textSizePx = textSizePx,
+                canvasWidth = canvasWidth,
+                effectiveStroke = effectiveStroke,
+                shadowDxPx = shadowDxPx,
+                shadowDyPx = shadowDyPx,
+                shadowBlurFilter = shadowBlurFilter,
+                paints = paints
+            )
+        }
+
+        if (composite) nativeCanvas.restore()
+
+        // 4. Draw Selection Handles on active layer
+        if (isCurrentActive && !isFramingMode) {
+            CanvasBoundingBoxRenderer.drawBoundingBox(
+                nativeCanvas = nativeCanvas,
+                textAlign = layer.textAlign,
+                layout = layerLayout,
+                textSizePx = textSizePx,
+                density = density,
+                selectBoxPaint = paints.selectBoxPaint,
+                handlePaint = paints.handlePaint,
+                handleFillPaint = paints.handleFillPaint
+            )
+        }
+
+        nativeCanvas.restore()
+    }
+
+    private fun computeLayerContentKey(layer: TextLayer, fontFeatures: String?): Int {
+        var h = layer.displayText.hashCode()
+        h = 31 * h + layer.rawText.hashCode()
+        h = 31 * h + layer.textSpans.hashCode()
+        h = 31 * h + layer.selectedFont.hashCode()
+        h = 31 * h + (layer.customFontPath?.hashCode() ?: 0)
+        h = 31 * h + layer.fontWeight
+        h = 31 * h + layer.fontSize.toBits()
+        h = 31 * h + layer.selectedEffect.hashCode()
+        h = 31 * h + (layer.customTextColorLong?.hashCode() ?: 0)
+        h = 31 * h + layer.strokeWidth.toBits()
+        h = 31 * h + layer.strokeColorLong.hashCode()
+        h = 31 * h + layer.shadowRadius.toBits()
+        h = 31 * h + layer.shadowDx.toBits()
+        h = 31 * h + layer.shadowDy.toBits()
+        h = 31 * h + layer.shadowColorLong.hashCode()
+        h = 31 * h + layer.outerGlowRadius.toBits()
+        h = 31 * h + layer.outerGlowColorLong.hashCode()
+        h = 31 * h + layer.textAlign.hashCode()
+        h = 31 * h + layer.lineSpacingMultiplier.toBits()
+        h = 31 * h + layer.letterSpacing.toBits()
+        h = 31 * h + layer.wordSpacing.toBits()
+        h = 31 * h + layer.boxWidthRatio.toBits()
+        h = 31 * h + if (layer.isBold) 1 else 0
+        h = 31 * h + if (layer.isItalic) 2 else 0
+        h = 31 * h + if (layer.isUnderline) 4 else 0
+        h = 31 * h + if (layer.isHollowText) 8 else 0
+        h = 31 * h + if (layer.isCurved) 16 else 0
+        h = 31 * h + layer.curveAngle.toBits()
+        h = 31 * h + layer.gradientPreset.hashCode()
+        h = 31 * h + layer.gradientAngle.toBits()
+        h = 31 * h + if (layer.isRadialGradient) 32 else 0
+        h = 31 * h + layer.customGradient.hashCode()
+        h = 31 * h + (fontFeatures?.hashCode() ?: 0)
+        return h
+    }
+
+    private fun drawPlainTextLines(
+        nativeCanvas: Canvas,
+        layer: TextLayer,
+        layerLayout: app.xrtm8.athar.typography.TypographyLayoutResult,
+        textSizePx: Float,
+        canvasWidth: Float,
+        effectiveStroke: Float,
+        shadowDxPx: Float,
+        shadowDyPx: Float,
+        shadowBlurFilter: BlurMaskFilter?,
+        paints: CanvasPaintPool
+    ) {
+        val basePaint = paints.basePaint
+        val shadowPaint = paints.shadowPaint
+        val strokePaint = paints.strokePaint
         layerLayout.lines.forEachIndexed { index, line ->
             val lineY = layerLayout.startY + (index * layerLayout.lineHeight)
 
@@ -286,23 +421,32 @@ object CanvasLayerTextRenderer {
                 }
 
                 if (layer.customGradient.isValid) {
-                    basePaint.shader = CanvasShaderFactory.createCustomGradientShader(
+                    var shKey = layer.customGradient.hashCode()
+                    shKey = 31 * shKey + index
+                    shKey = 31 * shKey + lineY.toBits()
+                    shKey = 31 * shKey + textSizePx.toBits()
+                    basePaint.shader = paints.shaderCache[shKey] ?: CanvasShaderFactory.createCustomGradientShader(
                         state = layer.customGradient,
                         centerX = layerLayout.lineX,
                         centerY = lineY,
                         radiusPx = textSizePx * 3f
-                    )
+                    )?.also { paints.shaderCache[shKey] = it }
                     basePaint.color = Color.WHITE
                 } else if (activeGrad != LuxuryGradientPreset.NONE) {
-                    val gradShader = CanvasShaderFactory.createMultiStopGradientShader(
+                    var shKey = activeGrad.hashCode()
+                    shKey = 31 * shKey + index
+                    shKey = 31 * shKey + layer.gradientAngle.toBits()
+                    shKey = 31 * shKey + (if (layer.isRadialGradient) 1 else 0)
+                    shKey = 31 * shKey + lineY.toBits()
+                    shKey = 31 * shKey + textSizePx.toBits()
+                    basePaint.shader = paints.shaderCache[shKey] ?: CanvasShaderFactory.createMultiStopGradientShader(
                         preset = activeGrad,
                         angle = layer.gradientAngle,
                         isRadial = layer.isRadialGradient,
                         centerX = layerLayout.lineX,
                         centerY = lineY,
                         radiusPx = textSizePx * 3f
-                    )
-                    basePaint.shader = gradShader
+                    )?.also { paints.shaderCache[shKey] = it }
                     basePaint.color = Color.WHITE
                 } else {
                     basePaint.color = (layer.customTextColorLong ?: 0xFFFFFFFFL).toInt()
@@ -316,24 +460,6 @@ object CanvasLayerTextRenderer {
                 }
             }
         }
-
-        if (composite) nativeCanvas.restore()
-
-        // 4. Draw Selection Handles on active layer
-        if (isCurrentActive && !isFramingMode) {
-            CanvasBoundingBoxRenderer.drawBoundingBox(
-                nativeCanvas = nativeCanvas,
-                textAlign = layer.textAlign,
-                layout = layerLayout,
-                textSizePx = textSizePx,
-                density = density,
-                selectBoxPaint = paints.selectBoxPaint,
-                handlePaint = paints.handlePaint,
-                handleFillPaint = paints.handleFillPaint
-            )
-        }
-
-        nativeCanvas.restore()
     }
 
     private fun renderShapeLayer(

@@ -17,6 +17,7 @@ import app.xrtm8.athar.ui.dialogs.RenameProjectDialog
 fun HomeModals(
     context: Context,
     viewModel: AtharStudioViewModel,
+    updateManager: app.xrtm8.athar.updater.AtharUpdateManager? = null,
     haptic: HapticFeedback,
     selectedAspectRatio: CanvasAspectRatio,
     projectToDelete: AtharProjectMeta?,
@@ -53,6 +54,7 @@ fun HomeModals(
 
     if (showSettingsDialog) {
         AtharSettingsDialog(
+            updateManager = updateManager,
             onDismiss = {
                 viewModel.refreshPreferences(context)
                 onDismissSettings()

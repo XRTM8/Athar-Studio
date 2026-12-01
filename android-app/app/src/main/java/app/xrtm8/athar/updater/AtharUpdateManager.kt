@@ -83,6 +83,13 @@ class AtharUpdateManager(private val context: Context) {
     private val _downloadProgress = MutableStateFlow<Float?>(null)
     val downloadProgress: StateFlow<Float?> = _downloadProgress.asStateFlow()
 
+    private val _updateError = MutableStateFlow<String?>(null)
+    val updateError: StateFlow<String?> = _updateError.asStateFlow()
+
+    fun clearUpdateError() {
+        _updateError.value = null
+    }
+
     init {
         createNotificationChannel()
     }
@@ -246,6 +253,7 @@ class AtharUpdateManager(private val context: Context) {
             val apkFile = File(updatesDir, "athar-latest.apk")
 
             try {
+                _updateError.value = null
                 require(downloadUrl.startsWith("https://")) { "يُرفض تنزيل التحديث عبر رابط غير آمن" }
                 _downloadProgress.value = 0.05f
 
@@ -305,6 +313,8 @@ class AtharUpdateManager(private val context: Context) {
                 if (fileLength > 0L && total != fileLength) {
                     tempPartFile.delete()
                     Log.e(TAG, "Incomplete APK download: $total of $fileLength bytes")
+                    _updateError.value = "انقطع تنزيل التحديث قبل اكتماله، حاول مجدداً"
+                    _downloadProgress.value = null
                     return@withContext
                 }
                 check(tempPartFile.renameTo(apkFile)) { "تعذر تجهيز ملف الحزمة للتثبيت" }
@@ -313,6 +323,7 @@ class AtharUpdateManager(private val context: Context) {
                 if (!verifyDownloadedApkMatchesInstalledSignature(apkFile)) {
                     apkFile.delete()
                     Log.e(TAG, "Downloaded APK failed package or signing certificate verification")
+                    _updateError.value = "تعذر التحقق من توقيع حزمة التحديث"
                     return@withContext
                 }
 
@@ -320,6 +331,7 @@ class AtharUpdateManager(private val context: Context) {
             } catch (e: Exception) {
                 tempPartFile.delete()
                 Log.e(TAG, "Download and install failed: ${e.message}")
+                _updateError.value = e.message?.takeIf { it.isNotBlank() } ?: "تعذر تنزيل التحديث"
                 _downloadProgress.value = null
             } finally {
                 activeConn?.disconnect()

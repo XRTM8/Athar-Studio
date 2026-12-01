@@ -46,6 +46,59 @@ class AtharStudioViewModel : ViewModel() {
     private val _isExporting = MutableStateFlow(false)
     val isExporting: StateFlow<Boolean> = _isExporting.asStateFlow()
 
+    private val _isLoadingProject = MutableStateFlow(false)
+    val isLoadingProject: StateFlow<Boolean> = _isLoadingProject.asStateFlow()
+
+    private val _hasRecoveryDraft = MutableStateFlow(false)
+    val hasRecoveryDraft: StateFlow<Boolean> = _hasRecoveryDraft.asStateFlow()
+
+    fun checkRecoveryDraft(context: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _hasRecoveryDraft.value = app.xrtm8.athar.project.AtharSessionRecovery.hasDraft(context)
+        }
+    }
+
+    fun persistRecoveryDraft(context: Context) {
+        val state = history.current()
+        val hasContent = state.layers.any { it.displayText.isNotBlank() || it.shapeConfig.isShape } ||
+            state.backgroundImageUri != null ||
+            state.collageState.cells.any { it.imageUri != null }
+        if (!hasContent || !history.isDirty) return
+        viewModelScope.launch {
+            app.xrtm8.athar.project.AtharSessionRecovery.saveDraft(context, state, currentProjectId)
+        }
+    }
+
+    fun restoreRecoveryDraft(context: Context, onRestored: () -> Unit = {}) {
+        viewModelScope.launch {
+            _isLoadingProject.value = true
+            try {
+                val recovered = app.xrtm8.athar.project.AtharSessionRecovery.loadDraft(context)
+                if (recovered != null) {
+                    currentProjectId = recovered.projectId
+                    _extractedPalette.value = null
+                    history.resetSession(recovered.state)
+                    if (recovered.state.backgroundImageUri != null) loadExtractedPalette(context)
+                    app.xrtm8.athar.project.AtharSessionRecovery.clearDraft(context)
+                    _hasRecoveryDraft.value = false
+                    _exportMessage.value = "تمت استعادة الجلسة السابقة"
+                    onRestored()
+                } else {
+                    _hasRecoveryDraft.value = false
+                }
+            } finally {
+                _isLoadingProject.value = false
+            }
+        }
+    }
+
+    fun dismissRecoveryDraft(context: Context) {
+        _hasRecoveryDraft.value = false
+        viewModelScope.launch(Dispatchers.IO) {
+            app.xrtm8.athar.project.AtharSessionRecovery.clearDraft(context)
+        }
+    }
+
     private val _exportMessage = MutableStateFlow<String?>(null)
     val exportMessage: StateFlow<String?> = _exportMessage.asStateFlow()
 
@@ -144,8 +197,39 @@ class AtharStudioViewModel : ViewModel() {
         if (updated != cur.layers) history.pushHistory(cur.copy(layers = updated))
     }
 
+    private var kashidaRefreshJob: kotlinx.coroutines.Job? = null
+
     private fun TextLayer.withTypographyRefresh(context: Context?): TextLayer =
         if (paragraphBalanceMode != ParagraphBalanceMode.NONE || stretchLevel > 0) withKashida(context) else this
+
+    private fun updateSliderLayerWithAsyncLongTextRefresh(
+        context: Context?,
+        transform: (TextLayer) -> TextLayer
+    ) {
+        val currentLayer = history.current().activeLayer
+        val needsShaping = currentLayer.paragraphBalanceMode != ParagraphBalanceMode.NONE || currentLayer.stretchLevel > 0
+        if (currentLayer.rawText.length <= 160 || !needsShaping) {
+            history.updateActiveLayer { transform(it).withTypographyRefresh(context) }
+            return
+        }
+        history.updateActiveLayer { transform(it) }
+        val targetLayerId = currentLayer.id
+        kashidaRefreshJob?.cancel()
+        kashidaRefreshJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(70L)
+            val latest = history.current().layers.find { it.id == targetLayerId } ?: return@launch
+            val shaped = withContext(Dispatchers.Default) { latest.withTypographyRefresh(context) }
+            if (shaped.displayText != latest.displayText) {
+                history.updateState(markDirty = true) { st ->
+                    st.copy(layers = st.layers.map { l ->
+                        if (l.id == targetLayerId && l.rawText == latest.rawText && l.stretchLevel == latest.stretchLevel) {
+                            l.copy(displayText = shaped.displayText)
+                        } else l
+                    })
+                }
+            }
+        }
+    }
 
     fun setText(newText: String, context: Context? = null) {
         if (newText == history.current().rawText) return
@@ -211,9 +295,9 @@ class AtharStudioViewModel : ViewModel() {
             (level != 0 || history.current().activeLayer.paragraphBalanceMode == ParagraphBalanceMode.NONE)
         ) return
         history.markSliderChange()
-        history.updateActiveLayer {
+        updateSliderLayerWithAsyncLongTextRefresh(context) {
             val nextBalance = if (level == 0) ParagraphBalanceMode.NONE else it.paragraphBalanceMode
-            it.copy(stretchLevel = level, paragraphBalanceMode = nextBalance).withKashida(context)
+            it.copy(stretchLevel = level, paragraphBalanceMode = nextBalance)
         }
     }
 
@@ -301,7 +385,7 @@ class AtharStudioViewModel : ViewModel() {
     fun setShadowColor(colorLong: Long) = history.pushActiveLayerHistory { it.copy(shadowColorLong = colorLong) }
     fun setLetterSpacing(spacing: Float, context: Context? = null) {
         history.markSliderChange()
-        history.updateActiveLayer { it.copy(letterSpacing = spacing.coerceIn(-0.05f, 0.35f)).withTypographyRefresh(context) }
+        updateSliderLayerWithAsyncLongTextRefresh(context) { it.copy(letterSpacing = spacing.coerceIn(-0.05f, 0.35f)) }
     }
     fun setTextOpacity(opacity: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(textOpacity = opacity.coerceIn(0.1f, 1.0f)) } }
     fun toggleBold(context: Context? = null) = history.pushActiveLayerHistory { it.copy(isBold = !it.isBold).withTypographyRefresh(context) }
@@ -322,7 +406,7 @@ class AtharStudioViewModel : ViewModel() {
     fun setLineSpacing(multiplier: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(lineSpacingMultiplier = multiplier.coerceIn(1.0f, 2.5f)) } }
     fun setBoxWidthRatio(ratio: Float, context: Context? = null) {
         history.markSliderChange()
-        history.updateActiveLayer { it.copy(boxWidthRatio = ratio.coerceIn(0.30f, 1.0f)).withTypographyRefresh(context) }
+        updateSliderLayerWithAsyncLongTextRefresh(context) { it.copy(boxWidthRatio = ratio.coerceIn(0.30f, 1.0f)) }
     }
     fun setStylisticSet(set: Int) = history.pushActiveLayerHistory { it.copy(stylisticSet = set.coerceIn(0, 20)) }
     fun toggleSwash(enabled: Boolean) = history.pushActiveLayerHistory { it.copy(enableSwash = enabled) }
@@ -343,7 +427,7 @@ class AtharStudioViewModel : ViewModel() {
     fun setGlassBackdropPaddingV(paddingV: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(glassBackdropPaddingV = paddingV.coerceIn(4f, 56f)) } }
     fun setFontSize(size: Float, context: Context? = null) {
         history.markSliderChange()
-        history.updateActiveLayer { it.copy(fontSize = size.coerceIn(6f, 100f)).withTypographyRefresh(context) }
+        updateSliderLayerWithAsyncLongTextRefresh(context) { it.copy(fontSize = size.coerceIn(6f, 100f)) }
     }
     fun setBlendMode(mode: LayerBlendMode) = history.pushActiveLayerHistory { it.copy(blendMode = mode) }
     fun toggleCurvedText(enabled: Boolean) = history.pushActiveLayerHistory { it.copy(isCurved = enabled) }
@@ -426,7 +510,19 @@ class AtharStudioViewModel : ViewModel() {
     }
 
     fun setSolidBgColor(colorLong: Long?) = history.pushHistory(history.current().copy(solidBgColorLong = colorLong, isTransparentBg = false))
-    fun setBackgroundImageUri(uri: Uri?) = history.pushHistory(history.current().copy(backgroundImageUri = uri, bgPhotoOffsetX = 0f, bgPhotoOffsetY = 0f, bgPhotoScale = 1.0f))
+    fun setBackgroundImageUri(uri: Uri?, context: Context? = null) {
+        history.pushHistory(history.current().copy(backgroundImageUri = uri, bgPhotoOffsetX = 0f, bgPhotoOffsetY = 0f, bgPhotoScale = 1.0f))
+        if (uri != null && context != null && !app.xrtm8.athar.project.AtharMediaStaging.isInternalPersistentUri(context, uri)) {
+            viewModelScope.launch {
+                val persisted = app.xrtm8.athar.project.AtharMediaStaging.persistUriIfNeeded(context, uri)
+                if (persisted != uri) {
+                    history.updateState(markDirty = false) { st ->
+                        if (st.backgroundImageUri == uri) st.copy(backgroundImageUri = persisted) else st
+                    }
+                }
+            }
+        }
+    }
     fun setBackgroundDim(dim: Float) { history.markSliderChange(); history.updateState { it.copy(backgroundDim = dim.coerceIn(0f, 0.95f)) } }
     fun setBackgroundBlur(blur: Float) { history.markSliderChange(); history.updateState { it.copy(backgroundBlur = blur.coerceIn(0f, 35f)) } }
     fun setFlutedGlassState(fluted: FlutedGlassState) {
@@ -520,7 +616,22 @@ class AtharStudioViewModel : ViewModel() {
     fun resetPattern() = history.pushHistory(history.current().copy(patternState = PatternState()))
 
     fun selectMask(maskId: String?) = history.pushHistory(StudioEffectsCollageOps.selectMask(history.current(), maskId))
-    fun setCustomMaskUri(uri: Uri?) = history.pushHistory(StudioEffectsCollageOps.setCustomMaskUri(history.current(), uri))
+    fun setCustomMaskUri(uri: Uri?, context: Context? = null) {
+        history.pushHistory(StudioEffectsCollageOps.setCustomMaskUri(history.current(), uri))
+        if (uri != null && context != null && !app.xrtm8.athar.project.AtharMediaStaging.isInternalPersistentUri(context, uri)) {
+            val rawStr = uri.toString()
+            viewModelScope.launch {
+                val persisted = app.xrtm8.athar.project.AtharMediaStaging.persistUriIfNeeded(context, uri)
+                if (persisted != uri) {
+                    history.updateState(markDirty = false) { st ->
+                        if (st.maskState.customMaskUri == rawStr) {
+                            st.copy(maskState = st.maskState.copy(customMaskUri = persisted.toString()))
+                        } else st
+                    }
+                }
+            }
+        }
+    }
     fun setMaskOpacity(opacity: Float) { history.markSliderChange(); history.updateState { it.copy(maskState = it.maskState.copy(opacity = opacity.coerceIn(0f, 1f))) } }
     fun setMaskBlendMode(mode: MaskBlendMode) = history.pushHistory(history.current().let { it.copy(maskState = it.maskState.copy(blendMode = mode)) })
     fun setMaskHueShift(hue: Float) { history.markSliderChange(); history.updateState { it.copy(maskState = it.maskState.copy(hueShift = hue.coerceIn(-180f, 180f))) } }
@@ -564,7 +675,21 @@ class AtharStudioViewModel : ViewModel() {
     fun resetGlitchEffect() = history.pushHistory(history.current().copy(glitchEffectState = GlitchEffectState()))
 
     fun setCollageLayout(layout: CollageLayoutType) = history.pushHistory(StudioEffectsCollageOps.setCollageLayout(history.current(), layout))
-    fun setCollageCellPhoto(cellId: String, uri: Uri?) = history.pushHistory(StudioEffectsCollageOps.updateCollageCell(history.current(), cellId) { StudioEffectsCollageOps.resetCellFraming(it).copy(imageUri = uri) })
+    fun setCollageCellPhoto(cellId: String, uri: Uri?, context: Context? = null) {
+        history.pushHistory(StudioEffectsCollageOps.updateCollageCell(history.current(), cellId) { StudioEffectsCollageOps.resetCellFraming(it).copy(imageUri = uri) })
+        if (uri != null && context != null && !app.xrtm8.athar.project.AtharMediaStaging.isInternalPersistentUri(context, uri)) {
+            viewModelScope.launch {
+                val persisted = app.xrtm8.athar.project.AtharMediaStaging.persistUriIfNeeded(context, uri)
+                if (persisted != uri) {
+                    history.updateState(markDirty = false) { st ->
+                        StudioEffectsCollageOps.updateCollageCell(st, cellId) { cell ->
+                            if (cell.imageUri == uri) cell.copy(imageUri = persisted) else cell
+                        }
+                    }
+                }
+            }
+        }
+    }
     fun selectCollageCell(cellId: String) = history.updateState(markDirty = false) { it.copy(collageState = it.collageState.copy(activeCellId = cellId)) }
     fun setCollageSpacing(spacing: Float) { history.markSliderChange(); history.updateState { it.copy(collageState = it.collageState.copy(spacingDp = spacing.coerceIn(0f, 24f))) } }
     fun setCollageCornerRadius(radius: Float) { history.markSliderChange(); history.updateState { it.copy(collageState = it.collageState.copy(cornerRadiusDp = radius.coerceIn(0f, 32f))) } }
@@ -594,7 +719,25 @@ class AtharStudioViewModel : ViewModel() {
         val nextId = cells[(idx + 1) % cells.size].id
         history.pushHistory(StudioEffectsCollageOps.swapCollageCells(history.current(), cellId, nextId))
     }
-    fun fillCollageWithPhotos(uris: List<Uri>) = history.pushHistory(StudioEffectsCollageOps.fillCollageCellsWithUris(history.current(), uris))
+    fun fillCollageWithPhotos(uris: List<Uri>, context: Context? = null) {
+        history.pushHistory(StudioEffectsCollageOps.fillCollageCellsWithUris(history.current(), uris))
+        if (context != null && uris.any { !app.xrtm8.athar.project.AtharMediaStaging.isInternalPersistentUri(context, it) }) {
+            viewModelScope.launch {
+                val mapped = uris.associateWith { uri ->
+                    app.xrtm8.athar.project.AtharMediaStaging.persistUriIfNeeded(context, uri)
+                }
+                if (mapped.any { (k, v) -> k != v }) {
+                    history.updateState(markDirty = false) { st ->
+                        val updatedCells = st.collageState.cells.map { cell ->
+                            val replacement = cell.imageUri?.let { mapped[it] }
+                            if (replacement != null && replacement != cell.imageUri) cell.copy(imageUri = replacement) else cell
+                        }
+                        st.copy(collageState = st.collageState.copy(cells = updatedCells))
+                    }
+                }
+            }
+        }
+    }
     fun removeCollageCellPhoto(cellId: String) = history.pushHistory(StudioEffectsCollageOps.updateCollageCell(history.current(), cellId) { StudioEffectsCollageOps.resetCellFraming(it, clearPhoto = true) })
 
     fun setDetailEnhancerState(detailState: DetailEnhancerState) {
@@ -665,6 +808,16 @@ class AtharStudioViewModel : ViewModel() {
             )
         )
         loadExtractedPalette(context)
+        if (!app.xrtm8.athar.project.AtharMediaStaging.isInternalPersistentUri(context, imageUri)) {
+            viewModelScope.launch {
+                val persisted = app.xrtm8.athar.project.AtharMediaStaging.persistUriIfNeeded(context, imageUri)
+                if (persisted != imageUri) {
+                    history.updateState(markDirty = false) { st ->
+                        if (st.backgroundImageUri == imageUri) st.copy(backgroundImageUri = persisted) else st
+                    }
+                }
+            }
+        }
     }
 
     fun createNewCollageProject(
@@ -708,6 +861,8 @@ class AtharStudioViewModel : ViewModel() {
                     val meta = AtharProjectManager.saveProject(context, history.current(), title, existingProjectId = currentProjectId)
                     currentProjectId = meta.id
                     history.markSaved()
+                    app.xrtm8.athar.project.AtharSessionRecovery.clearDraft(context)
+                    _hasRecoveryDraft.value = false
                     _projectsList.value = AtharProjectManager.listProjects(context)
                     onSaved?.invoke(meta)
                     if (!silent) {
@@ -741,17 +896,20 @@ class AtharStudioViewModel : ViewModel() {
 
     fun openProjectById(context: Context, projectId: String) {
         viewModelScope.launch {
-            projectIoMutex.withLock {
-                try {
+            _isLoadingProject.value = true
+            try {
+                projectIoMutex.withLock {
                     val state = AtharProjectManager.loadProjectById(context, projectId)
                     currentProjectId = projectId
                     _extractedPalette.value = null
                     history.resetSession(state)
                     if (state.backgroundImageUri != null) loadExtractedPalette(context)
                     _exportMessage.value = "تم فتح المشروع بنجاح"
-                } catch (e: Exception) {
-                    _exportMessage.value = "فشل فتح المشروع: ${e.message}"
                 }
+            } catch (e: Exception) {
+                _exportMessage.value = "فشل فتح المشروع: ${e.message}"
+            } finally {
+                _isLoadingProject.value = false
             }
         }
     }
@@ -779,8 +937,9 @@ class AtharStudioViewModel : ViewModel() {
 
     fun openProjectFromUri(context: Context, uri: Uri) {
         viewModelScope.launch {
-            projectIoMutex.withLock {
-                try {
+            _isLoadingProject.value = true
+            try {
+                projectIoMutex.withLock {
                     val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("تعذر قراءة الملف")
                     val state = stream.use { AtharProjectManager.loadProjectFromStream(context, it) }
                     currentProjectId = null
@@ -788,9 +947,11 @@ class AtharStudioViewModel : ViewModel() {
                     history.resetSession(state)
                     if (state.backgroundImageUri != null) loadExtractedPalette(context)
                     _exportMessage.value = "تم استيراد المشروع بنجاح"
-                } catch (e: Exception) {
-                    _exportMessage.value = "فشل استيراد المشروع: ${e.message}"
                 }
+            } catch (e: Exception) {
+                _exportMessage.value = "فشل استيراد المشروع: ${e.message}"
+            } finally {
+                _isLoadingProject.value = false
             }
         }
     }
@@ -829,7 +990,7 @@ class AtharStudioViewModel : ViewModel() {
             val font = withContext(Dispatchers.IO) { AtharFontManager.importFontFromUri(context, uri) }
             if (font != null) {
                 _customFonts.value = withContext(Dispatchers.IO) { AtharFontManager.listCustomFonts(context) }
-                if (history.current().activeLayer === layer) setCustomFont(font)
+                if (history.current().activeLayer.id == layer.id) setCustomFont(font, context)
                 _exportMessage.value = "تم استيراد الخط: ${font.name}"
             } else {
                 _exportMessage.value = "تعذر استيراد الخط، تأكد من صحة الملف (.ttf / .otf)"

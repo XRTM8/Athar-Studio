@@ -144,13 +144,10 @@ object PureArabicKashidaEngine {
     ): String {
         if (level <= 0 || text.isEmpty()) return text
 
-        val activeMode = if (mode == KashidaMode.CUSTOM &&
-            (targetGlobalIndex < 0 || targetGlobalIndex >= findOpportunities(text).size)
-        ) {
-            KashidaMode.SMART
-        } else {
-            mode
+        if (mode == KashidaMode.CUSTOM && targetGlobalIndex < 0) {
+            return stretchText(text, level, KashidaMode.SMART, -1)
         }
+        val activeMode = mode
 
         val tatweel = "ـ".repeat(level)
         var currentGlobalOppIndex = 0
@@ -261,6 +258,9 @@ object PureArabicKashidaEngine {
             resultLines.add(resultWords.joinToString(" "))
         }
 
+        if (activeMode == KashidaMode.CUSTOM && targetGlobalIndex >= currentGlobalOppIndex) {
+            return stretchText(text, level, KashidaMode.SMART, -1)
+        }
         return resultLines.joinToString("\n")
     }
 }

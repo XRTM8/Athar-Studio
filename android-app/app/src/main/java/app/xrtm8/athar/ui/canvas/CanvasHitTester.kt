@@ -5,10 +5,13 @@ import android.graphics.Paint
 import app.xrtm8.athar.model.CanvasState
 import app.xrtm8.athar.model.TextLayer
 import app.xrtm8.athar.typography.AtharFontManager
+import app.xrtm8.athar.typography.AtharRichTextEngine
 import app.xrtm8.athar.typography.AtharTextLayout
 import kotlin.math.abs
 
 object CanvasHitTester {
+
+    private val hitTestPaint = ThreadLocal.withInitial { Paint(Paint.ANTI_ALIAS_FLAG) }
 
     /**
      * Precision canvas hit-testing to detect which text layer the user tapped.
@@ -51,24 +54,30 @@ object CanvasHitTester {
                 halfH = (shapeH / 2f) * scale + pad
             } else {
                 val scaledTextSize = (layer.fontSize / 380f) * canvasW
-                val effectiveWeight = if (layer.isBold && layer.fontWeight < 700) 700 else layer.fontWeight
-                val testPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    typeface = AtharFontManager.getTypeface(context, layer.selectedFont, layer.customFontPath, effectiveWeight)
-                    isFakeBoldText = layer.isBold && !AtharFontManager.hasRealWeight(context, layer.selectedFont, effectiveWeight, layer.customFontPath)
-                    textSkewX = if (layer.isItalic) -0.25f else 0f
-                    textSize = scaledTextSize
-                    letterSpacing = layer.letterSpacing
+                val hasRichSpans = layer.textSpans.any { it.hasAnyStyle } && !(layer.isCurved && abs(layer.curveAngle) >= 1f)
+                val layout = if (hasRichSpans) {
+                    AtharRichTextEngine.computeRichLayoutResult(context, layer, canvasW, null)
+                } else {
+                    val effectiveWeight = if (layer.isBold && layer.fontWeight < 700) 700 else layer.fontWeight
+                    val testPaint = hitTestPaint.get()!!.apply {
+                        typeface = AtharFontManager.getTypeface(context, layer.selectedFont, layer.customFontPath, effectiveWeight)
+                        isFakeBoldText = layer.isBold && !AtharFontManager.hasRealWeight(context, layer.selectedFont, effectiveWeight, layer.customFontPath)
+                        textSkewX = if (layer.isItalic) -0.25f else 0f
+                        textSize = scaledTextSize
+                        letterSpacing = layer.letterSpacing
+                    }
+                    AtharTextLayout.computeLayout(
+                        text = layer.displayText,
+                        paint = testPaint,
+                        lineSpacingMultiplier = layer.lineSpacingMultiplier,
+                        textAlign = layer.textAlign,
+                        maxWidth = canvasW * layer.boxWidthRatio.coerceIn(0.2f, 1.0f)
+                    )
                 }
-                val layout = AtharTextLayout.computeLayout(
-                    text = layer.displayText,
-                    paint = testPaint,
-                    lineSpacingMultiplier = layer.lineSpacingMultiplier,
-                    textAlign = layer.textAlign,
-                    maxWidth = canvasW * layer.boxWidthRatio.coerceIn(0.2f, 1.0f)
-                )
 
+                val curvePad = if (layer.isCurved && abs(layer.curveAngle) >= 1f) layout.maxLineWidth * 0.18f else 0f
                 val totalW = layout.maxLineWidth.coerceAtLeast(scaledTextSize * 1.5f)
-                val totalH = (layout.totalHeight + scaledTextSize).coerceAtLeast(scaledTextSize)
+                val totalH = (layout.totalHeight + scaledTextSize + curvePad).coerceAtLeast(scaledTextSize)
 
                 halfW = (totalW / 2f) * scale + pad
                 halfH = (totalH / 2f) * scale + pad

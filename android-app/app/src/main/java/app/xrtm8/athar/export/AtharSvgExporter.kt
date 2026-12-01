@@ -183,7 +183,8 @@ object AtharSvgExporter {
                 }
             }
 
-            val shouldOutline = context != null && (!layer.customFontPath.isNullOrBlank() || layer.isCurved) && layer.textSpans.isEmpty()
+            val isCurvedActive = layer.isCurved && abs(layer.curveAngle) >= 1f
+            val shouldOutline = context != null && (isCurvedActive || (!layer.customFontPath.isNullOrBlank() && layer.textSpans.isEmpty()))
             var outlined = false
             if (shouldOutline && context != null) {
                 outlined = tryAppendVectorOutlines(
@@ -202,6 +203,8 @@ object AtharSvgExporter {
             if (!outlined) {
                 appendTextElement(
                     sb = sb,
+                    context = context,
+                    canvasWidth = width.toFloat(),
                     layer = layer,
                     textToRender = textToRender,
                     fontSize = fontSize,
@@ -284,6 +287,8 @@ object AtharSvgExporter {
 
     private fun appendTextElement(
         sb: StringBuilder,
+        context: Context?,
+        canvasWidth: Float,
         layer: TextLayer,
         textToRender: String,
         fontSize: Float,
@@ -305,18 +310,44 @@ object AtharSvgExporter {
             if (layer.isUnderline) append(""" text-decoration="underline"""")
         }
 
-        val lines = textToRender.split("\n")
         val hasRichSpans = layer.textSpans.any { it.hasAnyStyle }
-        val lineHeight = fontSize * layer.lineSpacingMultiplier
-        val startY = if (lines.size <= 1) 0f else -((lines.size - 1) * lineHeight) / 2f + (fontSize * 0.35f)
+        val resolvedLayout = if (context != null) {
+            if (hasRichSpans) {
+                AtharRichTextEngine.computeRichLayoutResult(context, layer, canvasWidth, features)
+            } else {
+                val tf = AtharFontManager.getTypeface(context, layer.selectedFont, layer.customFontPath, effectiveWeight)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = tf
+                    textSize = fontSize
+                    letterSpacing = layer.letterSpacing
+                    isFakeBoldText = layer.isBold && !AtharFontManager.hasRealWeight(context, layer.selectedFont, effectiveWeight, layer.customFontPath)
+                    textSkewX = if (layer.isItalic) -0.25f else 0f
+                    fontFeatureSettings = features
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && layer.wordSpacing != 0f) {
+                        wordSpacing = (layer.wordSpacing / 380f) * canvasWidth
+                    }
+                }
+                AtharTextLayout.computeLayout(
+                    text = textToRender,
+                    paint = paint,
+                    lineSpacingMultiplier = layer.lineSpacingMultiplier,
+                    textAlign = layer.textAlign,
+                    maxWidth = canvasWidth * layer.boxWidthRatio.coerceIn(0.2f, 1.0f)
+                )
+            }
+        } else null
+
+        val lines = resolvedLayout?.lines ?: textToRender.split("\n")
+        val lineHeight = resolvedLayout?.lineHeight ?: (fontSize * layer.lineSpacingMultiplier)
+        val startY = resolvedLayout?.startY ?: if (lines.size <= 1) 0f else -((lines.size - 1) * lineHeight) / 2f + (fontSize * 0.35f)
         val openTag = """    <text x="0" y="$startY" font-family="${escapeXml(cssFamily)}, sans-serif" font-size="$fontSize" font-weight="$effectiveWeight" font-style="${if (layer.isItalic) "italic" else "normal"}" fill="$fillValue" text-anchor="$textAnchor" direction="rtl" letter-spacing="${layer.letterSpacing}em" opacity="${layer.textOpacity}"$extraAttrs $strokeAttr"""
 
         if (lines.size <= 1 && !hasRichSpans) {
-            sb.appendLine("""$openTag>${escapeXml(textToRender)}</text>""")
+            sb.appendLine("""$openTag>${escapeXml(lines.firstOrNull() ?: textToRender)}</text>""")
         } else {
             sb.appendLine("""$openTag>""")
             if (hasRichSpans) {
-                appendRichTspanLines(sb, layer, textToRender, fontSize, lineHeight)
+                appendRichTspanLines(sb, layer, textToRender, lines, lineHeight)
             } else {
                 lines.forEachIndexed { idx, line ->
                     val dy = if (idx == 0) 0f else lineHeight

@@ -3,9 +3,9 @@ package app.xrtm8.athar.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,13 +48,11 @@ fun FontPickerCarousel(
         Text(text = "اختر الخط العربي:", color = subtleText, fontSize = 11.5.sp)
         Spacer(modifier = Modifier.height(6.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            customFonts.forEach { cf ->
+            items(customFonts, key = { "cf_${it.id}" }) { cf ->
                 val isSelected = hasCustomFont && selectedCustomFontPath == cf.filePath
                 val composeFont = remember(cf.filePath, cf.weightClass) {
                     AtharFontManager.getComposeFontFamily(context, cf, cf.weightClass)
@@ -97,7 +95,7 @@ fun FontPickerCarousel(
                     }
                 }
             }
-            ArabicFontFamily.entries.forEach { font ->
+            items(ArabicFontFamily.entries, key = { "bf_${it.name}" }) { font ->
                 val isSelected = selectedFont == font && !hasCustomFont
                 val composeFont = remember(font) {
                     AtharFontManager.getComposeFontFamily(context, font, font.defaultWeight)

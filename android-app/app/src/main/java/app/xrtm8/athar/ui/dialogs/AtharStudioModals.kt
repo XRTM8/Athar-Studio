@@ -147,13 +147,13 @@ fun AtharStudioModals(
         ImageCropDialog(
             sourceUri = pendingCropImageUri,
             onCropSuccess = { croppedUri ->
-                viewModel.setBackgroundImageUri(croppedUri)
+                viewModel.setBackgroundImageUri(croppedUri, context)
                 viewModel.loadExtractedPalette(context)
                 onClearCrop()
                 Toast.makeText(context, "تم تعيين صورة الخلفية بعد القص", Toast.LENGTH_SHORT).show()
             },
             onSkipCrop = {
-                viewModel.setBackgroundImageUri(pendingCropImageUri)
+                viewModel.setBackgroundImageUri(pendingCropImageUri, context)
                 viewModel.loadExtractedPalette(context)
                 onClearCrop()
                 Toast.makeText(context, "تم تعيين صورة الخلفية", Toast.LENGTH_SHORT).show()

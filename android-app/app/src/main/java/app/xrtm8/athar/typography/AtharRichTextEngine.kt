@@ -23,6 +23,8 @@ import app.xrtm8.athar.model.TextLayer
 import app.xrtm8.athar.model.TextSpanStyle
 import app.xrtm8.athar.model.VisualEffect
 import app.xrtm8.athar.ui.components.CanvasShaderFactory
+import java.util.Collections
+import java.util.LinkedHashMap
 import kotlin.math.max
 import kotlin.math.min
 
@@ -30,8 +32,55 @@ import kotlin.math.min
  * Rich-text layout and rendering engine for multi-font spans and per-word background highlights.
  * Uses Android's native HarfBuzz + BiDi StaticLayout for 100% accurate Arabic ligatures,
  * mixed RTL/LTR ordering, and pixel-identical output across Preview, PDF, and 4K Export.
+ *
+ * Performance: Features an LRU StaticLayout + HighlightRect cache so 120Hz canvas gestures
+ * and multi-pass rendering (backdrop, glow, shadow, stroke, fill) reuse shaped layouts.
  */
 object AtharRichTextEngine {
+
+    private data class RichLayoutKey(
+        val displayText: String,
+        val rawText: String,
+        val textSpans: List<TextSpanStyle>,
+        val selectedFontName: String,
+        val customFontPath: String?,
+        val fontWeight: Int,
+        val isBold: Boolean,
+        val isItalic: Boolean,
+        val isUnderline: Boolean,
+        val fontSize: Float,
+        val letterSpacing: Float,
+        val wordSpacing: Float,
+        val lineSpacingMultiplier: Float,
+        val textAlign: TextAlignOption,
+        val boxWidthRatio: Float,
+        val canvasWidth: Float,
+        val fontFeatures: String?,
+        val includeColorSpans: Boolean
+    )
+
+    private class CachedRichLayout(
+        val layout: StaticLayout,
+        val paint: TextPaint,
+        val mappedSpans: List<TextSpanStyle>,
+        val highlights: List<HighlightRect>,
+        val minLineLeft: Float,
+        val maxLineRight: Float,
+        val layoutResult: TypographyLayoutResult
+    )
+
+    private const val MAX_RICH_CACHE = 48
+    private val richLayoutCache = Collections.synchronizedMap(
+        object : LinkedHashMap<RichLayoutKey, CachedRichLayout>(MAX_RICH_CACHE, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<RichLayoutKey, CachedRichLayout>?): Boolean {
+                return size > MAX_RICH_CACHE
+            }
+        }
+    )
+
+    fun clearCache() {
+        richLayoutCache.clear()
+    }
 
     data class HighlightRect(
         val rect: RectF,
@@ -237,6 +286,88 @@ object AtharRichTextEngine {
         return results
     }
 
+    private fun getOrBuildCachedLayout(
+        context: Context,
+        layer: TextLayer,
+        canvasWidth: Float,
+        fontFeatures: String?,
+        includeColorSpans: Boolean
+    ): CachedRichLayout {
+        val key = RichLayoutKey(
+            displayText = layer.displayText,
+            rawText = layer.rawText,
+            textSpans = layer.textSpans,
+            selectedFontName = layer.selectedFont.name,
+            customFontPath = layer.customFontPath,
+            fontWeight = layer.fontWeight,
+            isBold = layer.isBold,
+            isItalic = layer.isItalic,
+            isUnderline = layer.isUnderline,
+            fontSize = layer.fontSize,
+            letterSpacing = layer.letterSpacing,
+            wordSpacing = layer.wordSpacing,
+            lineSpacingMultiplier = layer.lineSpacingMultiplier,
+            textAlign = layer.textAlign,
+            boxWidthRatio = layer.boxWidthRatio,
+            canvasWidth = canvasWidth,
+            fontFeatures = fontFeatures,
+            includeColorSpans = includeColorSpans
+        )
+        richLayoutCache[key]?.let { return it }
+
+        val paint = buildTextPaintFromLayer(context, layer, canvasWidth, fontFeatures)
+        val (layout, mappedSpans) = buildRichStaticLayout(context, layer, paint, canvasWidth, includeColorSpans)
+        val totalW = layout.width.toFloat()
+        val totalH = layout.height.toFloat()
+        val lineCount = layout.lineCount.coerceAtLeast(1)
+        val minLineLeft = (0 until lineCount).minOfOrNull { layout.getLineLeft(it) } ?: 0f
+        val maxLineRight = (0 until lineCount).maxOfOrNull { layout.getLineRight(it) } ?: totalW
+        val maxLineW = (maxLineRight - minLineLeft).coerceAtLeast(0f)
+        val lineH = totalH / lineCount
+        val lines = (0 until lineCount).map { idx ->
+            val s = layout.getLineStart(idx)
+            val e = layout.getLineEnd(idx)
+            layer.displayText.substring(s, e).trimEnd('\n')
+        }
+        val result = TypographyLayoutResult(
+            lines = lines,
+            lineHeight = lineH,
+            totalHeight = totalH,
+            startY = -totalH / 2f + lineH * 0.75f,
+            maxLineWidth = maxLineW,
+            halfBlockW = maxLineW / 2f,
+            lineX = when (layer.textAlign) {
+                TextAlignOption.CENTER -> 0f
+                TextAlignOption.RIGHT -> maxLineW / 2f
+                TextAlignOption.LEFT -> -maxLineW / 2f
+            }
+        )
+        val highlights = if (includeColorSpans) {
+            computeHighlightRects(layout, layer.displayText, mappedSpans, canvasWidth)
+        } else {
+            emptyList()
+        }
+        val entry = CachedRichLayout(
+            layout = layout,
+            paint = paint,
+            mappedSpans = mappedSpans,
+            highlights = highlights,
+            minLineLeft = minLineLeft,
+            maxLineRight = maxLineRight,
+            layoutResult = result
+        )
+        richLayoutCache[key] = entry
+        return entry
+    }
+
+    fun computeRichLayoutResult(
+        context: Context,
+        layer: TextLayer,
+        canvasWidth: Float,
+        fontFeatures: String?
+    ): TypographyLayoutResult =
+        getOrBuildCachedLayout(context, layer, canvasWidth, fontFeatures, includeColorSpans = true).layoutResult
+
     fun drawRichText(
         canvas: Canvas,
         context: Context,
@@ -245,23 +376,18 @@ object AtharRichTextEngine {
         fontFeatures: String?,
         shadowBlurFilter: BlurMaskFilter?
     ): TypographyLayoutResult {
-        val basePaint = buildTextPaintFromLayer(context, layer, canvasWidth, fontFeatures)
-        val (fillLayout, mappedSpans) = buildRichStaticLayout(context, layer, basePaint, canvasWidth, includeColorSpans = true)
-
+        val fillEntry = getOrBuildCachedLayout(context, layer, canvasWidth, fontFeatures, includeColorSpans = true)
+        val fillLayout = fillEntry.layout
         val totalW = fillLayout.width.toFloat()
         val totalH = fillLayout.height.toFloat()
-        val minLineLeft = (0 until fillLayout.lineCount).minOfOrNull { fillLayout.getLineLeft(it) } ?: 0f
-        val maxLineRight = (0 until fillLayout.lineCount).maxOfOrNull { fillLayout.getLineRight(it) } ?: totalW
-        val originX = -(minLineLeft + maxLineRight) / 2f
+        val originX = -(fillEntry.minLineLeft + fillEntry.maxLineRight) / 2f
         val originY = -totalH / 2f
-
-        val maxLineW = (maxLineRight - minLineLeft).coerceAtLeast(0f)
 
         canvas.save()
         canvas.translate(originX, originY)
 
         // 1. Draw Word Highlight Pills
-        val highlights = computeHighlightRects(fillLayout, layer.displayText, mappedSpans, canvasWidth)
+        val highlights = fillEntry.highlights
         if (highlights.isNotEmpty()) {
             val hlPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
             val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -276,108 +402,97 @@ object AtharRichTextEngine {
             }
         }
 
-        // 1.5 Draw Outer Glow Pass
-        if (layer.outerGlowRadius > 0.5f) {
-            val glowRadiusPx = ((layer.outerGlowRadius / 380f) * canvasWidth).coerceAtLeast(1f)
-            val glowPaint = TextPaint(basePaint).apply {
-                color = layer.outerGlowColorLong.toInt()
-                maskFilter = BlurMaskFilter(glowRadiusPx, BlurMaskFilter.Blur.NORMAL)
-            }
-            val (glowLayout, _) = buildRichStaticLayout(context, layer, glowPaint, canvasWidth, includeColorSpans = false)
-            glowLayout.draw(canvas)
-        }
-
-        // 2. Draw Shadow Pass
-        if (layer.shadowRadius > 0f) {
-            val shadowDxPx = (layer.shadowDx / 380f) * canvasWidth
-            val shadowDyPx = (layer.shadowDy / 380f) * canvasWidth
-            val shadowPaint = TextPaint(basePaint).apply {
-                color = layer.shadowColorLong.toInt()
-                maskFilter = shadowBlurFilter
-            }
-            val (shadowLayout, _) = buildRichStaticLayout(context, layer, shadowPaint, canvasWidth, includeColorSpans = false)
-            canvas.save()
-            canvas.translate(shadowDxPx, shadowDyPx)
-            shadowLayout.draw(canvas)
-            canvas.restore()
-        }
-
-        // 3. Draw Stroke Pass
         val effectiveStroke = if (layer.isHollowText && layer.strokeWidth <= 0f) 2.0f else layer.strokeWidth
-        if (effectiveStroke > 0f) {
-            val strokePaint = TextPaint(basePaint).apply {
-                style = Paint.Style.STROKE
-                strokeJoin = Paint.Join.ROUND
-                strokeCap = Paint.Cap.ROUND
-                strokeWidth = (effectiveStroke / 380f) * canvasWidth
-                color = layer.strokeColorLong.toInt()
+        val needsMonoPass = layer.outerGlowRadius > 0.5f || layer.shadowRadius > 0f || effectiveStroke > 0f
+        if (needsMonoPass) {
+            val monoEntry = getOrBuildCachedLayout(context, layer, canvasWidth, fontFeatures, includeColorSpans = false)
+            synchronized(monoEntry) {
+                val mp = monoEntry.paint
+                // 1.5 Draw Outer Glow Pass
+                if (layer.outerGlowRadius > 0.5f) {
+                    val glowRadiusPx = ((layer.outerGlowRadius / 380f) * canvasWidth).coerceAtLeast(1f)
+                    mp.style = Paint.Style.FILL
+                    mp.shader = null
+                    mp.color = layer.outerGlowColorLong.toInt()
+                    mp.maskFilter = BlurMaskFilter(glowRadiusPx, BlurMaskFilter.Blur.NORMAL)
+                    monoEntry.layout.draw(canvas)
+                }
+
+                // 2. Draw Shadow Pass
+                if (layer.shadowRadius > 0f) {
+                    val shadowDxPx = (layer.shadowDx / 380f) * canvasWidth
+                    val shadowDyPx = (layer.shadowDy / 380f) * canvasWidth
+                    mp.style = Paint.Style.FILL
+                    mp.shader = null
+                    mp.color = layer.shadowColorLong.toInt()
+                    mp.maskFilter = shadowBlurFilter
+                    canvas.save()
+                    canvas.translate(shadowDxPx, shadowDyPx)
+                    monoEntry.layout.draw(canvas)
+                    canvas.restore()
+                }
+
+                // 3. Draw Stroke Pass
+                if (effectiveStroke > 0f) {
+                    mp.style = Paint.Style.STROKE
+                    mp.strokeJoin = Paint.Join.ROUND
+                    mp.strokeCap = Paint.Cap.ROUND
+                    mp.strokeWidth = (effectiveStroke / 380f) * canvasWidth
+                    mp.shader = null
+                    mp.maskFilter = null
+                    mp.color = layer.strokeColorLong.toInt()
+                    monoEntry.layout.draw(canvas)
+                }
+                mp.style = Paint.Style.FILL
+                mp.maskFilter = null
             }
-            val (strokeLayout, _) = buildRichStaticLayout(context, layer, strokePaint, canvasWidth, includeColorSpans = false)
-            strokeLayout.draw(canvas)
         }
 
         // 4. Draw Fill Pass
         if (!layer.isHollowText) {
-            val activeGrad = if (layer.gradientPreset != LuxuryGradientPreset.NONE) {
-                layer.gradientPreset
-            } else if (layer.customTextColorLong == null) {
-                when (layer.selectedEffect) {
-                    VisualEffect.LIQUID_CHROME -> LuxuryGradientPreset.TITANIUM_CHROME
-                    VisualEffect.CYBER_NEON -> LuxuryGradientPreset.CYBER_EMERALD
-                    VisualEffect.FROSTED_GLASS -> LuxuryGradientPreset.FROSTED_PEARL
-                    VisualEffect.MINIMAL_LUXURY, VisualEffect.CINEMATIC_SHADOW -> LuxuryGradientPreset.NONE
-                    else -> LuxuryGradientPreset.ANDALUSIAN_GOLD
+            synchronized(fillEntry) {
+                val basePaint = fillEntry.paint
+                val activeGrad = if (layer.gradientPreset != LuxuryGradientPreset.NONE) {
+                    layer.gradientPreset
+                } else if (layer.customTextColorLong == null) {
+                    when (layer.selectedEffect) {
+                        VisualEffect.LIQUID_CHROME -> LuxuryGradientPreset.TITANIUM_CHROME
+                        VisualEffect.CYBER_NEON -> LuxuryGradientPreset.CYBER_EMERALD
+                        VisualEffect.FROSTED_GLASS -> LuxuryGradientPreset.FROSTED_PEARL
+                        VisualEffect.MINIMAL_LUXURY, VisualEffect.CINEMATIC_SHADOW -> LuxuryGradientPreset.NONE
+                        else -> LuxuryGradientPreset.ANDALUSIAN_GOLD
+                    }
+                } else {
+                    LuxuryGradientPreset.NONE
                 }
-            } else {
-                LuxuryGradientPreset.NONE
-            }
 
-            if (layer.customGradient.isValid) {
-                basePaint.shader = CanvasShaderFactory.createCustomGradientShader(
-                    state = layer.customGradient,
-                    centerX = totalW / 2f,
-                    centerY = totalH / 2f,
-                    radiusPx = basePaint.textSize * 3f
-                )
-                basePaint.color = Color.WHITE
-            } else if (activeGrad != LuxuryGradientPreset.NONE) {
-                basePaint.shader = CanvasShaderFactory.createMultiStopGradientShader(
-                    preset = activeGrad,
-                    angle = layer.gradientAngle,
-                    isRadial = layer.isRadialGradient,
-                    centerX = totalW / 2f,
-                    centerY = totalH / 2f,
-                    radiusPx = basePaint.textSize * 3f
-                )
-                basePaint.color = Color.WHITE
-            } else {
-                basePaint.color = (layer.customTextColorLong ?: 0xFFFFFFFFL).toInt()
-                basePaint.shader = null
+                if (layer.customGradient.isValid) {
+                    basePaint.shader = CanvasShaderFactory.createCustomGradientShader(
+                        state = layer.customGradient,
+                        centerX = totalW / 2f,
+                        centerY = totalH / 2f,
+                        radiusPx = basePaint.textSize * 3f
+                    )
+                    basePaint.color = Color.WHITE
+                } else if (activeGrad != LuxuryGradientPreset.NONE) {
+                    basePaint.shader = CanvasShaderFactory.createMultiStopGradientShader(
+                        preset = activeGrad,
+                        angle = layer.gradientAngle,
+                        isRadial = layer.isRadialGradient,
+                        centerX = totalW / 2f,
+                        centerY = totalH / 2f,
+                        radiusPx = basePaint.textSize * 3f
+                    )
+                    basePaint.color = Color.WHITE
+                } else {
+                    basePaint.color = (layer.customTextColorLong ?: 0xFFFFFFFFL).toInt()
+                    basePaint.shader = null
+                }
+                fillLayout.draw(canvas)
             }
-            fillLayout.draw(canvas)
         }
 
         canvas.restore()
-
-        val lineCount = fillLayout.lineCount.coerceAtLeast(1)
-        val lineH = totalH / lineCount
-        val lines = (0 until lineCount).map { idx ->
-            val s = fillLayout.getLineStart(idx)
-            val e = fillLayout.getLineEnd(idx)
-            layer.displayText.substring(s, e).trimEnd('\n')
-        }
-        return TypographyLayoutResult(
-            lines = lines,
-            lineHeight = lineH,
-            totalHeight = totalH,
-            startY = -totalH / 2f + lineH * 0.75f,
-            maxLineWidth = maxLineW,
-            halfBlockW = maxLineW / 2f,
-            lineX = when (layer.textAlign) {
-                TextAlignOption.CENTER -> 0f
-                TextAlignOption.RIGHT -> maxLineW / 2f
-                TextAlignOption.LEFT -> -maxLineW / 2f
-            }
-        )
+        return fillEntry.layoutResult
     }
 }

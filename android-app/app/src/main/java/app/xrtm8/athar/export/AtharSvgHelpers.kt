@@ -162,7 +162,7 @@ internal object AtharSvgHelpers {
         sb: StringBuilder,
         layer: TextLayer,
         textToRender: String,
-        fontSize: Float,
+        wrappedLines: List<String>,
         lineHeight: Float
     ) {
         val mappedSpans = RichTextSpanMapper.mapRawSpansToDisplaySpans(
@@ -170,13 +170,14 @@ internal object AtharSvgHelpers {
             displayText = textToRender,
             rawSpans = layer.textSpans
         )
-        val lines = textToRender.split("\n")
-        val multiLine = lines.size > 1
+        val fontSize = layer.fontSize * (1080f / 380f)
+        val multiLine = wrappedLines.size > 1
         var cursor = 0
 
-        lines.forEachIndexed { lineIdx, line ->
-            val lineStart = cursor
-            val lineEnd = lineStart + line.length
+        wrappedLines.forEachIndexed { lineIdx, line ->
+            val foundAt = if (line.isEmpty()) cursor else textToRender.indexOf(line, cursor)
+            val lineStart = if (foundAt >= 0) foundAt else cursor
+            val lineEnd = (lineStart + line.length).coerceAtMost(textToRender.length)
             val dy = if (lineIdx == 0) 0f else lineHeight
 
             val lineSpans = mappedSpans.filter { it.start < lineEnd && it.end > lineStart }
@@ -202,7 +203,7 @@ internal object AtharSvgHelpers {
                     sb.appendLine("""      <tspan$posAttrs$mergedAttrs>${escapeXml(segText)}</tspan>""")
                 }
             }
-            cursor = lineEnd + 1
+            cursor = (lineEnd + 1).coerceAtMost(textToRender.length)
         }
     }
 

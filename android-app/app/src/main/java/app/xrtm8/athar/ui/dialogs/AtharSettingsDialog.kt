@@ -50,6 +50,7 @@ import java.util.Locale
  */
 @Composable
 fun AtharSettingsDialog(
+    updateManager: AtharUpdateManager? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -61,8 +62,9 @@ fun AtharSettingsDialog(
     var isClearingCache by remember { mutableStateOf(false) }
     var cacheMessage by remember { mutableStateOf<String?>(null) }
 
-    val updateManager = remember { AtharUpdateManager(context) }
-    val downloadProgress by updateManager.downloadProgress.collectAsState()
+    val activeUpdateManager = remember(updateManager) { updateManager ?: AtharUpdateManager(context) }
+    val downloadProgress by activeUpdateManager.downloadProgress.collectAsState()
+    val updateError by activeUpdateManager.updateError.collectAsState()
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateStatusText by remember { mutableStateOf<String?>(null) }
     var foundUpdate by remember { mutableStateOf<app.xrtm8.athar.model.UpdateInfo?>(null) }
@@ -366,7 +368,7 @@ fun AtharSettingsDialog(
                                 isCheckingUpdate = true
                                 updateStatusText = null
                                 coroutineScope.launch {
-                                    val info = updateManager.checkForUpdates(showNotificationOnFound = false)
+                                    val info = activeUpdateManager.checkForUpdates(showNotificationOnFound = false)
                                     foundUpdate = info
                                     updateStatusText = if (info != null && info.hasUpdate) {
                                         "يتوفر تحديث جديد: v${info.latestVersionName}"
@@ -400,6 +402,15 @@ fun AtharSettingsDialog(
                             fontWeight = if (foundUpdate?.hasUpdate == true) FontWeight.Bold else FontWeight.Normal
                         )
                     }
+                    if (!updateError.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = updateError ?: "",
+                            color = Color(0xFFEF4444),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
 
                     val pendingUpdate = foundUpdate
                     if (pendingUpdate != null && pendingUpdate.hasUpdate) {
@@ -407,7 +418,7 @@ fun AtharSettingsDialog(
                         Button(
                             onClick = {
                                 coroutineScope.launch {
-                                    updateManager.downloadAndInstallApk(pendingUpdate.downloadUrl)
+                                    activeUpdateManager.downloadAndInstallApk(pendingUpdate.downloadUrl)
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),

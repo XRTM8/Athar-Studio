@@ -39,7 +39,7 @@ internal class StudioHistoryController {
     var isDirty: Boolean = false
         private set
 
-    fun current(): CanvasState = _canvasState.value
+    fun current(): CanvasState = synchronized(lock) { _canvasState.value }
 
     fun markSaved() {
         synchronized(lock) { isDirty = false }

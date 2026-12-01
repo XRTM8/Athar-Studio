@@ -46,6 +46,7 @@ fun AtharStudioScreen(
     val canUndo by viewModel.canUndo.collectAsState()
     val canRedo by viewModel.canRedo.collectAsState()
     val isExporting by viewModel.isExporting.collectAsState()
+    val isLoadingProject by viewModel.isLoadingProject.collectAsState()
     val projectsList by viewModel.projectsList.collectAsState()
     val exportMessage by viewModel.exportMessage.collectAsState()
     val customFonts by viewModel.customFonts.collectAsState()
@@ -81,7 +82,7 @@ fun AtharStudioScreen(
             showLayersManager -> showLayersManager = false
             isPanelExpanded -> isPanelExpanded = false
             else -> {
-                if (appPrefs.autoSaveDrafts && hasSaveableContent() && viewModel.hasUnsavedChanges()) {
+                if (!isLoadingProject && appPrefs.autoSaveDrafts && hasSaveableContent() && viewModel.hasUnsavedChanges()) {
                     viewModel.saveCurrentProject(context, silent = true)
                 }
                 onNavigateBackToHome?.invoke()
@@ -91,11 +92,16 @@ fun AtharStudioScreen(
 
     BackHandler(enabled = onNavigateBackToHome != null) { handleBackNavigation() }
 
+    val currentIsLoading by rememberUpdatedState(isLoadingProject)
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && currentAutoSave && hasSaveableContent() && viewModel.hasUnsavedChanges()) {
-                viewModel.saveCurrentProject(context, silent = true)
+            if (event == Lifecycle.Event.ON_STOP && !currentIsLoading && hasSaveableContent() && viewModel.hasUnsavedChanges()) {
+                if (currentAutoSave) {
+                    viewModel.saveCurrentProject(context, silent = true)
+                } else {
+                    viewModel.persistRecoveryDraft(context)
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -119,9 +125,9 @@ fun AtharStudioScreen(
         if (uri != null) {
             val cellId = pendingCollageCellId
             if (isPickingCustomMask) {
-                viewModel.setCustomMaskUri(uri)
+                viewModel.setCustomMaskUri(uri, context)
             } else if (cellId != null) {
-                viewModel.setCollageCellPhoto(cellId, uri)
+                viewModel.setCollageCellPhoto(cellId, uri, context)
             } else {
                 pendingCropImageUri = uri
             }
@@ -149,6 +155,13 @@ fun AtharStudioScreen(
     val isAmoledWhite = LocalAmoledWhite.current
     val updateInfo by updateManager.updateState.collectAsState()
     val downloadProgress by updateManager.downloadProgress.collectAsState()
+    val updateError by updateManager.updateError.collectAsState()
+    LaunchedEffect(updateError) {
+        updateError?.let { err ->
+            Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+            updateManager.clearUpdateError()
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -278,9 +291,9 @@ fun AtharStudioScreen(
                 onClick = { isPreviewMode = false }
             )
 
-            // Non-blocking Export Progress Overlay
+            // Non-blocking Export / Project Loading Overlay
             AnimatedVisibility(
-                visible = isExporting,
+                visible = isExporting || isLoadingProject,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.fillMaxSize()
@@ -303,7 +316,7 @@ fun AtharStudioScreen(
                             CircularProgressIndicator(color = CherryAccent, modifier = Modifier.size(34.dp))
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "جارٍ تصدير التصميم...",
+                                text = if (isLoadingProject) "جارٍ فتح المشروع..." else "جارٍ تصدير التصميم...",
                                 color = if (isAmoledWhite) DarkText else PureWhite,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold
