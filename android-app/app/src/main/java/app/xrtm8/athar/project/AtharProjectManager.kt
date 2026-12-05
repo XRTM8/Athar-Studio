@@ -17,6 +17,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.UUID
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -37,7 +38,7 @@ object AtharProjectManager {
     private const val OVERLAY_ENTRY_NAME = "overlay.png"
     private const val BACKGROUND_ENTRY_NAME = "background.png"
     private const val MASK_ENTRY_NAME = "mask.png"
-    internal const val CURRENT_SCHEMA_VERSION = 1
+    internal const val CURRENT_SCHEMA_VERSION = 3
     private const val MAX_ZIP_ENTRIES = 64
     private const val MAX_MANIFEST_BYTES = 4L * 1024L * 1024L
     private const val MAX_ENTRY_BYTES = 50L * 1024L * 1024L
@@ -181,14 +182,28 @@ object AtharProjectManager {
             put("created_at", createdAtMs)
             put("updated_at", nowMs)
             put("canvas", AtharProjectSerializer.serializeCanvasState(state, hasBg))
+            state.preservedMotionJson?.let { rawMotion ->
+                runCatching { JSONObject(rawMotion) }.getOrNull()?.let { put("motion", it) }
+            }
         }
 
         val pending = File.createTempFile("save-", ".part", projectsDir)
         val pendingThumb = File.createTempFile("thumb-", ".part", thumbsDir)
         try {
             ZipOutputStream(pending.outputStream()).use { archive ->
-                fun writeEntry(name: String, bytes: ByteArray) {
-                    archive.putNextEntry(ZipEntry(name))
+                fun writeEntry(name: String, bytes: ByteArray, storeUncompressed: Boolean = false) {
+                    val entry = if (storeUncompressed) {
+                        val crc = CRC32().apply { update(bytes) }.value
+                        ZipEntry(name).apply {
+                            method = ZipEntry.STORED
+                            size = bytes.size.toLong()
+                            compressedSize = bytes.size.toLong()
+                            this.crc = crc
+                        }
+                    } else {
+                        ZipEntry(name)
+                    }
+                    archive.putNextEntry(entry)
                     archive.write(bytes)
                     archive.closeEntry()
                 }
@@ -200,9 +215,9 @@ object AtharProjectManager {
                         archive.closeEntry()
                     }
                 }
-                writeEntry(MANIFEST_ENTRY_NAME, json.toString(2).toByteArray(Charsets.UTF_8))
-                writeEntry(THUMBNAIL_ENTRY_NAME, thumbBytes)
-                overlayBytes?.let { writeEntry(OVERLAY_ENTRY_NAME, it) }
+                writeEntry(MANIFEST_ENTRY_NAME, json.toString(2).toByteArray(Charsets.UTF_8), storeUncompressed = false)
+                writeEntry(THUMBNAIL_ENTRY_NAME, thumbBytes, storeUncompressed = true)
+                overlayBytes?.let { writeEntry(OVERLAY_ENTRY_NAME, it, storeUncompressed = true) }
                 state.backgroundImageUri?.let { writePhoto(BACKGROUND_ENTRY_NAME, it, "تعذرت قراءة صورة الخلفية") }
                 state.maskState.customMaskUri?.takeIf { it.isNotBlank() }?.let { customUriStr ->
                     writePhoto(MASK_ENTRY_NAME, Uri.parse(customUriStr), "تعذرت قراءة صورة القناع المخصص")
@@ -457,7 +472,9 @@ object AtharProjectManager {
             } else {
                 activeSessionAssetDirs = activeSessionAssetDirs + sessionDir.absolutePath
             }
+            val preservedMotion = rootManifest.optJSONObject("motion")?.toString()
             AtharProjectSerializer.deserializeCanvasState(canvas, photos[BACKGROUND_ENTRY_NAME]?.let { Uri.fromFile(it) })
+                .copy(preservedMotionJson = preservedMotion)
         } catch (e: Exception) {
             sessionDir.deleteRecursively()
             throw e

@@ -49,7 +49,8 @@ data class CanvasState(
     val opticalLensState: OpticalLensState = OpticalLensState(),
     val flutedGlassState: FlutedGlassState = FlutedGlassState(),
     val toneCurveState: ToneCurveState = ToneCurveState(),
-    val detailEnhancerState: DetailEnhancerState = DetailEnhancerState()
+    val detailEnhancerState: DetailEnhancerState = DetailEnhancerState(),
+    val preservedMotionJson: String? = null
 ) {
     val activeLayer: TextLayer
         get() = layers.find { it.id == activeLayerId } ?: layers.firstOrNull() ?: TextLayer()
