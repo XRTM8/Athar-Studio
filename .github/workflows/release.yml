@@ -34,7 +34,7 @@ jobs:
         run: |
           cd android-app
           chmod +x gradlew || true
-          ./gradlew testReleaseUnitTest lintRelease
+          ./gradlew testGithubReleaseUnitTest lintGithubRelease
 
       - name: Build Signed Release APK
         env:
@@ -44,12 +44,13 @@ jobs:
           ATHAR_KEYSTORE_PATH: ${{ github.workspace }}/keystore/athar-release.jks
         run: |
           cd android-app
-          ./gradlew assembleRelease
+          ./gradlew assembleGithubRelease
 
-      - name: Prepare Single Release APK
+      - name: Prepare Release APKs
         run: |
           mkdir -p release
-          cp android-app/app/build/outputs/apk/release/app-release.apk release/athar-${{ github.ref_name }}-universal.apk
+          cp android-app/app/build/outputs/apk/github/release/app-github-universal-release.apk release/athar-${{ github.ref_name }}-universal.apk
+          cp android-app/app/build/outputs/apk/github/release/app-github-arm64-v8a-release.apk release/athar-${{ github.ref_name }}-arm64-v8a.apk
 
       - name: Upload Release Asset
         uses: softprops/action-gh-release@v2
@@ -58,6 +59,7 @@ jobs:
           name: "Athar Studio ${{ github.ref_name }}"
           files: |
             release/athar-${{ github.ref_name }}-universal.apk
+            release/athar-${{ github.ref_name }}-arm64-v8a.apk
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

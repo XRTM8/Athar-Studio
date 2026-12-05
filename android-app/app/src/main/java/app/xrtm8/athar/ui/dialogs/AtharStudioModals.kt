@@ -117,7 +117,8 @@ fun AtharStudioModals(
             onExportPdf = { share -> requestStorageExport("PDF", share = share) },
             onExportSvg = { share -> requestStorageExport("SVG", share = share) },
             onSaveProject = { viewModel.saveCurrentProject(context); onDismissExportSheet() },
-            onShareAtharProject = { viewModel.exportProjectAsAthar(context); onDismissExportSheet() }
+            onShareAtharProject = { viewModel.exportProjectAsAthar(context); onDismissExportSheet() },
+            onSendToUpscale = { viewModel.sendProjectToUpscale(context); onDismissExportSheet() }
         )
     }
 

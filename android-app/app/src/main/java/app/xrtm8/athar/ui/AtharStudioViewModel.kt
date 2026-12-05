@@ -894,6 +894,22 @@ class AtharStudioViewModel : ViewModel() {
         }
     }
 
+    fun sendProjectToUpscale(context: Context, title: String? = null) {
+        viewModelScope.launch {
+            projectIoMutex.withLock {
+                try {
+                    val meta = AtharProjectManager.saveProject(context, history.current(), title, existingProjectId = currentProjectId)
+                    currentProjectId = meta.id
+                    history.markSaved()
+                    val file = AtharProjectManager.getExportableProjectFile(context, meta.id, meta.title)
+                    _uiEvents.emit(StudioUiEvent.SendToUpscale(file))
+                } catch (e: Exception) {
+                    _exportMessage.value = "تعذر إرسال المشروع إلى أثر موشن: ${e.message}"
+                }
+            }
+        }
+    }
+
     fun openProjectById(context: Context, projectId: String) {
         viewModelScope.launch {
             _isLoadingProject.value = true

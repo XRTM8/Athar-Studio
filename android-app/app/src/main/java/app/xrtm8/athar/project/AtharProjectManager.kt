@@ -34,6 +34,7 @@ object AtharProjectManager {
     private const val ASSETS_DIR_NAME = "athar_project_assets"
     private const val MANIFEST_ENTRY_NAME = "project.json"
     private const val THUMBNAIL_ENTRY_NAME = "thumbnail.png"
+    private const val OVERLAY_ENTRY_NAME = "overlay.png"
     private const val BACKGROUND_ENTRY_NAME = "background.png"
     private const val MASK_ENTRY_NAME = "mask.png"
     internal const val CURRENT_SCHEMA_VERSION = 1
@@ -133,6 +134,28 @@ object AtharProjectManager {
         }
         thumbBitmap.recycle()
 
+        val hasVisibleOverlay = state.layers.any { it.isVisible && (it.displayText.isNotBlank() || it.shapeConfig.isShape) }
+        val overlayBytes: ByteArray? = if (hasVisibleOverlay) {
+            runCatching {
+                val overlayBmp = app.xrtm8.athar.export.AtharExportManager.renderDesign(
+                    context = context,
+                    state = state,
+                    width = 1080,
+                    transparent = true
+                )
+                try {
+                    ByteArrayOutputStream().use { baos ->
+                        overlayBmp.compress(Bitmap.CompressFormat.PNG, 95, baos)
+                        baos.toByteArray()
+                    }
+                } finally {
+                    if (!overlayBmp.isRecycled) overlayBmp.recycle()
+                }
+            }.getOrNull()
+        } else {
+            null
+        }
+
         val hasBg = state.backgroundImageUri != null
 
         val bundledFonts = LinkedHashMap<String, File>()
@@ -179,6 +202,7 @@ object AtharProjectManager {
                 }
                 writeEntry(MANIFEST_ENTRY_NAME, json.toString(2).toByteArray(Charsets.UTF_8))
                 writeEntry(THUMBNAIL_ENTRY_NAME, thumbBytes)
+                overlayBytes?.let { writeEntry(OVERLAY_ENTRY_NAME, it) }
                 state.backgroundImageUri?.let { writePhoto(BACKGROUND_ENTRY_NAME, it, "تعذرت قراءة صورة الخلفية") }
                 state.maskState.customMaskUri?.takeIf { it.isNotBlank() }?.let { customUriStr ->
                     writePhoto(MASK_ENTRY_NAME, Uri.parse(customUriStr), "تعذرت قراءة صورة القناع المخصص")
@@ -421,7 +445,7 @@ object AtharProjectManager {
             require(schemaVersion in 1..CURRENT_SCHEMA_VERSION) {
                 "يتطلب هذا المشروع إصدارًا أحدث من تطبيق أثر (schema v$schemaVersion)"
             }
-            val canvas = rootManifest.getJSONObject("canvas")
+            val canvas = rootManifest.optJSONObject("canvas") ?: rootManifest
             sanitizeImportedCanvasJson(
                 canvas = canvas,
                 restoredFonts = restoredFonts,
@@ -526,7 +550,8 @@ object AtharProjectManager {
             val file = File(projectsDir, "$safeId.athar")
             if (!file.exists()) return@withContext false
 
-            val cleanTitle = newTitle.trim().take(40).ifBlank { "مشروع بدون عنوان" }
+            val dateShort = java.text.SimpleDateFormat("dd/MM", java.util.Locale.US).format(java.util.Date())
+            val cleanTitle = newTitle.trim().take(40).ifBlank { "تصميم $dateShort" }
             val tempFile = File.createTempFile("rename-", ".part", projectsDir)
             try {
                 var updated = false

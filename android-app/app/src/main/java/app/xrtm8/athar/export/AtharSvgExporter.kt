@@ -72,12 +72,43 @@ object AtharSvgExporter {
                 appendGradientDef(sb, safeId, activeGrad, layer.gradientAngle, layer.isRadialGradient)
             }
         }
+        if (!state.isTransparentBg && state.gradientScrim.isEnabled) {
+            val scrim = state.gradientScrim
+            val scrimHex = colorToHex(scrim.colorLong)
+            val scrimOpacity = fmt(scrim.opacity.coerceIn(0f, 1f))
+            val midPct = fmt((scrim.midpoint.coerceIn(0.05f, 0.95f)) * 100f)
+            when (scrim.direction) {
+                app.xrtm8.athar.model.CanvasGradientDirection.RADIAL -> {
+                    sb.appendLine("""    <radialGradient id="bg_scrim" cx="50%" cy="50%" r="70%">""")
+                    sb.appendLine("""      <stop offset="0%" stop-color="$scrimHex" stop-opacity="0" />""")
+                    sb.appendLine("""      <stop offset="$midPct%" stop-color="$scrimHex" stop-opacity="$scrimOpacity" />""")
+                    sb.appendLine("""      <stop offset="100%" stop-color="$scrimHex" stop-opacity="$scrimOpacity" />""")
+                    sb.appendLine("""    </radialGradient>""")
+                }
+                else -> {
+                    val (x1, y1, x2, y2) = when (scrim.direction) {
+                        app.xrtm8.athar.model.CanvasGradientDirection.BOTTOM_TO_TOP -> listOf("0%", "100%", "0%", "0%")
+                        app.xrtm8.athar.model.CanvasGradientDirection.TOP_TO_BOTTOM -> listOf("0%", "0%", "0%", "100%")
+                        app.xrtm8.athar.model.CanvasGradientDirection.LEFT_TO_RIGHT -> listOf("0%", "0%", "100%", "0%")
+                        app.xrtm8.athar.model.CanvasGradientDirection.RIGHT_TO_LEFT -> listOf("100%", "0%", "0%", "0%")
+                        app.xrtm8.athar.model.CanvasGradientDirection.RADIAL -> listOf("0%", "100%", "0%", "0%")
+                    }
+                    sb.appendLine("""    <linearGradient id="bg_scrim" x1="$x1" y1="$y1" x2="$x2" y2="$y2">""")
+                    sb.appendLine("""      <stop offset="0%" stop-color="$scrimHex" stop-opacity="$scrimOpacity" />""")
+                    sb.appendLine("""      <stop offset="$midPct%" stop-color="$scrimHex" stop-opacity="0" />""")
+                    sb.appendLine("""    </linearGradient>""")
+                }
+            }
+        }
         sb.appendLine("  </defs>")
 
         // Canvas Background
         if (!state.isTransparentBg) {
             val bgHex = if (state.solidBgColorLong != null) colorToHex(state.solidBgColorLong) else "#000000"
             sb.appendLine("""  <rect width="100%" height="100%" fill="$bgHex" />""")
+            if (state.gradientScrim.isEnabled) {
+                sb.appendLine("""  <rect width="100%" height="100%" fill="url(#bg_scrim)" />""")
+            }
         }
 
         // Text & Shape Layers

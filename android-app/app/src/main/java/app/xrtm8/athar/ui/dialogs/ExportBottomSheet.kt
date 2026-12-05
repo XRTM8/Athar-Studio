@@ -33,7 +33,8 @@ fun ExportBottomSheet(
     onExportPdf: (Boolean) -> Unit,
     onExportSvg: (Boolean) -> Unit,
     onSaveProject: () -> Unit,
-    onShareAtharProject: () -> Unit
+    onShareAtharProject: () -> Unit,
+    onSendToUpscale: () -> Unit = {}
 ) {
     var selectedResolution by remember { mutableStateOf(ExportResolution.HD_1080P) }
     var shareAfterExport by remember { mutableStateOf(false) }
@@ -303,6 +304,26 @@ fun ExportBottomSheet(
                     Icon(Icons.Default.FolderZip, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = "مشاركة ملف المشروع (.athar)", color = CherryAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 5. Send to UPSCALE Studio (Video Overlay & Enhancement)
+            Button(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onSendToUpscale()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = cardBg),
+                shape = RoundedCornerShape(14.dp),
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, CherryAccent.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth().height(46.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Movie, contentDescription = "إرسال إلى أثر موشن", tint = CherryAccent, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "إرسال إلى أثر موشن (دمج مع فيديو)", color = primaryTextColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }
             }
 

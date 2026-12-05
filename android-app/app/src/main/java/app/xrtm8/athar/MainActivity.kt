@@ -1,15 +1,11 @@
 package app.xrtm8.athar
 
-import android.Manifest
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,7 +18,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import app.xrtm8.athar.typography.AtharFontManager
@@ -51,11 +46,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var updateManager: AtharUpdateManager
     private val studioViewModel: AtharStudioViewModel by viewModels()
 
-    private val requestNotificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-            // Permission result handled gracefully without intrusive dialogs
-        }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -67,25 +57,20 @@ class MainActivity : ComponentActivity() {
             runCatching { app.xrtm8.athar.project.AtharProjectManager.pruneOldCache(applicationContext) }
         }
 
-        // Request notification permission smoothly on Android 13+ (API 33)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        // Silent non-blocking update check in background upon launch (GitHub flavor only)
+        if (BuildConfig.ENABLE_SELF_UPDATE) {
+            val fromUpdateNotification = intent?.getBooleanExtra("SHOW_UPDATE_DIALOG", false) == true
+            lifecycleScope.launch {
+                val currentVersion = try {
+                    packageManager.getPackageInfo(packageName, 0).versionName ?: BuildConfig.VERSION_NAME
+                } catch (e: Exception) {
+                    BuildConfig.VERSION_NAME
+                }
+                updateManager.checkForUpdates(
+                    currentVersionName = currentVersion,
+                    showNotificationOnFound = !fromUpdateNotification
+                )
             }
-        }
-
-        // Silent non-blocking update check in background upon launch
-        val fromUpdateNotification = intent?.getBooleanExtra("SHOW_UPDATE_DIALOG", false) == true
-        lifecycleScope.launch {
-            val currentVersion = try {
-                packageManager.getPackageInfo(packageName, 0).versionName ?: BuildConfig.VERSION_NAME
-            } catch (e: Exception) {
-                BuildConfig.VERSION_NAME
-            }
-            updateManager.checkForUpdates(
-                currentVersionName = currentVersion,
-                showNotificationOnFound = !fromUpdateNotification
-            )
         }
 
         // Preload Arabic typefaces asynchronously so cold-start UI renders immediately
@@ -118,6 +103,28 @@ class MainActivity : ComponentActivity() {
                                 flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
                             }
                             startActivity(Intent.createChooser(shareIntent, event.chooserTitle))
+                        }
+                        is StudioUiEvent.SendToUpscale -> {
+                            val uri = FileProvider.getUriForFile(
+                                this@MainActivity,
+                                "${packageName}.fileprovider",
+                                event.file
+                            )
+                            val upscaleIntent = Intent(Intent.ACTION_SEND).apply {
+                                setPackage("com.xrtm8.upscale")
+                                type = "application/octet-stream"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            if (upscaleIntent.resolveActivity(packageManager) != null) {
+                                startActivity(upscaleIntent)
+                            } else {
+                                val fallback = Intent(
+                                    Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://github.com/XRTM8/UPSCALE/releases/latest")
+                                )
+                                startActivity(fallback)
+                            }
                         }
                     }
                 }

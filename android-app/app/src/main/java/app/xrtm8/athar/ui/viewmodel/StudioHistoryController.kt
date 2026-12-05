@@ -15,6 +15,8 @@ sealed interface StudioUiEvent {
         val mimeType: String,
         val chooserTitle: String
     ) : StudioUiEvent
+
+    data class SendToUpscale(val file: File) : StudioUiEvent
 }
 
 /**
