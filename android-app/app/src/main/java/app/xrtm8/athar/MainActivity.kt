@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
                             } else {
                                 val fallback = Intent(
                                     Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://github.com/XRTM8/UPSCALE/releases/latest")
+                                    android.net.Uri.parse("https://github.com/XRTM8/Athar-Motion/releases/latest")
                                 )
                                 startActivity(fallback)
                             }
