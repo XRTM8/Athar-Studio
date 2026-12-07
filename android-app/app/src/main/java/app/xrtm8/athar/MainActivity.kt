@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
         // 1. Enable Full-Screen Immersive Edge-to-Edge System Bar Integration
         enableEdgeToEdge()
 
-        updateManager = AtharUpdateManager(this)
+        updateManager = AtharUpdateManager(applicationContext)
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { app.xrtm8.athar.project.AtharProjectManager.pruneOldCache(applicationContext) }
         }
@@ -92,38 +92,54 @@ class MainActivity : ComponentActivity() {
                 studioViewModel.uiEvents.collect { event ->
                     when (event) {
                         is StudioUiEvent.ShareFile -> {
-                            val uri = FileProvider.getUriForFile(
-                                this@MainActivity,
-                                "${packageName}.fileprovider",
-                                event.file
-                            )
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = event.mimeType
-                                putExtra(Intent.EXTRA_STREAM, uri)
-                                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            runCatching {
+                                val uri = FileProvider.getUriForFile(
+                                    this@MainActivity,
+                                    "${packageName}.fileprovider",
+                                    event.file
+                                )
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = event.mimeType
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                }
+                                startActivity(Intent.createChooser(shareIntent, event.chooserTitle))
+                            }.onFailure {
+                                android.widget.Toast.makeText(
+                                    this@MainActivity,
+                                    "تعذر فتح نافذة المشاركة",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
                             }
-                            startActivity(Intent.createChooser(shareIntent, event.chooserTitle))
                         }
                         is StudioUiEvent.SendToUpscale -> {
-                            val uri = FileProvider.getUriForFile(
-                                this@MainActivity,
-                                "${packageName}.fileprovider",
-                                event.file
-                            )
-                            val upscaleIntent = Intent(Intent.ACTION_SEND).apply {
-                                setPackage("com.xrtm8.upscale")
-                                type = "application/octet-stream"
-                                putExtra(Intent.EXTRA_STREAM, uri)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            if (upscaleIntent.resolveActivity(packageManager) != null) {
-                                startActivity(upscaleIntent)
-                            } else {
-                                val fallback = Intent(
-                                    Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://github.com/XRTM8/Athar-Motion/releases/latest")
+                            runCatching {
+                                val uri = FileProvider.getUriForFile(
+                                    this@MainActivity,
+                                    "${packageName}.fileprovider",
+                                    event.file
                                 )
-                                startActivity(fallback)
+                                val upscaleIntent = Intent(Intent.ACTION_SEND).apply {
+                                    setPackage("com.xrtm8.upscale")
+                                    type = "application/octet-stream"
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                if (upscaleIntent.resolveActivity(packageManager) != null) {
+                                    startActivity(upscaleIntent)
+                                } else {
+                                    val fallback = Intent(
+                                        Intent.ACTION_VIEW,
+                                        android.net.Uri.parse("https://github.com/XRTM8/Athar-Motion/releases/latest")
+                                    )
+                                    startActivity(fallback)
+                                }
+                            }.onFailure {
+                                android.widget.Toast.makeText(
+                                    this@MainActivity,
+                                    "تعذر فتح التطبيق أو المتصفح",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }
                     }

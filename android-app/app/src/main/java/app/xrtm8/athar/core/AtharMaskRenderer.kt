@@ -35,7 +35,9 @@ object AtharMaskRenderer {
             style = Paint.Style.FILL
         }
     }
-    private val blurredBitmapCache by lazy(LazyThreadSafetyMode.NONE) { object : LruCache<String, Bitmap>(2) {} }
+    private val blurredBitmapCache by lazy(LazyThreadSafetyMode.NONE) {
+        object : LruCache<String, Pair<java.lang.ref.WeakReference<Bitmap>, Bitmap>>(2) {}
+    }
 
     /**
      * Returns true only when [maskDef] requires decoding a WebP bitmap from assets.
@@ -215,7 +217,9 @@ object AtharMaskRenderer {
 
         val cacheKey = "${System.identityHashCode(src)}_${src.width}x${src.height}_r$radius"
         val cached = blurredBitmapCache.get(cacheKey)
-        if (cached != null && !cached.isRecycled) return cached
+        if (cached != null && cached.first.get() === src && !cached.second.isRecycled) {
+            return cached.second
+        }
 
         // Downscale to <= 720px for fast blur and low RAM footprint
         val maxDim = 720f
@@ -228,7 +232,7 @@ object AtharMaskRenderer {
         if (work != src && work != blurred && !work.isRecycled) {
             work.recycle()
         }
-        blurredBitmapCache.put(cacheKey, blurred)
+        blurredBitmapCache.put(cacheKey, Pair(java.lang.ref.WeakReference(src), blurred))
         return blurred
     }
 

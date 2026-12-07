@@ -169,7 +169,7 @@ object AtharOpticalLensEngine {
         val smallSrc = Bitmap.createScaledBitmap(source, pw, ph, true)
         val srcPixels = IntArray(pw * ph)
         smallSrc.getPixels(srcPixels, 0, pw, 0, 0, pw, ph)
-        smallSrc.recycle()
+        if (smallSrc !== source && !smallSrc.isRecycled) smallSrc.recycle()
 
         val effectiveState = if (implicitDreamHalation) {
             OpticalLensState(OpticalLensType.HALATION_LEAK, intensity = 0.42f, spread = 0.55f, angleDegrees = 30f)

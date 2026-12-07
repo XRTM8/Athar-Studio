@@ -26,6 +26,8 @@ object RichTextSpanMapper {
             if (s < text.length && !text[s].isWhitespace()) {
                 while (s > 0 && !text[s - 1].isWhitespace()) s--
                 while (e < text.length && !text[e].isWhitespace()) e++
+            } else if (s > 0 && !text[s - 1].isWhitespace()) {
+                while (s > 0 && !text[s - 1].isWhitespace()) s--
             }
             return s..e
         }
@@ -73,6 +75,10 @@ object RichTextSpanMapper {
                 rawToDispEnd[r] = d
             } else if (dc == TATWEEL && rc != TATWEEL) {
                 d++
+            } else if (rc == TATWEEL && dc != TATWEEL) {
+                rawToDispStart[r] = d
+                r++
+                rawToDispEnd[r] = d
             } else if (dc == ' ' && rc != ' ') {
                 d++
             } else {
@@ -136,8 +142,8 @@ object RichTextSpanMapper {
                 )
                 // Edit happened inside or overlapping the span
                 else -> {
-                    val ns = min(s, prefix).coerceIn(0, newText.length)
-                    val ne = max(ns, e + delta).coerceIn(ns, newText.length)
+                    val ns = (if (s < prefix) s else prefix).coerceIn(0, newText.length)
+                    val ne = (if (e > oldSuffix) e + delta else newSuffix).coerceIn(ns, newText.length)
                     if (ne > ns) span.copy(start = ns, end = ne) else null
                 }
             }

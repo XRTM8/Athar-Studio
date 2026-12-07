@@ -45,10 +45,15 @@ object AtharSessionRecovery {
                     put("saved_at", System.currentTimeMillis())
                     if (!projectId.isNullOrBlank()) put("project_id", projectId)
                     state.backgroundImageUri?.let { put("bg_uri", it.toString()) }
+                    state.preservedMotionJson?.let { put("preserved_motion_json", it) }
                     put("canvas", AtharProjectSerializer.serializeCanvasState(state, state.backgroundImageUri != null))
                 }
                 tmp.writeText(json.toString(), Charsets.UTF_8)
-                Files.move(tmp.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                try {
+                    Files.move(tmp.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                    Files.move(tmp.toPath(), file.toPath(), REPLACE_EXISTING)
+                }
             } finally {
                 tmp.delete()
             }
@@ -73,7 +78,11 @@ object AtharSessionRecovery {
                 }.getOrNull()
             }
             val canvasJson = root.getJSONObject("canvas")
+            val preservedMotion = if (root.has("preserved_motion_json") && !root.isNull("preserved_motion_json")) {
+                root.optString("preserved_motion_json", "").takeIf { it.isNotBlank() }
+            } else null
             val state = AtharProjectSerializer.deserializeCanvasState(canvasJson, bgUri)
+                .copy(preservedMotionJson = preservedMotion)
             RecoveredSession(state = state, projectId = projectId, savedAtMs = savedAt)
         }.getOrNull()
     }

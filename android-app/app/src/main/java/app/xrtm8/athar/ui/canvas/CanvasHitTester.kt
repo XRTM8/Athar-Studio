@@ -36,27 +36,37 @@ object CanvasHitTester {
             val cy = canvasH / 2f + (layer.normOffsetY * canvasH)
             val scale = layer.scaleFactor.coerceAtLeast(0.1f)
 
-            val halfW: Float
-            val halfH: Float
+            val leftBound: Float
+            val rightBound: Float
+            val topBound: Float
+            val bottomBound: Float
             if (layer.shapeConfig.isShape) {
-                val shapeW = if (layer.shapeConfig.type == app.xrtm8.athar.model.ShapeType.DIVIDER_V) {
-                    (layer.shapeConfig.strokeWidth * (canvasW / 380f)).coerceAtLeast(12f)
+                val sc = layer.shapeConfig
+                val shapeW = if (sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_V) {
+                    (sc.strokeWidth * (canvasW / 380f)).coerceAtLeast(12f)
                 } else {
-                    canvasW * layer.shapeConfig.widthRatio
+                    canvasW * sc.widthRatio.coerceIn(0.05f, 1.0f)
                 }
-                val shapeH = when (layer.shapeConfig.type) {
+                val shapeH = when (sc.type) {
                     app.xrtm8.athar.model.ShapeType.CIRCLE -> shapeW
-                    app.xrtm8.athar.model.ShapeType.DIVIDER_H -> (layer.shapeConfig.strokeWidth * (canvasW / 380f)).coerceAtLeast(12f)
-                    app.xrtm8.athar.model.ShapeType.DIVIDER_V -> canvasH * layer.shapeConfig.heightRatio
-                    else -> canvasH * layer.shapeConfig.heightRatio
+                    app.xrtm8.athar.model.ShapeType.DIVIDER_H -> (sc.strokeWidth * (canvasW / 380f)).coerceAtLeast(12f)
+                    app.xrtm8.athar.model.ShapeType.DIVIDER_V -> canvasH * sc.heightRatio.coerceIn(0.05f, 1.0f)
+                    else -> canvasH * sc.heightRatio.coerceIn(0.02f, 1.0f)
                 }
-                halfW = (shapeW / 2f) * scale + pad
-                halfH = (shapeH / 2f) * scale + pad
+                val hw = (shapeW / 2f) * scale + pad
+                val hh = (shapeH / 2f) * scale + pad
+                leftBound = -hw; rightBound = hw
+                topBound = -hh; bottomBound = hh
             } else {
                 val scaledTextSize = (layer.fontSize / 380f) * canvasW
+                val features = buildList {
+                    if (layer.stylisticSet > 0) add(String.format(java.util.Locale.US, "'ss%02d'", layer.stylisticSet))
+                    if (layer.enableSwash) add("'swsh'")
+                    if (layer.enableDiscretionaryLigatures) add("'dlig'")
+                }.joinToString(", ").ifEmpty { null }
                 val hasRichSpans = layer.textSpans.any { it.hasAnyStyle } && !(layer.isCurved && abs(layer.curveAngle) >= 1f)
                 val layout = if (hasRichSpans) {
-                    AtharRichTextEngine.computeRichLayoutResult(context, layer, canvasW, null)
+                    AtharRichTextEngine.computeRichLayoutResult(context, layer, canvasW, features)
                 } else {
                     val effectiveWeight = if (layer.isBold && layer.fontWeight < 700) 700 else layer.fontWeight
                     val testPaint = hitTestPaint.get()!!.apply {
@@ -65,6 +75,10 @@ object CanvasHitTester {
                         textSkewX = if (layer.isItalic) -0.25f else 0f
                         textSize = scaledTextSize
                         letterSpacing = layer.letterSpacing
+                        fontFeatureSettings = features
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                            wordSpacing = if (layer.wordSpacing != 0f) (layer.wordSpacing / 380f) * canvasW else 0f
+                        }
                     }
                     AtharTextLayout.computeLayout(
                         text = layer.displayText,
@@ -77,10 +91,10 @@ object CanvasHitTester {
 
                 val curvePad = if (layer.isCurved && abs(layer.curveAngle) >= 1f) layout.maxLineWidth * 0.18f else 0f
                 val totalW = layout.maxLineWidth.coerceAtLeast(scaledTextSize * 1.5f)
-                val totalH = (layout.totalHeight + scaledTextSize + curvePad).coerceAtLeast(scaledTextSize)
-
-                halfW = (totalW / 2f) * scale + pad
-                halfH = (totalH / 2f) * scale + pad
+                val hw = (totalW / 2f) * scale + pad
+                leftBound = -hw; rightBound = hw
+                topBound = (layout.startY - scaledTextSize * 0.75f - curvePad * 0.5f) * scale - pad
+                bottomBound = (layout.startY + layout.totalHeight + scaledTextSize * 0.25f + curvePad * 0.5f) * scale + pad
             }
 
             val dx = touchX - cx
@@ -92,7 +106,7 @@ object CanvasHitTester {
             val localX = dx * cosA - dy * sinA
             val localY = dx * sinA + dy * cosA
 
-            if (abs(localX) <= halfW && abs(localY) <= halfH) {
+            if (localX in leftBound..rightBound && localY in topBound..bottomBound) {
                 return layer
             }
         }

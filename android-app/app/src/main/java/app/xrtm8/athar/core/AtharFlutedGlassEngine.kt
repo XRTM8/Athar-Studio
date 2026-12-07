@@ -35,13 +35,14 @@ object AtharFlutedGlassEngine {
         val h = source.height
         if (w <= 1 || h <= 1) return source
 
-        val target = if (inPlace && source.isMutable) {
+        val isVertical = abs(state.angleDegrees) < 0.5f
+        val target = if (inPlace && source.isMutable && isVertical) {
             source
         } else {
             Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         }
 
-        if (abs(state.angleDegrees) < 0.5f) {
+        if (isVertical) {
             processVerticalStrips(source, target, w, h, state)
         } else {
             processAngledStrips(source, target, w, h, state)

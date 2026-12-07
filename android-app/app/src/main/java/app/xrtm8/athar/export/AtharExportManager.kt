@@ -249,7 +249,10 @@ object AtharExportManager {
     }
 
     private fun shareExportedBitmap(context: Context, bitmap: Bitmap, filename: String, exportFormat: ExportImageFormat, quality: Int) {
-        val cacheDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val cacheDir = File(context.cacheDir, "exports").apply {
+            mkdirs()
+            listFiles()?.forEach { it.delete() }
+        }
         val shareFile = File(cacheDir, filename)
         val format = resolveCompressFormat(exportFormat, quality)
 
@@ -257,7 +260,7 @@ object AtharExportManager {
             check(bitmap.compress(format, quality, out)) { "تعذرت كتابة الصورة" }
         }
 
-        val uri = FileProvider.getUriForFile(context, "app.xrtm8.athar.fileprovider", shareFile)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", shareFile)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = exportFormat.mime
             putExtra(Intent.EXTRA_STREAM, uri)

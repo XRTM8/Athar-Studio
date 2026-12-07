@@ -64,13 +64,14 @@ suspend fun PointerInputScope.detectCanvasGestures(
         var zoom = 1f
         var rotation = 0f
         var pan = Offset.Zero
+        var startedTransform = false
         val touchSlop = viewConfiguration.touchSlop
 
         // Detect if user holds without moving past touchSlop (> 360ms)
         val earlyExit = withTimeoutOrNull(360L) {
             do {
                 val event = awaitPointerEvent()
-                if (event.changes.any { it.isConsumed }) return@withTimeoutOrNull true
+                if (event.changes.any { it.isConsumed }) return@withTimeoutOrNull false
 
                 val zoomChange = event.calculateZoom()
                 val rotationChange = event.calculateRotation()
@@ -86,6 +87,7 @@ suspend fun PointerInputScope.detectCanvasGestures(
                 val panMotion = pan.getDistance()
 
                 if (zoomMotion > touchSlop || rotationMotion > touchSlop || panMotion > touchSlop) {
+                    startedTransform = true
                     onTransformStart?.invoke(downPos)
                     if (zoomChange != 1f || rotationChange != 0f || panChange != Offset.Zero) {
                         onTransform(panChange, zoomChange, rotationChange)
@@ -97,20 +99,27 @@ suspend fun PointerInputScope.detectCanvasGestures(
             return@withTimeoutOrNull false
         }
 
+        var transformAfterHold = false
         if (earlyExit == null) {
             // Held down for > 360ms without moving -> Before/After comparison!
             onHoldBeforeAfter?.invoke(true)
             try {
                 do {
-                    awaitPointerEvent()
+                    val holdEvent = awaitPointerEvent()
+                    if (holdEvent.changes.count { it.pressed } > 1) {
+                        transformAfterHold = true
+                        break
+                    }
                 } while (currentEvent.changes.any { it.pressed })
             } finally {
                 onHoldBeforeAfter?.invoke(false)
             }
-            return@awaitEachGesture
+            if (!transformAfterHold) return@awaitEachGesture
+            startedTransform = true
+            onTransformStart?.invoke(downPos)
         }
 
-        if (earlyExit) {
+        if (earlyExit == true || transformAfterHold) {
             // Continued transform interaction
             do {
                 val event = awaitPointerEvent()
@@ -124,7 +133,7 @@ suspend fun PointerInputScope.detectCanvasGestures(
                     event.changes.forEach { if (it.positionChanged()) it.consume() }
                 }
             } while (event.changes.any { it.pressed })
-            onGestureEnd()
+            if (startedTransform) onGestureEnd()
         } else {
             // Released within 360ms without moving -> Tap or Double Tap
             val now = System.currentTimeMillis()

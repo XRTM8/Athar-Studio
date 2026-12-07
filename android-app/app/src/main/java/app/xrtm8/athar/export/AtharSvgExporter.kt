@@ -122,21 +122,28 @@ object AtharSvgExporter {
                 val cx = (width * 0.5f) + (layer.normOffsetX * width)
                 val cy = (height * 0.5f) + (layer.normOffsetY * height)
                 val sc = layer.shapeConfig
-                val shapeW = width * sc.widthRatio
+                val shapeW = width * sc.widthRatio.coerceIn(0.05f, 1.0f)
                 val shapeH = when (sc.type) {
                     app.xrtm8.athar.model.ShapeType.CIRCLE -> shapeW
                     app.xrtm8.athar.model.ShapeType.DIVIDER_H -> (sc.strokeWidth * density).coerceAtLeast(2f)
-                    else -> height * sc.heightRatio
+                    app.xrtm8.athar.model.ShapeType.DIVIDER_V -> height * sc.heightRatio.coerceIn(0.05f, 1.0f)
+                    else -> height * sc.heightRatio.coerceIn(0.02f, 1.0f)
                 }
                 val fillAttr = if (sc.isFilled && sc.type != app.xrtm8.athar.model.ShapeType.FRAME &&
                     sc.type != app.xrtm8.athar.model.ShapeType.DIVIDER_H &&
                     sc.type != app.xrtm8.athar.model.ShapeType.DIVIDER_V
                 ) colorToHex(sc.fillColorLong) else "none"
-                val strokeAttrShape = if (sc.isStroked || sc.type == app.xrtm8.athar.model.ShapeType.FRAME ||
+                val hasStroke = sc.isStroked ||
+                    sc.type == app.xrtm8.athar.model.ShapeType.FRAME ||
                     sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_H ||
-                    sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_V
-                ) {
-                    val col = if (sc.isStroked || sc.type == app.xrtm8.athar.model.ShapeType.FRAME) sc.strokeColorLong else sc.fillColorLong
+                    sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_V ||
+                    (sc.type == app.xrtm8.athar.model.ShapeType.CIRCLE && !sc.isFilled)
+                val strokeAttrShape = if (hasStroke) {
+                    val col = if (sc.isStroked || sc.type == app.xrtm8.athar.model.ShapeType.FRAME || sc.type == app.xrtm8.athar.model.ShapeType.CIRCLE) {
+                        sc.strokeColorLong
+                    } else {
+                        sc.fillColorLong
+                    }
                     """stroke="${colorToHex(col)}" stroke-width="${fmt(sc.strokeWidth * density)}""""
                 } else ""
                 sb.appendLine("""  <g transform="translate(${fmt(cx)}, ${fmt(cy)}) rotate(${fmt(layer.rotationAngle)}) scale(${fmt(layer.scaleFactor)})" opacity="${fmt(layer.textOpacity)}"$filterAttr$blendStyleAttr>""")
@@ -539,7 +546,10 @@ object AtharSvgExporter {
             val timestamp = System.currentTimeMillis()
             val filename = "Athar_Vector_${timestamp}.svg"
 
-            val cacheDir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val cacheDir = File(context.cacheDir, "exports").apply {
+                mkdirs()
+                listFiles()?.forEach { it.delete() }
+            }
             val shareFile = File(cacheDir, filename)
             FileOutputStream(shareFile).use { out ->
                 out.write(svgContent.toByteArray(Charsets.UTF_8))

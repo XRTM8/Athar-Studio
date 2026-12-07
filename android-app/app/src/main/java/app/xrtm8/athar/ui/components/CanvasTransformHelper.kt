@@ -11,6 +11,8 @@ data class CanvasTransformResult(
 )
 
 object CanvasTransformHelper {
+    private val CARDINAL_ANGLES = floatArrayOf(-180f, -90f, 0f, 90f, 180f)
+
     fun applyTransform(
         pan: Offset,
         zoom: Float,
@@ -33,12 +35,18 @@ object CanvasTransformHelper {
         if (rot < -180f) rot += 360f
 
         var snapped = false
-        if (abs(nx) < 0.015f) { if (nx != 0f) snapped = true; nx = 0f }
-        if (abs(ny) < 0.015f) { if (ny != 0f) snapped = true; ny = 0f }
+        if (abs(nx) < 0.015f) {
+            if (normX != 0f) snapped = true
+            nx = 0f
+        }
+        if (abs(ny) < 0.015f) {
+            if (normY != 0f) snapped = true
+            ny = 0f
+        }
 
-        for (cardinal in listOf(-180f, -90f, 0f, 90f, 180f)) {
+        for (cardinal in CARDINAL_ANGLES) {
             if (abs(rot - cardinal) < 2.5f) {
-                if (rot != cardinal) snapped = true
+                if (rotation != cardinal) snapped = true
                 rot = cardinal
                 break
             }

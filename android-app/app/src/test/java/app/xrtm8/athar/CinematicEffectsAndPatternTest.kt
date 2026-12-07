@@ -25,6 +25,22 @@ class CinematicEffectsAndPatternTest {
 
         val activeScanlines = defaultPattern.copy(type = PatternType.SCANLINES, opacity = 0.5f)
         assertTrue(activeScanlines.isEnabled)
+
+        val newPatterns = listOf(
+            PatternType.MICRO_TWILL,
+            PatternType.STAGGERED_DOTS,
+            PatternType.MICRO_PERFORATED,
+            PatternType.VERTICAL_STRIPES,
+            PatternType.WIDE_WAVES,
+            PatternType.FINE_WAVES
+        )
+        newPatterns.forEach { pt ->
+            val st = defaultPattern.copy(type = pt, opacity = 0.4f)
+            assertTrue(st.isEnabled)
+            val json = AtharProjectSerializer.serializeCanvasState(CanvasState(patternState = st), hasBackgroundPhoto = false)
+            val restored = AtharProjectSerializer.deserializeCanvasState(json, backgroundUri = null)
+            assertEquals(pt, restored.patternState.type)
+        }
     }
 
     @Test

@@ -203,7 +203,11 @@ internal object AtharSvgHelpers {
                     sb.appendLine("""      <tspan$posAttrs$mergedAttrs>${escapeXml(segText)}</tspan>""")
                 }
             }
-            cursor = (lineEnd + 1).coerceAtMost(textToRender.length)
+            cursor = if (line.isEmpty() && lineEnd < textToRender.length && textToRender[lineEnd] == '\n') {
+                lineEnd + 1
+            } else {
+                lineEnd.coerceAtMost(textToRender.length)
+            }
         }
     }
 

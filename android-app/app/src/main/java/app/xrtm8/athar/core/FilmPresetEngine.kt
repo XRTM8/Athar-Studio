@@ -320,8 +320,14 @@ object FilmPresetEngine {
             val sy = (sh - cropSide) / 2
             val cropped = Bitmap.createBitmap(sourceThumbnail, sx, sy, cropSide, cropSide)
             val scaled = Bitmap.createScaledBitmap(cropped, safeSize, safeSize, true)
-            if (cropped != scaled) cropped.recycle()
-            if (scaled.isMutable) scaled else scaled.copy(Bitmap.Config.ARGB_8888, true).also { scaled.recycle() }
+            if (cropped !== sourceThumbnail && cropped !== scaled && !cropped.isRecycled) cropped.recycle()
+            if (scaled.isMutable && scaled !== sourceThumbnail) {
+                scaled
+            } else {
+                scaled.copy(Bitmap.Config.ARGB_8888, true).also {
+                    if (scaled !== sourceThumbnail && !scaled.isRecycled) scaled.recycle()
+                }
+            }
         } else {
             createFallbackSwatchBitmap(safeSize)
         }

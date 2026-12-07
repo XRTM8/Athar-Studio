@@ -27,7 +27,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-class AtharUpdateManager(private val context: Context) {
+class AtharUpdateManager(rawContext: Context) {
+    private val context: Context = rawContext.applicationContext
+    private val downloadMutex = kotlinx.coroutines.sync.Mutex()
     companion object {
         private const val TAG = "AtharUpdateManager"
         private const val CHANNEL_ID = "athar_updates"
@@ -212,6 +214,8 @@ class AtharUpdateManager(private val context: Context) {
                     runCatching { redirectConn.disconnect() }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.d(TAG, "Update check completed without update or offline: ${e.message}")
         } finally {
@@ -241,12 +245,25 @@ class AtharUpdateManager(private val context: Context) {
             .setContentIntent(pendingIntent)
             .build()
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.notify(NOTIFICATION_ID, notification)
+        try {
+            notificationManager.notify(NOTIFICATION_ID, notification)
+        } catch (_: SecurityException) {
+        }
     }
 
     suspend fun downloadAndInstallApk(downloadUrl: String) {
-        withContext(Dispatchers.IO) {
+        if (!downloadMutex.tryLock()) return
+        try {
+            withContext(Dispatchers.IO) {
             var activeConn: HttpURLConnection? = null
             val updatesDir = File(context.cacheDir, "updates").apply { if (!exists()) mkdirs() }
             val tempPartFile = File(updatesDir, "athar-latest.apk.part")
@@ -328,6 +345,10 @@ class AtharUpdateManager(private val context: Context) {
                 }
 
                 installApk(apkFile)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                tempPartFile.delete()
+                _downloadProgress.value = null
+                throw e
             } catch (e: Exception) {
                 tempPartFile.delete()
                 Log.e(TAG, "Download and install failed: ${e.message}")
@@ -336,6 +357,9 @@ class AtharUpdateManager(private val context: Context) {
             } finally {
                 activeConn?.disconnect()
             }
+        }
+        } finally {
+            downloadMutex.unlock()
         }
     }
 
@@ -379,6 +403,20 @@ class AtharUpdateManager(private val context: Context) {
 
     private fun installApk(file: File) {
         try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                !context.packageManager.canRequestPackageInstalls()
+            ) {
+                val settingsIntent = Intent(
+                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                context.startActivity(settingsIntent)
+                _updateError.value = "يرجى تفعيل إذن تثبيت التطبيقات ثم إعادة المحاولة"
+                return
+            }
+
             val contentUri: Uri = FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",
@@ -392,6 +430,7 @@ class AtharUpdateManager(private val context: Context) {
             context.startActivity(installIntent)
         } catch (e: Exception) {
             Log.e(TAG, "Launch installer failed: ${e.message}")
+            _updateError.value = "تعذر فتح مثبّت التحديث"
         }
     }
 

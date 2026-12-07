@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
 import app.xrtm8.athar.core.AtharBackgroundPipeline
@@ -68,7 +69,9 @@ fun CanvasView(
     LaunchedEffect(state.isFramingMode) { if (state.isFramingMode) { localQuickFraming = false; tappedCellId = null } }
     LaunchedEffect(state.collageState.isEnabled) { if (!state.collageState.isEnabled) { tappedCellId = null; localQuickFraming = false } }
     LaunchedEffect(active.id, active.normOffsetX, active.normOffsetY, active.scaleFactor, active.rotationAngle) {
-        localNormX = active.normOffsetX; localNormY = active.normOffsetY; localScale = active.scaleFactor; localRotation = active.rotationAngle
+        if (!isInteracting) {
+            localNormX = active.normOffsetX; localNormY = active.normOffsetY; localScale = active.scaleFactor; localRotation = active.rotationAngle
+        }
     }
     LaunchedEffect(state.bgPhotoOffsetX, state.bgPhotoOffsetY, state.bgPhotoScale) {
         localPhotoX = state.bgPhotoOffsetX; localPhotoY = state.bgPhotoOffsetY; localPhotoScale = state.bgPhotoScale.coerceIn(1f, 4f)
@@ -99,6 +102,8 @@ fun CanvasView(
         else -> state
     }
 
+    val otherLayers = remember(state.layers, active.id) { state.layers.filter { it.id != active.id } }
+
     Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxSize().clipToBounds().background(if (isAmoledWhite) WhiteSurface else Color(0xFF0C0E13))) {
         Canvas(
             modifier = Modifier
@@ -106,6 +111,10 @@ fun CanvasView(
                 .clipToBounds()
                 .border(1.dp, if (isAmoledWhite) WhiteBorder else Color(0xFF2B2F3A))
                 .background(if (state.isTransparentBg) Color.Transparent else if (isAmoledWhite) Color.White else AmoledBlack)
+                .onSizeChanged { sz ->
+                    canvasW = sz.width.toFloat()
+                    canvasH = sz.height.toFloat()
+                }
                 .pointerInput(state.isLocked && !effectiveFramingMode, effectiveFramingMode) {
                     detectCanvasGestures(
                         isLocked = currentState.isLocked && !effectiveFramingMode,
@@ -145,6 +154,7 @@ fun CanvasView(
                                     localPhotoX = step.offsetX; localPhotoY = step.offsetY; localPhotoScale = step.scale
                                 }
                             } else {
+                                if (st.activeLayer.isLocked) return@detectCanvasGestures
                                 val r = CanvasTransformHelper.applyTransform(pan, zoom, rotate, canvasW, canvasH, localNormX, localNormY, localScale, localRotation) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
@@ -216,7 +226,6 @@ fun CanvasView(
                     )
                 }
         ) {
-            canvasW = size.width; canvasH = size.height
             drawIntoCanvas { composeCanvas ->
                 val native = composeCanvas.nativeCanvas
                 if (isComparingBefore) {
@@ -241,7 +250,7 @@ fun CanvasView(
                     if (isInteracting && !effectiveFramingMode) {
                         CanvasGuidesRenderer.drawSnapGuides(
                             native, canvasW, canvasH, localNormX, localNormY, paints.guidePaint,
-                            otherLayers = state.layers.filter { it.id != active.id }
+                            otherLayers = otherLayers
                         )
                     }
                     state.layers.forEach { layer ->

@@ -35,7 +35,10 @@ object AtharPdfExporter {
             document.finishPage(page)
 
             val filename = "Athar_Vector_${System.currentTimeMillis()}.pdf"
-            val cacheDir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val cacheDir = File(context.cacheDir, "exports").apply {
+                mkdirs()
+                listFiles()?.forEach { it.delete() }
+            }
             val shareFile = File(cacheDir, filename)
             FileOutputStream(shareFile).use { out ->
                 document.writeTo(out)

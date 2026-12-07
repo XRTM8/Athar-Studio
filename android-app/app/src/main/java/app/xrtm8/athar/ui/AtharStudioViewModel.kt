@@ -59,32 +59,40 @@ class AtharStudioViewModel : ViewModel() {
     }
 
     fun persistRecoveryDraft(context: Context) {
+        val appContext = context.applicationContext
         val state = history.current()
         val hasContent = state.layers.any { it.displayText.isNotBlank() || it.shapeConfig.isShape } ||
             state.backgroundImageUri != null ||
             state.collageState.cells.any { it.imageUri != null }
         if (!hasContent || !history.isDirty) return
         viewModelScope.launch {
-            app.xrtm8.athar.project.AtharSessionRecovery.saveDraft(context, state, currentProjectId)
+            projectIoMutex.withLock {
+                app.xrtm8.athar.project.AtharSessionRecovery.saveDraft(appContext, state, currentProjectId)
+            }
         }
     }
 
     fun restoreRecoveryDraft(context: Context, onRestored: () -> Unit = {}) {
+        val appContext = context.applicationContext
         viewModelScope.launch {
             _isLoadingProject.value = true
             try {
-                val recovered = app.xrtm8.athar.project.AtharSessionRecovery.loadDraft(context)
-                if (recovered != null) {
-                    currentProjectId = recovered.projectId
-                    _extractedPalette.value = null
-                    history.resetSession(recovered.state)
-                    if (recovered.state.backgroundImageUri != null) loadExtractedPalette(context)
-                    app.xrtm8.athar.project.AtharSessionRecovery.clearDraft(context)
-                    _hasRecoveryDraft.value = false
-                    _exportMessage.value = "تمت استعادة الجلسة السابقة"
-                    onRestored()
-                } else {
-                    _hasRecoveryDraft.value = false
+                projectIoMutex.withLock {
+                    val recovered = app.xrtm8.athar.project.AtharSessionRecovery.loadDraft(appContext)
+                    if (recovered != null) {
+                        currentProjectId = recovered.projectId
+                        _extractedPalette.value = null
+                        history.resetSession(recovered.state)
+                        if (recovered.state.backgroundImageUri != null) loadExtractedPalette(appContext)
+                        withContext(Dispatchers.IO) {
+                            app.xrtm8.athar.project.AtharSessionRecovery.clearDraft(appContext)
+                        }
+                        _hasRecoveryDraft.value = false
+                        _exportMessage.value = "تمت استعادة الجلسة السابقة"
+                        onRestored()
+                    } else {
+                        _hasRecoveryDraft.value = false
+                    }
                 }
             } finally {
                 _isLoadingProject.value = false
@@ -206,10 +214,13 @@ class AtharStudioViewModel : ViewModel() {
         context: Context?,
         transform: (TextLayer) -> TextLayer
     ) {
+        val appContext = context?.applicationContext
         val currentLayer = history.current().activeLayer
-        val needsShaping = currentLayer.paragraphBalanceMode != ParagraphBalanceMode.NONE || currentLayer.stretchLevel > 0
+        val previewTransformed = transform(currentLayer)
+        val needsShaping = previewTransformed.paragraphBalanceMode != ParagraphBalanceMode.NONE ||
+            previewTransformed.stretchLevel > 0
         if (currentLayer.rawText.length <= 160 || !needsShaping) {
-            history.updateActiveLayer { transform(it).withTypographyRefresh(context) }
+            history.updateActiveLayer { transform(it).withTypographyRefresh(appContext) }
             return
         }
         history.updateActiveLayer { transform(it) }
@@ -218,11 +229,18 @@ class AtharStudioViewModel : ViewModel() {
         kashidaRefreshJob = viewModelScope.launch {
             kotlinx.coroutines.delay(70L)
             val latest = history.current().layers.find { it.id == targetLayerId } ?: return@launch
-            val shaped = withContext(Dispatchers.Default) { latest.withTypographyRefresh(context) }
+            val shaped = withContext(Dispatchers.Default) { latest.withTypographyRefresh(appContext) }
             if (shaped.displayText != latest.displayText) {
-                history.updateState(markDirty = true) { st ->
+                history.updateState(markDirty = false) { st ->
                     st.copy(layers = st.layers.map { l ->
-                        if (l.id == targetLayerId && l.rawText == latest.rawText && l.stretchLevel == latest.stretchLevel) {
+                        if (l.id == targetLayerId &&
+                            l.rawText == latest.rawText &&
+                            l.stretchLevel == latest.stretchLevel &&
+                            l.fontSize == latest.fontSize &&
+                            l.letterSpacing == latest.letterSpacing &&
+                            l.boxWidthRatio == latest.boxWidthRatio &&
+                            l.paragraphBalanceMode == latest.paragraphBalanceMode
+                        ) {
                             l.copy(displayText = shaped.displayText)
                         } else l
                     })
@@ -468,11 +486,19 @@ class AtharStudioViewModel : ViewModel() {
         history.updateActiveLayer { it.copy(glassBackdropBorderOpacity = opacity.coerceIn(0f, 1f)) }
     }
 
-    fun updateTransform(normX: Float, normY: Float, scale: Float, rotation: Float) =
-        history.updateActiveLayer { it.copy(normOffsetX = normX, normOffsetY = normY, scaleFactor = scale.coerceIn(0.25f, 4.0f), rotationAngle = normalizeAngle180(rotation)) }
+    fun updateTransform(normX: Float, normY: Float, scale: Float, rotation: Float) {
+        history.markSliderChange()
+        history.updateActiveLayer {
+            it.copy(normOffsetX = normX, normOffsetY = normY, scaleFactor = scale.coerceIn(0.25f, 4.0f), rotationAngle = normalizeAngle180(rotation))
+        }
+    }
 
-    fun commitTransform(normX: Float, normY: Float, scale: Float, rotation: Float) =
-        history.pushActiveLayerHistory { it.copy(normOffsetX = normX, normOffsetY = normY, scaleFactor = scale.coerceIn(0.25f, 4.0f), rotationAngle = normalizeAngle180(rotation)) }
+    fun commitTransform(normX: Float, normY: Float, scale: Float, rotation: Float) {
+        history.updateActiveLayer {
+            it.copy(normOffsetX = normX, normOffsetY = normY, scaleFactor = scale.coerceIn(0.25f, 4.0f), rotationAngle = normalizeAngle180(rotation))
+        }
+        history.commitCheckpoint()
+    }
 
     fun alignCenter() = history.pushActiveLayerHistory { it.copy(normOffsetX = 0f, normOffsetY = 0f, rotationAngle = 0f) }
     fun alignTop() = history.pushActiveLayerHistory { it.copy(normOffsetX = 0f, normOffsetY = -0.28f, rotationAngle = 0f) }
@@ -767,15 +793,23 @@ class AtharStudioViewModel : ViewModel() {
     // Project Lifecycle, Fonts, Palette & Export
     // ==========================================
 
+    private var paletteExtractionJob: kotlinx.coroutines.Job? = null
+
     fun loadExtractedPalette(context: Context) {
+        val appContext = context.applicationContext
         val uri = history.current().backgroundImageUri ?: return
-        viewModelScope.launch(Dispatchers.IO) {
+        paletteExtractionJob?.cancel()
+        paletteExtractionJob = viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 val opts = BitmapFactory.Options().apply { inSampleSize = 8 }
-                val bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return@launch
+                val bmp = appContext.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return@launch
                 val palette = AtharPaletteExtractor.extractPalette(bmp)
                 bmp.recycle()
-                withContext(Dispatchers.Main) { _extractedPalette.value = palette }
+                withContext(Dispatchers.Main) {
+                    if (history.current().backgroundImageUri == uri) {
+                        _extractedPalette.value = palette
+                    }
+                }
             }
         }
     }
@@ -855,15 +889,18 @@ class AtharStudioViewModel : ViewModel() {
         silent: Boolean = false,
         onSaved: ((AtharProjectMeta) -> Unit)? = null
     ) {
+        val appContext = context.applicationContext
         viewModelScope.launch {
             projectIoMutex.withLock {
                 try {
-                    val meta = AtharProjectManager.saveProject(context, history.current(), title, existingProjectId = currentProjectId)
+                    val meta = AtharProjectManager.saveProject(appContext, history.current(), title, existingProjectId = currentProjectId)
                     currentProjectId = meta.id
                     history.markSaved()
-                    app.xrtm8.athar.project.AtharSessionRecovery.clearDraft(context)
+                    withContext(Dispatchers.IO) {
+                        app.xrtm8.athar.project.AtharSessionRecovery.clearDraft(appContext)
+                    }
                     _hasRecoveryDraft.value = false
-                    _projectsList.value = AtharProjectManager.listProjects(context)
+                    _projectsList.value = AtharProjectManager.listProjects(appContext)
                     onSaved?.invoke(meta)
                     if (!silent) {
                         _exportMessage.value = "تم حفظ المشروع في مسوداتي بنجاح"
@@ -952,16 +989,20 @@ class AtharStudioViewModel : ViewModel() {
     }
 
     fun openProjectFromUri(context: Context, uri: Uri) {
+        val appContext = context.applicationContext
         viewModelScope.launch {
             _isLoadingProject.value = true
             try {
                 projectIoMutex.withLock {
-                    val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("تعذر قراءة الملف")
-                    val state = stream.use { AtharProjectManager.loadProjectFromStream(context, it) }
+                    val state = withContext(Dispatchers.IO) {
+                        val stream = appContext.contentResolver.openInputStream(uri)
+                            ?: throw IllegalArgumentException("تعذر قراءة الملف")
+                        stream.use { AtharProjectManager.loadProjectFromStream(appContext, it) }
+                    }
                     currentProjectId = null
                     _extractedPalette.value = null
                     history.resetSession(state)
-                    if (state.backgroundImageUri != null) loadExtractedPalette(context)
+                    if (state.backgroundImageUri != null) loadExtractedPalette(appContext)
                     _exportMessage.value = "تم استيراد المشروع بنجاح"
                 }
             } catch (e: Exception) {
@@ -973,24 +1014,34 @@ class AtharStudioViewModel : ViewModel() {
     }
 
     fun deleteProject(context: Context, projectId: String) {
+        val appContext = context.applicationContext
         viewModelScope.launch {
             projectIoMutex.withLock {
-                if (currentProjectId == projectId) currentProjectId = null
-                AtharProjectManager.deleteProject(context, projectId)
-                _projectsList.value = AtharProjectManager.listProjects(context)
+                try {
+                    if (currentProjectId == projectId) currentProjectId = null
+                    AtharProjectManager.deleteProject(appContext, projectId)
+                    _projectsList.value = AtharProjectManager.listProjects(appContext)
+                } catch (e: Exception) {
+                    _exportMessage.value = "فشل حذف المشروع: ${e.message}"
+                }
             }
         }
     }
 
     fun renameProject(context: Context, projectId: String, newTitle: String) {
+        val appContext = context.applicationContext
         viewModelScope.launch {
             projectIoMutex.withLock {
-                val success = AtharProjectManager.renameProject(context, projectId, newTitle)
-                if (success) {
-                    _projectsList.value = AtharProjectManager.listProjects(context)
-                    _exportMessage.value = "تمت إعادة تسمية المشروع بنجاح"
-                } else {
-                    _exportMessage.value = "تعذرت إعادة تسمية المشروع"
+                try {
+                    val success = AtharProjectManager.renameProject(appContext, projectId, newTitle)
+                    if (success) {
+                        _projectsList.value = AtharProjectManager.listProjects(appContext)
+                        _exportMessage.value = "تمت إعادة تسمية المشروع بنجاح"
+                    } else {
+                        _exportMessage.value = "تعذرت إعادة تسمية المشروع"
+                    }
+                } catch (e: Exception) {
+                    _exportMessage.value = "تعذرت إعادة تسمية المشروع: ${e.message}"
                 }
             }
         }
@@ -1015,25 +1066,26 @@ class AtharStudioViewModel : ViewModel() {
     }
 
     fun deleteCustomFont(context: Context, fontId: String) {
+        val appContext = context.applicationContext
         viewModelScope.launch {
-            val success = withContext(Dispatchers.IO) { AtharFontManager.deleteCustomFont(context, fontId) }
+            val success = withContext(Dispatchers.IO) { AtharFontManager.deleteCustomFont(appContext, fontId) }
             if (success) {
-                _customFonts.value = withContext(Dispatchers.IO) { AtharFontManager.listCustomFonts(context) }
-                history.updateState { state ->
-                    state.copy(layers = state.layers.map { layer ->
-                        val updatedLayerFont = if (layer.customFontPath?.substringAfterLast('/') == fontId) {
-                            layer.copy(customFontPath = null, customFontName = null)
-                        } else layer
-                        val updatedSpans = updatedLayerFont.textSpans.map { span ->
-                            if (span.customFontPath?.substringAfterLast('/') == fontId) {
-                                span.copy(customFontPath = null, customFontName = null)
-                            } else span
-                        }
-                        if (updatedSpans != updatedLayerFont.textSpans) {
-                            updatedLayerFont.copy(textSpans = updatedSpans)
-                        } else updatedLayerFont
-                    })
+                _customFonts.value = withContext(Dispatchers.IO) { AtharFontManager.listCustomFonts(appContext) }
+                val current = history.current()
+                val updatedLayers = current.layers.map { layer ->
+                    val updatedLayerFont = if (layer.customFontPath?.substringAfterLast('/') == fontId) {
+                        layer.copy(customFontPath = null, customFontName = null)
+                    } else layer
+                    val updatedSpans = updatedLayerFont.textSpans.map { span ->
+                        if (span.customFontPath?.substringAfterLast('/') == fontId) {
+                            span.copy(customFontPath = null, customFontName = null)
+                        } else span
+                    }
+                    if (updatedSpans != updatedLayerFont.textSpans) {
+                        updatedLayerFont.copy(textSpans = updatedSpans)
+                    } else updatedLayerFont
                 }
+                history.pushHistory(current.copy(layers = updatedLayers))
                 _exportMessage.value = "تم حذف الخط المخصص"
             }
         }
@@ -1055,41 +1107,53 @@ class AtharStudioViewModel : ViewModel() {
         onShareRequested: Boolean = false
     ) {
         if (_isExporting.value) return
+        val appContext = context.applicationContext
         viewModelScope.launch {
             _isExporting.value = true
-            val prefs = app.xrtm8.athar.project.AtharAppSettings.load(context)
-            val result = AtharExportManager.exportDesign(
-                context = context,
-                state = history.current(),
-                resolution = resolution,
-                isTransparent = isTransparent,
-                isStickerTrimmed = isStickerTrimmed,
-                onShareRequested = onShareRequested,
-                format = prefs.defaultFormat,
-                quality = prefs.defaultQuality
-            )
-            _isExporting.value = false
-            _exportMessage.value = if (result.isSuccess) result.getOrNull() else "فشل التصدير: ${result.exceptionOrNull()?.message}"
+            try {
+                val prefs = app.xrtm8.athar.project.AtharAppSettings.load(appContext)
+                val result = AtharExportManager.exportDesign(
+                    context = appContext,
+                    state = history.current(),
+                    resolution = resolution,
+                    isTransparent = isTransparent,
+                    isStickerTrimmed = isStickerTrimmed,
+                    onShareRequested = onShareRequested,
+                    format = prefs.defaultFormat,
+                    quality = prefs.defaultQuality
+                )
+                _exportMessage.value = if (result.isSuccess) result.getOrNull() else "فشل التصدير: ${result.exceptionOrNull()?.message}"
+            } finally {
+                _isExporting.value = false
+            }
         }
     }
 
     fun exportPdf(context: Context, onShareRequested: Boolean = false) {
         if (_isExporting.value) return
+        val appContext = context.applicationContext
         viewModelScope.launch {
             _isExporting.value = true
-            val result = AtharExportManager.exportPdf(context, history.current(), onShareRequested)
-            _isExporting.value = false
-            _exportMessage.value = if (result.isSuccess) result.getOrNull() else "فشل تصدير PDF: ${result.exceptionOrNull()?.message}"
+            try {
+                val result = AtharExportManager.exportPdf(appContext, history.current(), onShareRequested)
+                _exportMessage.value = if (result.isSuccess) result.getOrNull() else "فشل تصدير PDF: ${result.exceptionOrNull()?.message}"
+            } finally {
+                _isExporting.value = false
+            }
         }
     }
 
     fun exportSvg(context: Context, onShareRequested: Boolean = false) {
         if (_isExporting.value) return
+        val appContext = context.applicationContext
         viewModelScope.launch {
             _isExporting.value = true
-            val result = AtharExportManager.exportSvg(context, history.current(), onShareRequested)
-            _isExporting.value = false
-            _exportMessage.value = if (result.isSuccess) result.getOrNull() else "فشل تصدير SVG: ${result.exceptionOrNull()?.message}"
+            try {
+                val result = AtharExportManager.exportSvg(appContext, history.current(), onShareRequested)
+                _exportMessage.value = if (result.isSuccess) result.getOrNull() else "فشل تصدير SVG: ${result.exceptionOrNull()?.message}"
+            } finally {
+                _isExporting.value = false
+            }
         }
     }
 }

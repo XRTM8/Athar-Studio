@@ -107,8 +107,8 @@ object CanvasLayerTextRenderer {
         shadowPaint.fontFeatureSettings = fontFeatures
         strokePaint.fontFeatureSettings = fontFeatures
 
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && layer.wordSpacing != 0f) {
-            val wordSpacingPx = (layer.wordSpacing / 380f) * canvasWidth
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val wordSpacingPx = if (layer.wordSpacing != 0f) (layer.wordSpacing / 380f) * canvasWidth else 0f
             basePaint.wordSpacing = wordSpacingPx
             shadowPaint.wordSpacing = wordSpacingPx
             strokePaint.wordSpacing = wordSpacingPx
@@ -138,7 +138,14 @@ object CanvasLayerTextRenderer {
             nativeCanvas.rotate(layerRotation)
             nativeCanvas.scale(layerScale, layerScale)
 
-            val richLayout = AtharRichTextEngine.computeRichLayoutResult(context, layer, canvasWidth, fontFeatures)
+            val contentKey = computeLayerContentKey(layer, fontFeatures)
+            val cwBits = canvasWidth.toBits()
+            val cached = if (paints.enablePictureCache) paints.layerPictureCache[layer.id] else null
+            val richLayout = if (cached != null && cached.contentKey == contentKey && cached.canvasWidthBits == cwBits) {
+                cached.layout
+            } else {
+                AtharRichTextEngine.computeRichLayoutResult(context, layer, canvasWidth, fontFeatures)
+            }
             TextGlassBackdropRenderer.drawGlassBackdrop(
                 canvas = nativeCanvas,
                 layer = layer,
@@ -154,9 +161,6 @@ object CanvasLayerTextRenderer {
                     paints.blendModeXfermode.getOrPut(layer.blendMode) { PorterDuffXfermode(layer.blendMode.porterDuffMode) }
                 nativeCanvas.saveLayer(null, paints.compositePaint)
             }
-            val contentKey = computeLayerContentKey(layer, fontFeatures)
-            val cwBits = canvasWidth.toBits()
-            val cached = if (paints.enablePictureCache) paints.layerPictureCache[layer.id] else null
             if (cached != null && cached.contentKey == contentKey && cached.canvasWidthBits == cwBits) {
                 nativeCanvas.save()
                 nativeCanvas.translate(-cached.picture.width / 2f, -cached.picture.height / 2f)
@@ -211,13 +215,20 @@ object CanvasLayerTextRenderer {
             return
         }
 
-        val layerLayout = AtharTextLayout.computeLayout(
-            text = layer.displayText,
-            paint = basePaint,
-            lineSpacingMultiplier = layer.lineSpacingMultiplier,
-            textAlign = layer.textAlign,
-            maxWidth = canvasWidth * layer.boxWidthRatio.coerceIn(0.2f, 1.0f)
-        )
+        val plainContentKey = computeLayerContentKey(layer, fontFeatures)
+        val cwBits = canvasWidth.toBits()
+        val cachedPlain = if (paints.enablePictureCache) paints.layerPictureCache[layer.id] else null
+        val layerLayout = if (cachedPlain != null && cachedPlain.contentKey == plainContentKey && cachedPlain.canvasWidthBits == cwBits) {
+            cachedPlain.layout
+        } else {
+            AtharTextLayout.computeLayout(
+                text = layer.displayText,
+                paint = basePaint,
+                lineSpacingMultiplier = layer.lineSpacingMultiplier,
+                textAlign = layer.textAlign,
+                maxWidth = canvasWidth * layer.boxWidthRatio.coerceIn(0.2f, 1.0f)
+            )
+        }
 
         nativeCanvas.save()
 
@@ -245,9 +256,6 @@ object CanvasLayerTextRenderer {
             nativeCanvas.saveLayer(null, paints.compositePaint)
         }
 
-        val plainContentKey = computeLayerContentKey(layer, fontFeatures)
-        val cwBits = canvasWidth.toBits()
-        val cachedPlain = if (paints.enablePictureCache) paints.layerPictureCache[layer.id] else null
         if (cachedPlain != null && cachedPlain.contentKey == plainContentKey && cachedPlain.canvasWidthBits == cwBits) {
             nativeCanvas.save()
             nativeCanvas.translate(-cachedPlain.picture.width / 2f, -cachedPlain.picture.height / 2f)
@@ -423,6 +431,7 @@ object CanvasLayerTextRenderer {
                 if (layer.customGradient.isValid) {
                     var shKey = layer.customGradient.hashCode()
                     shKey = 31 * shKey + index
+                    shKey = 31 * shKey + layerLayout.lineX.toBits()
                     shKey = 31 * shKey + lineY.toBits()
                     shKey = 31 * shKey + textSizePx.toBits()
                     basePaint.shader = paints.shaderCache[shKey] ?: CanvasShaderFactory.createCustomGradientShader(
@@ -437,6 +446,7 @@ object CanvasLayerTextRenderer {
                     shKey = 31 * shKey + index
                     shKey = 31 * shKey + layer.gradientAngle.toBits()
                     shKey = 31 * shKey + (if (layer.isRadialGradient) 1 else 0)
+                    shKey = 31 * shKey + layerLayout.lineX.toBits()
                     shKey = 31 * shKey + lineY.toBits()
                     shKey = 31 * shKey + textSizePx.toBits()
                     basePaint.shader = paints.shaderCache[shKey] ?: CanvasShaderFactory.createMultiStopGradientShader(
@@ -495,9 +505,13 @@ object CanvasLayerTextRenderer {
         nativeCanvas.rotate(layerRotation)
         nativeCanvas.scale(layerScale, layerScale)
 
-        val rect = RectF(-halfW, -halfH, halfW, halfH)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        if (layer.shadowRadius > 0f) {
+        val rect = paints.shapeRect.apply { set(-halfW, -halfH, halfW, halfH) }
+        val paint = paints.shapeFillPaint
+        paint.clearShadowLayer()
+        if (layer.outerGlowRadius > 0f) {
+            val gr = ((layer.outerGlowRadius / 380f) * canvasWidth).coerceAtLeast(1f)
+            paint.setShadowLayer(gr, 0f, 0f, layer.outerGlowColorLong.toInt())
+        } else if (layer.shadowRadius > 0f) {
             val sr = ((layer.shadowRadius / 380f) * canvasWidth).coerceAtLeast(1f)
             paint.setShadowLayer(sr, (layer.shadowDx / 380f) * canvasWidth, (layer.shadowDy / 380f) * canvasWidth, layer.shadowColorLong.toInt())
         }

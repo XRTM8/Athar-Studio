@@ -55,7 +55,11 @@ object AtharMediaStaging {
                     }
                 }
                 val dst = File(dir, "media_${UUID.randomUUID()}.img")
-                Files.move(tmp.toPath(), dst.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                try {
+                    Files.move(tmp.toPath(), dst.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                    Files.move(tmp.toPath(), dst.toPath(), REPLACE_EXISTING)
+                }
                 Uri.fromFile(dst)
             } finally {
                 if (tmp.exists()) tmp.delete()

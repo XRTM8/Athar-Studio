@@ -236,8 +236,8 @@ object AtharProjectManager {
                 }
             }
             pendingThumb.writeBytes(thumbBytes)
-            Files.move(pendingThumb.toPath(), thumbFile.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-            Files.move(pending.toPath(), projectFile.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            moveReplacing(pendingThumb.toPath(), thumbFile.toPath())
+            moveReplacing(pending.toPath(), projectFile.toPath())
         } catch (e: Exception) {
             if (safeExistingId == null) {
                 thumbFile.delete()
@@ -259,12 +259,22 @@ object AtharProjectManager {
         resultMeta
     }
 
+    private val indexLock = Any()
+
+    private fun moveReplacing(src: java.nio.file.Path, dst: java.nio.file.Path) {
+        try {
+            Files.move(src, dst, ATOMIC_MOVE, REPLACE_EXISTING)
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            Files.move(src, dst, REPLACE_EXISTING)
+        }
+    }
+
     private fun getIndexFile(projectsDir: File): File = File(projectsDir, "projects_index.json")
 
-    private fun readProjectIndex(projectsDir: File): MutableMap<String, JSONObject> {
+    private fun readProjectIndex(projectsDir: File): MutableMap<String, JSONObject> = synchronized(indexLock) {
         val map = LinkedHashMap<String, JSONObject>()
         val idxFile = getIndexFile(projectsDir)
-        if (!idxFile.exists()) return map
+        if (!idxFile.exists()) return@synchronized map
         runCatching {
             val root = JSONObject(idxFile.readText(Charsets.UTF_8))
             val keys = root.keys()
@@ -273,24 +283,24 @@ object AtharProjectManager {
                 root.optJSONObject(id)?.let { map[id] = it }
             }
         }
-        return map
+        return@synchronized map
     }
 
-    private fun writeProjectIndex(projectsDir: File, map: Map<String, JSONObject>) {
+    private fun writeProjectIndex(projectsDir: File, map: Map<String, JSONObject>) = synchronized(indexLock) {
         runCatching {
             val root = JSONObject()
             map.forEach { (id, obj) -> root.put(id, obj) }
             val tmp = File.createTempFile("idx-", ".part", projectsDir)
             try {
                 tmp.writeText(root.toString(), Charsets.UTF_8)
-                Files.move(tmp.toPath(), getIndexFile(projectsDir).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                moveReplacing(tmp.toPath(), getIndexFile(projectsDir).toPath())
             } finally {
                 tmp.delete()
             }
         }
     }
 
-    private fun upsertProjectIndexEntry(projectsDir: File, meta: AtharProjectMeta, fileMtime: Long) {
+    private fun upsertProjectIndexEntry(projectsDir: File, meta: AtharProjectMeta, fileMtime: Long) = synchronized(indexLock) {
         val map = readProjectIndex(projectsDir)
         map[meta.id] = JSONObject().apply {
             put("title", meta.title)
@@ -301,7 +311,7 @@ object AtharProjectManager {
         writeProjectIndex(projectsDir, map)
     }
 
-    private fun removeProjectIndexEntry(projectsDir: File, projectId: String) {
+    private fun removeProjectIndexEntry(projectsDir: File, projectId: String) = synchronized(indexLock) {
         val map = readProjectIndex(projectsDir)
         if (map.remove(projectId) != null) {
             writeProjectIndex(projectsDir, map)
@@ -549,7 +559,7 @@ object AtharProjectManager {
         val thumb = File(thumbsDir, "$safeId.png")
 
         assetsDir.listFiles { _, name ->
-            name.contains(safeId) || name.startsWith("proj_${safeId}_")
+            name == safeId || name.startsWith("${safeId}_") || name.startsWith("proj_${safeId}_")
         }?.forEach { entry ->
             entry.deleteRecursively()
         }
@@ -602,7 +612,7 @@ object AtharProjectManager {
                 }
 
                 if (updated) {
-                    Files.move(tempFile.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                    moveReplacing(tempFile.toPath(), file.toPath())
                     val existingIdx = readProjectIndex(projectsDir)[safeId]
                     val lastMod = existingIdx?.optLong("last_modified", file.lastModified()) ?: file.lastModified()
                     upsertProjectIndexEntry(

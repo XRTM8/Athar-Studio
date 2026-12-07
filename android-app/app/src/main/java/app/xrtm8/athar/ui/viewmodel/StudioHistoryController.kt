@@ -73,6 +73,7 @@ internal class StudioHistoryController {
 
     fun pushHistory(newState: CanvasState) {
         synchronized(lock) {
+            sliderDragInitialState = null
             if (_canvasState.value != newState) {
                 undoStack.addLast(_canvasState.value)
                 if (undoStack.size > 100) undoStack.removeFirst()
@@ -129,6 +130,7 @@ internal class StudioHistoryController {
 
     fun undo() {
         synchronized(lock) {
+            sliderDragInitialState = null
             if (undoStack.isNotEmpty()) {
                 val previous = undoStack.removeLast()
                 redoStack.addLast(_canvasState.value)
@@ -142,6 +144,7 @@ internal class StudioHistoryController {
 
     fun redo() {
         synchronized(lock) {
+            sliderDragInitialState = null
             if (redoStack.isNotEmpty()) {
                 val next = redoStack.removeLast()
                 undoStack.addLast(_canvasState.value)

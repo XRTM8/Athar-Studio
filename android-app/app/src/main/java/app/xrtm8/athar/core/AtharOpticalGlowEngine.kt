@@ -69,7 +69,7 @@ object AtharOpticalGlowEngine {
         val smallSrc = Bitmap.createScaledBitmap(source, pw, ph, true)
         val pixels = IntArray(pw * ph)
         smallSrc.getPixels(pixels, 0, pw, 0, 0, pw, ph)
-        smallSrc.recycle()
+        if (smallSrc !== source && !smallSrc.isRecycled) smallSrc.recycle()
 
         val threshold = (1.0f - (state.range / 100f) * 0.72f).coerceIn(0.15f, 0.95f)
         val knee = 0.12f

@@ -303,7 +303,11 @@ object AtharFontManager {
             .ifBlank { "خط مخصص" }
 
         synchronized(customTypefaceCache) {
-            Files.move(sourceFile.toPath(), destFile.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            try {
+                Files.move(sourceFile.toPath(), destFile.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(sourceFile.toPath(), destFile.toPath(), REPLACE_EXISTING)
+            }
             val cacheKey = CustomCacheKey(destFile.absolutePath, parsed.weightClass)
             customTypefaceCache[cacheKey] = tf
             val created = CustomFont(
@@ -382,10 +386,10 @@ object AtharFontManager {
     private fun normalizeFamilyKey(name: String): String =
         name.lowercase().replace(Regex("[\\s_-]+"), "")
 
-    private fun ensureCustomMetaLoaded(context: Context): List<CustomFont> {
+    private fun ensureCustomMetaLoaded(context: Context): List<CustomFont> = synchronized(customTypefaceCache) {
         val dir = getCustomFontsDir(context)
         val files = dir.listFiles { _, name -> name.endsWith(".ttf", true) || name.endsWith(".otf", true) }
-            ?: return emptyList()
+            ?: return@synchronized emptyList()
 
         if (customMetaCache.isEmpty()) {
             loadMetaIndex(dir)
@@ -500,7 +504,11 @@ object AtharFontManager {
             val tmp = File.createTempFile("meta-", ".part", dir)
             try {
                 tmp.writeText(arr.toString(), Charsets.UTF_8)
-                Files.move(tmp.toPath(), metaFile.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                try {
+                    Files.move(tmp.toPath(), metaFile.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                    Files.move(tmp.toPath(), metaFile.toPath(), REPLACE_EXISTING)
+                }
             } finally {
                 tmp.delete()
             }

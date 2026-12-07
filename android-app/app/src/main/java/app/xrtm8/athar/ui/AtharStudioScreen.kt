@@ -65,11 +65,13 @@ fun AtharStudioScreen(
 
     val appPrefs by viewModel.appPrefs.collectAsState()
     val currentAutoSave by rememberUpdatedState(appPrefs.autoSaveDrafts)
+    val currentCanvasState by rememberUpdatedState(canvasState)
 
     val hasSaveableContent: () -> Boolean = {
-        canvasState.layers.any { it.displayText.isNotBlank() || it.shapeConfig.isShape } ||
-            canvasState.backgroundImageUri != null ||
-            canvasState.collageState.cells.any { it.imageUri != null }
+        val st = currentCanvasState
+        st.layers.any { it.displayText.isNotBlank() || it.shapeConfig.isShape } ||
+            st.backgroundImageUri != null ||
+            st.collageState.cells.any { it.imageUri != null }
     }
 
     val handleBackNavigation: () -> Unit = {

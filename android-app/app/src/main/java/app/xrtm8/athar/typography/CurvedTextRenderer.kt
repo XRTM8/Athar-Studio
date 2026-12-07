@@ -56,7 +56,9 @@ object CurvedTextRenderer {
         val align = paint.textAlign
         try {
             paint.textAlign = Paint.Align.LEFT
-            canvas.drawTextOnPath(text, path, 0f, 0f, paint)
+            val arcLength = radius * Math.toRadians(abs(sweep).toDouble()).toFloat()
+            val hOffset = ((arcLength - textWidth) * 0.5f).coerceAtLeast(0f)
+            canvas.drawTextOnPath(text, path, hOffset, 0f, paint)
         } finally {
             paint.textAlign = align
         }

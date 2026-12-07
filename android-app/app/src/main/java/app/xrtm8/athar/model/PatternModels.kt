@@ -6,7 +6,13 @@ enum class PatternType(val label: String) {
     MICRO_GRID("شبكة هندسية"),
     HALFTONE_DOTS("تنقيط مطبعي"),
     DIAGONAL_HATCH("تهشير 45°"),
-    CROSSHATCH_LINEN("نسيج كتان")
+    CROSSHATCH_LINEN("نسيج كتان"),
+    MICRO_TWILL("نسيج مائل دقيق"),
+    STAGGERED_DOTS("نقاط متدرجة"),
+    MICRO_PERFORATED("نقط شبكية"),
+    VERTICAL_STRIPES("خطوط عمودية"),
+    WIDE_WAVES("تموجات عريضة"),
+    FINE_WAVES("تموجات دقيقة")
 }
 
 enum class PatternBlend(val label: String) {

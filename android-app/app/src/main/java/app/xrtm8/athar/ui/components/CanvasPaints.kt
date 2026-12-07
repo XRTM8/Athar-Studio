@@ -25,7 +25,9 @@ class CanvasPaintPool(
         val layout: TypographyLayoutResult
     )
 
-    val layerPictureCache = LinkedHashMap<String, CachedLayerPicture>(24, 0.75f, true)
+    val layerPictureCache = object : LinkedHashMap<String, CachedLayerPicture>(24, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedLayerPicture>?): Boolean = size > 64
+    }
     val shaderCache = object : LinkedHashMap<Int, Shader>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Shader>?): Boolean = size > 64
     }
@@ -39,7 +41,12 @@ class CanvasPaintPool(
     val handlePaint = Paint().apply { isAntiAlias = true; style = Paint.Style.STROKE; color = 0xFFE02447.toInt(); strokeWidth = 2.4f * density; strokeCap = Paint.Cap.ROUND }
     val handleFillPaint = Paint().apply { isAntiAlias = true; style = Paint.Style.FILL; color = 0xFFE02447.toInt() }
     val bgPaint = Paint(Paint.FILTER_BITMAP_FLAG)
-    val shadowBlurFilterCache = mutableMapOf<Int, BlurMaskFilter>()
+    val shadowBlurFilterCache = object : LinkedHashMap<Int, BlurMaskFilter>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, BlurMaskFilter>?): Boolean = size > 32
+    }
+    val shapeRect = RectF()
+    val shapeFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    val shapeStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     val blendModeXfermode = mutableMapOf<LayerBlendMode, PorterDuffXfermode>()
     private val fontFeatureCache = HashMap<Int, String?>()
 
