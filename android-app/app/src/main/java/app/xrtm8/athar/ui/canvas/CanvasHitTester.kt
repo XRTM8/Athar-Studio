@@ -41,20 +41,14 @@ object CanvasHitTester {
             val topBound: Float
             val bottomBound: Float
             if (layer.shapeConfig.isShape) {
-                val sc = layer.shapeConfig
-                val shapeW = if (sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_V) {
-                    (sc.strokeWidth * (canvasW / 380f)).coerceAtLeast(12f)
-                } else {
-                    canvasW * sc.widthRatio.coerceIn(0.05f, 1.0f)
-                }
-                val shapeH = when (sc.type) {
-                    app.xrtm8.athar.model.ShapeType.CIRCLE -> shapeW
-                    app.xrtm8.athar.model.ShapeType.DIVIDER_H -> (sc.strokeWidth * (canvasW / 380f)).coerceAtLeast(12f)
-                    app.xrtm8.athar.model.ShapeType.DIVIDER_V -> canvasH * sc.heightRatio.coerceIn(0.05f, 1.0f)
-                    else -> canvasH * sc.heightRatio.coerceIn(0.02f, 1.0f)
-                }
-                val hw = (shapeW / 2f) * scale + pad
-                val hh = (shapeH / 2f) * scale + pad
+                val geom = app.xrtm8.athar.core.ShapeGeometryResolver.resolve(
+                    sc = layer.shapeConfig,
+                    canvasWidth = canvasW,
+                    canvasHeight = canvasH,
+                    minHitThicknessPx = 12f
+                )
+                val hw = geom.halfWidthPx * scale + pad
+                val hh = geom.halfHeightPx * scale + pad
                 leftBound = -hw; rightBound = hw
                 topBound = -hh; bottomBound = hh
             } else {

@@ -487,17 +487,10 @@ object CanvasLayerTextRenderer {
         paints: CanvasPaintPool
     ) {
         val sc = layer.shapeConfig
-        val wPx = canvasWidth * sc.widthRatio.coerceIn(0.05f, 1.0f)
-        val hPx = when (sc.type) {
-            app.xrtm8.athar.model.ShapeType.DIVIDER_H -> (sc.strokeWidth / 380f) * canvasWidth
-            app.xrtm8.athar.model.ShapeType.DIVIDER_V -> canvasHeight * sc.heightRatio.coerceIn(0.05f, 1.0f)
-            app.xrtm8.athar.model.ShapeType.CIRCLE -> wPx
-            else -> canvasHeight * sc.heightRatio.coerceIn(0.02f, 1.0f)
-        }
-        val actualW = if (sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_V) (sc.strokeWidth / 380f) * canvasWidth else wPx
-        val halfW = actualW / 2f
-        val halfH = hPx / 2f
-        val cornerPx = (sc.cornerRadius / 380f) * canvasWidth
+        val geom = app.xrtm8.athar.core.ShapeGeometryResolver.resolve(sc, canvasWidth, canvasHeight)
+        val halfW = geom.halfWidthPx
+        val halfH = geom.halfHeightPx
+        val cornerPx = geom.cornerRadiusPx
         val alphaInt = (layer.textOpacity.coerceIn(0f, 1f) * 255).toInt()
 
         nativeCanvas.save()
@@ -517,30 +510,40 @@ object CanvasLayerTextRenderer {
         }
 
         if (sc.type == app.xrtm8.athar.model.ShapeType.CIRCLE) {
-            if (sc.isFilled) {
+            if (geom.shouldFill) {
                 paint.style = Paint.Style.FILL
                 paint.color = sc.fillColorLong.toInt()
                 paint.alpha = alphaInt
                 nativeCanvas.drawCircle(0f, 0f, halfW, paint)
             }
-            if (sc.isStroked || !sc.isFilled) {
+            if (geom.shouldStroke) {
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = (sc.strokeWidth / 380f) * canvasWidth
+                paint.strokeWidth = geom.strokeWidthPx
                 paint.color = sc.strokeColorLong.toInt()
                 paint.alpha = alphaInt
                 nativeCanvas.drawCircle(0f, 0f, halfW, paint)
             }
+        } else if (sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_H || sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_V) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = geom.strokeWidthPx
+            paint.color = (if (sc.isStroked) sc.strokeColorLong else sc.fillColorLong).toInt()
+            paint.alpha = alphaInt
+            if (sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_H) {
+                nativeCanvas.drawLine(-halfW, 0f, halfW, 0f, paint)
+            } else {
+                nativeCanvas.drawLine(0f, -halfH, 0f, halfH, paint)
+            }
         } else {
-            val shouldFill = sc.isFilled && sc.type != app.xrtm8.athar.model.ShapeType.FRAME
-            if (shouldFill) {
+            if (geom.shouldFill) {
                 paint.style = Paint.Style.FILL
                 paint.color = sc.fillColorLong.toInt()
                 paint.alpha = alphaInt
                 nativeCanvas.drawRoundRect(rect, cornerPx, cornerPx, paint)
             }
-            if (sc.isStroked || sc.type == app.xrtm8.athar.model.ShapeType.FRAME) {
+            if (geom.shouldStroke) {
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = (sc.strokeWidth / 380f) * canvasWidth
+                paint.strokeWidth = geom.strokeWidthPx
                 paint.color = sc.strokeColorLong.toInt()
                 paint.alpha = alphaInt
                 nativeCanvas.drawRoundRect(rect, cornerPx, cornerPx, paint)

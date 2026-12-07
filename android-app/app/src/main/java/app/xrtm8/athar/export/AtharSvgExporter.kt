@@ -59,6 +59,7 @@ object AtharSvgExporter {
             appendLayerFilterDef(sb, safeId, layer, density)
             val cg = layer.customGradient
             val activeGrad = resolveActiveGradient(layer)
+            val gradRadiusPx = (layer.fontSize * density) * 3f
             if (cg.isEnabled && cg.stops.size >= 2 && !layer.isHollowText) {
                 appendGradientStopsDef(
                     sb = sb,
@@ -66,10 +67,11 @@ object AtharSvgExporter {
                     colors = cg.stops.map { it.colorLong },
                     stops = cg.stops.map { it.position },
                     angleDeg = cg.angle,
-                    isRadial = cg.isRadial
+                    isRadial = cg.isRadial,
+                    radiusPx = gradRadiusPx
                 )
             } else if (activeGrad != LuxuryGradientPreset.NONE && !layer.isHollowText) {
-                appendGradientDef(sb, safeId, activeGrad, layer.gradientAngle, layer.isRadialGradient)
+                appendGradientDef(sb, safeId, activeGrad, layer.gradientAngle, layer.isRadialGradient, gradRadiusPx)
             }
         }
         if (!state.isTransparentBg && state.gradientScrim.isEnabled) {
@@ -100,6 +102,9 @@ object AtharSvgExporter {
                 }
             }
         }
+        if (!state.isTransparentBg && state.patternState.isEnabled) {
+            appendPatternDef(sb, state.patternState, density)
+        }
         sb.appendLine("  </defs>")
 
         // Canvas Background
@@ -108,6 +113,16 @@ object AtharSvgExporter {
             sb.appendLine("""  <rect width="100%" height="100%" fill="$bgHex" />""")
             if (state.gradientScrim.isEnabled) {
                 sb.appendLine("""  <rect width="100%" height="100%" fill="url(#bg_scrim)" />""")
+            }
+            if (state.patternState.isEnabled) {
+                val pBlend = when (state.patternState.blendMode) {
+                    app.xrtm8.athar.model.PatternBlend.OVERLAY -> "overlay"
+                    app.xrtm8.athar.model.PatternBlend.SOFT_LIGHT -> "soft-light"
+                    app.xrtm8.athar.model.PatternBlend.SCREEN -> "screen"
+                    app.xrtm8.athar.model.PatternBlend.MULTIPLY -> "multiply"
+                }
+                val pOpacity = fmt(state.patternState.opacity.coerceIn(0f, 1f))
+                sb.appendLine("""  <rect width="100%" height="100%" fill="url(#bg_pattern)" opacity="$pOpacity" style="mix-blend-mode: $pBlend" />""")
             }
         }
 
@@ -122,29 +137,17 @@ object AtharSvgExporter {
                 val cx = (width * 0.5f) + (layer.normOffsetX * width)
                 val cy = (height * 0.5f) + (layer.normOffsetY * height)
                 val sc = layer.shapeConfig
-                val shapeW = width * sc.widthRatio.coerceIn(0.05f, 1.0f)
-                val shapeH = when (sc.type) {
-                    app.xrtm8.athar.model.ShapeType.CIRCLE -> shapeW
-                    app.xrtm8.athar.model.ShapeType.DIVIDER_H -> (sc.strokeWidth * density).coerceAtLeast(2f)
-                    app.xrtm8.athar.model.ShapeType.DIVIDER_V -> height * sc.heightRatio.coerceIn(0.05f, 1.0f)
-                    else -> height * sc.heightRatio.coerceIn(0.02f, 1.0f)
-                }
-                val fillAttr = if (sc.isFilled && sc.type != app.xrtm8.athar.model.ShapeType.FRAME &&
-                    sc.type != app.xrtm8.athar.model.ShapeType.DIVIDER_H &&
-                    sc.type != app.xrtm8.athar.model.ShapeType.DIVIDER_V
-                ) colorToHex(sc.fillColorLong) else "none"
-                val hasStroke = sc.isStroked ||
-                    sc.type == app.xrtm8.athar.model.ShapeType.FRAME ||
-                    sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_H ||
-                    sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_V ||
-                    (sc.type == app.xrtm8.athar.model.ShapeType.CIRCLE && !sc.isFilled)
-                val strokeAttrShape = if (hasStroke) {
+                val geom = app.xrtm8.athar.core.ShapeGeometryResolver.resolve(sc, width.toFloat(), height.toFloat())
+                val shapeW = geom.widthPx
+                val shapeH = geom.heightPx
+                val fillAttr = if (geom.shouldFill) colorToHex(sc.fillColorLong) else "none"
+                val strokeAttrShape = if (geom.shouldStroke) {
                     val col = if (sc.isStroked || sc.type == app.xrtm8.athar.model.ShapeType.FRAME || sc.type == app.xrtm8.athar.model.ShapeType.CIRCLE) {
                         sc.strokeColorLong
                     } else {
                         sc.fillColorLong
                     }
-                    """stroke="${colorToHex(col)}" stroke-width="${fmt(sc.strokeWidth * density)}""""
+                    """stroke="${colorToHex(col)}" stroke-width="${fmt(geom.strokeWidthPx)}""""
                 } else ""
                 sb.appendLine("""  <g transform="translate(${fmt(cx)}, ${fmt(cy)}) rotate(${fmt(layer.rotationAngle)}) scale(${fmt(layer.scaleFactor)})" opacity="${fmt(layer.textOpacity)}"$filterAttr$blendStyleAttr>""")
                 when (sc.type) {
@@ -414,12 +417,98 @@ object AtharSvgExporter {
         }
     }
 
+    private fun appendPatternDef(
+        sb: StringBuilder,
+        pattern: app.xrtm8.athar.model.PatternState,
+        density: Float
+    ) {
+        val s = (pattern.scale * density).coerceIn(0.5f, 6.0f)
+        val col = colorToHex(pattern.customColorLong ?: if (pattern.isLightTint) 0xFFFFFFFFL else 0xFF000000L)
+        val rotAttr = if (kotlin.math.abs(pattern.rotationDegrees) > 0.5f) {
+            """ patternTransform="rotate(${fmt(pattern.rotationDegrees)})""""
+        } else ""
+        when (pattern.type) {
+            app.xrtm8.athar.model.PatternType.SCANLINES -> {
+                val lh = (2f * s).coerceAtLeast(1f)
+                sb.appendLine("""    <pattern id="bg_pattern" width="2" height="${fmt(lh * 2f)}" patternUnits="userSpaceOnUse"$rotAttr>""")
+                sb.appendLine("""      <rect width="2" height="${fmt(lh)}" fill="$col" fill-opacity="0.78" />""")
+                sb.appendLine("    </pattern>")
+            }
+            app.xrtm8.athar.model.PatternType.VERTICAL_STRIPES -> {
+                val lw = (2f * s).coerceAtLeast(1f)
+                sb.appendLine("""    <pattern id="bg_pattern" width="${fmt(lw * 3f)}" height="2" patternUnits="userSpaceOnUse"$rotAttr>""")
+                sb.appendLine("""      <rect width="${fmt(lw)}" height="2" fill="$col" fill-opacity="0.78" />""")
+                sb.appendLine("    </pattern>")
+            }
+            app.xrtm8.athar.model.PatternType.MICRO_GRID -> {
+                val sz = (14f * s).coerceAtLeast(6f)
+                val sw = (1f * s).coerceAtLeast(1f)
+                sb.appendLine("""    <pattern id="bg_pattern" width="${fmt(sz)}" height="${fmt(sz)}" patternUnits="userSpaceOnUse"$rotAttr>""")
+                sb.appendLine("""      <rect width="${fmt(sz)}" height="${fmt(sz)}" fill="none" stroke="$col" stroke-width="${fmt(sw)}" stroke-opacity="0.7" />""")
+                sb.appendLine("    </pattern>")
+            }
+            app.xrtm8.athar.model.PatternType.HALFTONE_DOTS -> {
+                val sz = (16f * s).coerceAtLeast(8f)
+                val r = (sz * 0.22f).coerceAtLeast(1.2f)
+                sb.appendLine("""    <pattern id="bg_pattern" width="${fmt(sz)}" height="${fmt(sz)}" patternUnits="userSpaceOnUse"$rotAttr>""")
+                sb.appendLine("""      <circle cx="${fmt(sz * 0.5f)}" cy="${fmt(sz * 0.5f)}" r="${fmt(r)}" fill="$col" fill-opacity="0.75" />""")
+                sb.appendLine("    </pattern>")
+            }
+            app.xrtm8.athar.model.PatternType.STAGGERED_DOTS -> {
+                val sz = (10f * s).coerceAtLeast(6f)
+                val r = (sz * 0.14f).coerceAtLeast(1f)
+                sb.appendLine("""    <pattern id="bg_pattern" width="${fmt(sz)}" height="${fmt(sz)}" patternUnits="userSpaceOnUse"$rotAttr>""")
+                sb.appendLine("""      <circle cx="${fmt(sz * 0.25f)}" cy="${fmt(sz * 0.25f)}" r="${fmt(r)}" fill="$col" fill-opacity="0.72" />""")
+                sb.appendLine("""      <circle cx="${fmt(sz * 0.75f)}" cy="${fmt(sz * 0.75f)}" r="${fmt(r)}" fill="$col" fill-opacity="0.72" />""")
+                sb.appendLine("    </pattern>")
+            }
+            app.xrtm8.athar.model.PatternType.MICRO_PERFORATED -> {
+                val sz = (12f * s).coerceAtLeast(6f)
+                val r = (sz * 0.11f).coerceAtLeast(0.9f)
+                sb.appendLine("""    <pattern id="bg_pattern" width="${fmt(sz)}" height="${fmt(sz)}" patternUnits="userSpaceOnUse"$rotAttr>""")
+                sb.appendLine("""      <circle cx="${fmt(sz * 0.5f)}" cy="${fmt(sz * 0.5f)}" r="${fmt(r)}" fill="$col" fill-opacity="0.6" />""")
+                sb.appendLine("    </pattern>")
+            }
+            app.xrtm8.athar.model.PatternType.DIAGONAL_HATCH,
+            app.xrtm8.athar.model.PatternType.MICRO_TWILL -> {
+                val base = if (pattern.type == app.xrtm8.athar.model.PatternType.MICRO_TWILL) 6f else 12f
+                val sz = (base * s).coerceAtLeast(4f)
+                val sw = (1f * s).coerceAtLeast(0.8f)
+                sb.appendLine("""    <pattern id="bg_pattern" width="${fmt(sz)}" height="${fmt(sz)}" patternUnits="userSpaceOnUse"$rotAttr>""")
+                sb.appendLine("""      <line x1="0" y1="${fmt(sz)}" x2="${fmt(sz)}" y2="0" stroke="$col" stroke-width="${fmt(sw)}" stroke-opacity="0.7" />""")
+                sb.appendLine("    </pattern>")
+            }
+            app.xrtm8.athar.model.PatternType.CROSSHATCH_LINEN -> {
+                val sz = (10f * s).coerceAtLeast(6f)
+                val sw = (0.9f * s).coerceAtLeast(1f)
+                sb.appendLine("""    <pattern id="bg_pattern" width="${fmt(sz)}" height="${fmt(sz)}" patternUnits="userSpaceOnUse"$rotAttr>""")
+                sb.appendLine("""      <line x1="0" y1="0" x2="${fmt(sz)}" y2="${fmt(sz)}" stroke="$col" stroke-width="${fmt(sw)}" stroke-opacity="0.63" />""")
+                sb.appendLine("""      <line x1="0" y1="${fmt(sz)}" x2="${fmt(sz)}" y2="0" stroke="$col" stroke-width="${fmt(sw)}" stroke-opacity="0.63" />""")
+                sb.appendLine("    </pattern>")
+            }
+            app.xrtm8.athar.model.PatternType.WIDE_WAVES,
+            app.xrtm8.athar.model.PatternType.FINE_WAVES -> {
+                val isWide = pattern.type == app.xrtm8.athar.model.PatternType.WIDE_WAVES
+                val tw = ((if (isWide) 48f else 28f) * s).coerceAtLeast(16f)
+                val th = ((if (isWide) 12f else 6f) * s).coerceAtLeast(4f)
+                val sw = ((if (isWide) 1.1f else 0.9f) * s).coerceAtLeast(0.8f)
+                val midY = th * 0.5f
+                val amp = th * 0.28f
+                sb.appendLine("""    <pattern id="bg_pattern" width="${fmt(tw)}" height="${fmt(th)}" patternUnits="userSpaceOnUse"$rotAttr>""")
+                sb.appendLine("""      <path d="M 0 ${fmt(midY + amp)} Q ${fmt(tw * 0.25f)} ${fmt(midY + amp)} ${fmt(tw * 0.5f)} ${fmt(midY - amp)} T ${fmt(tw)} ${fmt(midY + amp)}" fill="none" stroke="$col" stroke-width="${fmt(sw)}" stroke-opacity="0.68" />""")
+                sb.appendLine("    </pattern>")
+            }
+            app.xrtm8.athar.model.PatternType.NONE -> Unit
+        }
+    }
+
     private fun appendGradientDef(
         sb: StringBuilder,
         safeId: String,
         preset: LuxuryGradientPreset,
         angleDeg: Float,
-        isRadial: Boolean
+        isRadial: Boolean,
+        radiusPx: Float = 180f
     ) {
         if (preset.colors.isEmpty()) return
         appendGradientStopsDef(
@@ -430,7 +519,8 @@ object AtharSvgExporter {
                 preset.stops.getOrElse(idx) { idx.toFloat() / (preset.colors.size - 1).coerceAtLeast(1) }
             },
             angleDeg = angleDeg,
-            isRadial = isRadial
+            isRadial = isRadial,
+            radiusPx = radiusPx
         )
     }
 
@@ -440,7 +530,8 @@ object AtharSvgExporter {
         colors: List<Long>,
         stops: List<Float>,
         angleDeg: Float,
-        isRadial: Boolean
+        isRadial: Boolean,
+        radiusPx: Float = 180f
     ) {
         if (colors.isEmpty()) return
         if (isRadial) {
@@ -453,13 +544,9 @@ object AtharSvgExporter {
             sb.appendLine("    </radialGradient>")
         } else {
             val rad = Math.toRadians(angleDeg.toDouble())
-            val dx = cos(rad) * 0.5
-            val dy = sin(rad) * 0.5
-            val x1 = ((0.5 - dx) * 100.0).toInt()
-            val y1 = ((0.5 - dy) * 100.0).toInt()
-            val x2 = ((0.5 + dx) * 100.0).toInt()
-            val y2 = ((0.5 + dy) * 100.0).toInt()
-            sb.appendLine("""    <linearGradient id="grad_$safeId" x1="$x1%" y1="$y1%" x2="$x2%" y2="$y2%">""")
+            val dx = cos(rad).toFloat() * radiusPx
+            val dy = sin(rad).toFloat() * radiusPx
+            sb.appendLine("""    <linearGradient id="grad_$safeId" gradientUnits="userSpaceOnUse" x1="${fmt(-dx)}" y1="${fmt(-dy)}" x2="${fmt(dx)}" y2="${fmt(dy)}">""")
             colors.forEachIndexed { idx, col ->
                 val offset = ((stops.getOrElse(idx) { idx.toFloat() / (colors.size - 1).coerceAtLeast(1) }) * 100f).toInt()
                 val alpha = ((col ushr 24) and 0xFF) / 255f

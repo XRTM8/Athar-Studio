@@ -652,7 +652,8 @@ object AtharProjectManager {
             }
         }
         deleteRecursively(context.cacheDir)
-        pruneStaleExtractedAssets(context, maxAgeMs = 0L)
+        val recoveryPaths = AtharSessionRecovery.getReferencedAssetPaths(context)
+        pruneStaleExtractedAssets(context, maxAgeMs = 0L, activeAssetPaths = recoveryPaths)
         val after = getCacheSizeBytes(context)
         (before - after).coerceAtLeast(0L)
     }
@@ -670,7 +671,8 @@ object AtharProjectManager {
             }
         }
         pruneDir(context.cacheDir)
-        pruneStaleExtractedAssets(context, maxAgeMs = maxAgeMs)
+        val recoveryPaths = AtharSessionRecovery.getReferencedAssetPaths(context)
+        pruneStaleExtractedAssets(context, maxAgeMs = maxAgeMs, activeAssetPaths = recoveryPaths)
     }
 
     suspend fun getExportableProjectFile(context: Context, projectId: String, title: String): File = withContext(Dispatchers.IO) {
@@ -736,8 +738,9 @@ object AtharProjectManager {
                 }
             }
 
-            pruneStaleExtractedAssets(context, maxAgeMs = oneDayMs)
-            AtharMediaStaging.pruneOldSessionMedia(context)
+            val recoveryPaths = AtharSessionRecovery.getReferencedAssetPaths(context)
+            pruneStaleExtractedAssets(context, maxAgeMs = oneDayMs, activeAssetPaths = recoveryPaths)
+            AtharMediaStaging.pruneOldSessionMedia(context, activePaths = recoveryPaths)
         } catch (_: Exception) {
             // Safe ignore
         }

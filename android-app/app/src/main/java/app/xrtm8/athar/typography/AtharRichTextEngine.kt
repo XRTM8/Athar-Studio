@@ -210,7 +210,7 @@ object AtharRichTextEngine {
 
         val layout = StaticLayout.Builder.obtain(ssb, 0, ssb.length, basePaint, maxWidthPx)
             .setAlignment(alignment)
-            .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
+            .setTextDirection(TextDirectionHeuristics.RTL)
             .setLineSpacing(0f, layer.lineSpacingMultiplier.coerceIn(0.8f, 3.0f))
             .setIncludePad(false)
             .build()

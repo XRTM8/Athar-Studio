@@ -13,6 +13,8 @@ import kotlin.math.min
  */
 object AtharDetailEnhancerEngine {
 
+    private const val STRIP_ROWS = 64
+
     @JvmOverloads
     fun processBitmap(
         source: Bitmap,
@@ -24,16 +26,44 @@ object AtharDetailEnhancerEngine {
         val h = source.height
         if (w <= 2 || h <= 2) return source
 
+        val radius = presetRadius(state.preset)
+        if (radius <= 0) return source
+
         val target = if (inPlace && source.isMutable) {
             source
         } else {
             source.copy(Bitmap.Config.ARGB_8888, true)
         }
-        val pixels = IntArray(w * h)
-        target.getPixels(pixels, 0, w, 0, 0, w, h)
-        applyToBuffer(pixels, w, h, state)
-        target.setPixels(pixels, 0, w, 0, 0, w, h)
+
+        val maxSrcRows = min(h, STRIP_ROWS + radius * 2)
+        val stripPixels = IntArray(w * maxSrcRows)
+        val tempBuf = IntArray(w * maxSrcRows)
+        val blurBuf = IntArray(w * maxSrcRows)
+
+        var yStart = 0
+        while (yStart < h) {
+            val rows = min(STRIP_ROWS, h - yStart)
+            val srcTop = max(0, yStart - radius)
+            val srcBottom = min(h, yStart + rows + radius)
+            val srcRows = srcBottom - srcTop
+
+            source.getPixels(stripPixels, 0, w, 0, srcTop, w, srcRows)
+            applyToBufferInternal(stripPixels, tempBuf, blurBuf, w, srcRows, state, radius)
+
+            val outOffsetRows = yStart - srcTop
+            target.setPixels(stripPixels, outOffsetRows * w, w, 0, yStart, w, rows)
+            yStart += rows
+        }
         return target
+    }
+
+    private fun presetRadius(preset: DetailEnhancerPreset): Int = when (preset) {
+        DetailEnhancerPreset.CLARITY -> 3
+        DetailEnhancerPreset.SURFACE_CLEAN -> 2
+        DetailEnhancerPreset.HDR_POP -> 3
+        DetailEnhancerPreset.CRISP_SHARPEN -> 1
+        DetailEnhancerPreset.DRAMATIC_BW -> 2
+        DetailEnhancerPreset.NONE -> 0
     }
 
     /**
@@ -46,17 +76,24 @@ object AtharDetailEnhancerEngine {
         state: DetailEnhancerState
     ) {
         if (!state.isEnabled || width <= 2 || height <= 2 || pixels.size < width * height) return
-        val strength = state.intensity.coerceIn(0f, 1f)
-        val radius = when (state.preset) {
-            DetailEnhancerPreset.CLARITY -> 3
-            DetailEnhancerPreset.SURFACE_CLEAN -> 2
-            DetailEnhancerPreset.HDR_POP -> 3
-            DetailEnhancerPreset.CRISP_SHARPEN -> 1
-            DetailEnhancerPreset.DRAMATIC_BW -> 2
-            DetailEnhancerPreset.NONE -> return
-        }
+        val radius = presetRadius(state.preset)
+        if (radius <= 0) return
+        val tempBuf = IntArray(width * height)
+        val blurBuf = IntArray(width * height)
+        applyToBufferInternal(pixels, tempBuf, blurBuf, width, height, state, radius)
+    }
 
-        val blurred = separableBoxBlur(pixels, width, height, radius)
+    private fun applyToBufferInternal(
+        pixels: IntArray,
+        tempBuf: IntArray,
+        blurBuf: IntArray,
+        width: Int,
+        height: Int,
+        state: DetailEnhancerState,
+        radius: Int
+    ) {
+        val strength = state.intensity.coerceIn(0f, 1f)
+        separableBoxBlur(pixels, tempBuf, blurBuf, width, height, radius)
 
         for (i in 0 until width * height) {
             val c = pixels[i]
@@ -67,7 +104,7 @@ object AtharDetailEnhancerEngine {
             val g = (c shr 8) and 0xFF
             val b = c and 0xFF
 
-            val bc = blurred[i]
+            val bc = blurBuf[i]
             val br = (bc shr 16) and 0xFF
             val bg = (bc shr 8) and 0xFF
             val bb = bc and 0xFF
@@ -140,9 +177,14 @@ object AtharDetailEnhancerEngine {
         }
     }
 
-    private fun separableBoxBlur(src: IntArray, w: Int, h: Int, radius: Int): IntArray {
-        val temp = IntArray(w * h)
-        val dst = IntArray(w * h)
+    private fun separableBoxBlur(
+        src: IntArray,
+        temp: IntArray,
+        dst: IntArray,
+        w: Int,
+        h: Int,
+        radius: Int
+    ) {
         val div = radius * 2 + 1
 
         // Horizontal pass
@@ -193,6 +235,5 @@ object AtharDetailEnhancerEngine {
                 bSum += (cAdd and 0xFF) - (cRem and 0xFF)
             }
         }
-        return dst
     }
 }

@@ -93,4 +93,38 @@ object AtharSessionRecovery {
             if (f.exists()) f.delete()
         }
     }
+
+    /**
+     * Returns all local file paths referenced by an active recovery draft so
+     * cache eviction never deletes images needed to restore an unsaved session.
+     */
+    fun getReferencedAssetPaths(context: Context): Set<String> = runCatching {
+        val file = getRecoveryFile(context)
+        if (!file.exists()) return@runCatching emptySet()
+        val root = JSONObject(file.readText(Charsets.UTF_8))
+        val paths = LinkedHashSet<String>()
+
+        fun addUriString(raw: String?) {
+            if (raw.isNullOrBlank()) return
+            runCatching {
+                val parsed = Uri.parse(raw)
+                if (parsed.scheme == "file" || parsed.scheme == null) {
+                    parsed.path?.takeIf { it.isNotBlank() }?.let { paths.add(it) }
+                }
+            }
+        }
+
+        addUriString(root.optString("bg_uri", ""))
+        val canvas = root.optJSONObject("canvas")
+        if (canvas != null) {
+            addUriString(canvas.optString("mask_custom_uri", ""))
+            val cells = canvas.optJSONArray("collage_cells")
+            if (cells != null) {
+                for (i in 0 until cells.length()) {
+                    addUriString(cells.optJSONObject(i)?.optString("image_uri", ""))
+                }
+            }
+        }
+        paths
+    }.getOrDefault(emptySet())
 }

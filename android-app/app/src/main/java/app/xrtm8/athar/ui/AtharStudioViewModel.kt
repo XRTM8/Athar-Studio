@@ -1107,22 +1107,17 @@ class AtharStudioViewModel : ViewModel() {
         onShareRequested: Boolean = false
     ) {
         if (_isExporting.value) return
-        val appContext = context.applicationContext
         viewModelScope.launch {
             _isExporting.value = true
             try {
-                val prefs = app.xrtm8.athar.project.AtharAppSettings.load(appContext)
-                val result = AtharExportManager.exportDesign(
-                    context = appContext,
+                _exportMessage.value = app.xrtm8.athar.ui.viewmodel.StudioExportOps.exportRaster(
+                    context = context,
                     state = history.current(),
                     resolution = resolution,
                     isTransparent = isTransparent,
                     isStickerTrimmed = isStickerTrimmed,
-                    onShareRequested = onShareRequested,
-                    format = prefs.defaultFormat,
-                    quality = prefs.defaultQuality
+                    onShareRequested = onShareRequested
                 )
-                _exportMessage.value = if (result.isSuccess) result.getOrNull() else "فشل التصدير: ${result.exceptionOrNull()?.message}"
             } finally {
                 _isExporting.value = false
             }
@@ -1131,12 +1126,14 @@ class AtharStudioViewModel : ViewModel() {
 
     fun exportPdf(context: Context, onShareRequested: Boolean = false) {
         if (_isExporting.value) return
-        val appContext = context.applicationContext
         viewModelScope.launch {
             _isExporting.value = true
             try {
-                val result = AtharExportManager.exportPdf(appContext, history.current(), onShareRequested)
-                _exportMessage.value = if (result.isSuccess) result.getOrNull() else "فشل تصدير PDF: ${result.exceptionOrNull()?.message}"
+                _exportMessage.value = app.xrtm8.athar.ui.viewmodel.StudioExportOps.exportPdf(
+                    context = context,
+                    state = history.current(),
+                    onShareRequested = onShareRequested
+                )
             } finally {
                 _isExporting.value = false
             }
@@ -1145,12 +1142,14 @@ class AtharStudioViewModel : ViewModel() {
 
     fun exportSvg(context: Context, onShareRequested: Boolean = false) {
         if (_isExporting.value) return
-        val appContext = context.applicationContext
         viewModelScope.launch {
             _isExporting.value = true
             try {
-                val result = AtharExportManager.exportSvg(appContext, history.current(), onShareRequested)
-                _exportMessage.value = if (result.isSuccess) result.getOrNull() else "فشل تصدير SVG: ${result.exceptionOrNull()?.message}"
+                _exportMessage.value = app.xrtm8.athar.ui.viewmodel.StudioExportOps.exportSvg(
+                    context = context,
+                    state = history.current(),
+                    onShareRequested = onShareRequested
+                )
             } finally {
                 _isExporting.value = false
             }
