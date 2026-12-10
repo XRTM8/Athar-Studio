@@ -330,7 +330,18 @@ private fun SpanHighlightTab(
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
                 .border(0.5.dp, cardBorder, RoundedCornerShape(8.dp))
-                .clickable { onUpdateSpans(RichTextSpanMapper.upsertSpan(spans, activeSpan.copy(highlightColorLong = null))) }
+                .clickable {
+                    onUpdateSpans(
+                        RichTextSpanMapper.upsertSpan(
+                            spans,
+                            activeSpan.copy(
+                                highlightColorLong = null,
+                                highlightBorderWidth = 0f,
+                                highlightBorderColorLong = null
+                            )
+                        )
+                    )
+                }
                 .padding(horizontal = 8.dp, vertical = 5.dp)
         ) { Text("بدون", color = secondaryTextColor, fontSize = 10.sp) }
 

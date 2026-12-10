@@ -84,8 +84,12 @@ fun AtharStudioScreen(
             showLayersManager -> showLayersManager = false
             isPanelExpanded -> isPanelExpanded = false
             else -> {
-                if (!isLoadingProject && appPrefs.autoSaveDrafts && hasSaveableContent() && viewModel.hasUnsavedChanges()) {
-                    viewModel.saveCurrentProject(context, silent = true)
+                if (!isLoadingProject && hasSaveableContent() && viewModel.hasUnsavedChanges()) {
+                    if (appPrefs.autoSaveDrafts) {
+                        viewModel.saveCurrentProject(context, silent = true)
+                    } else {
+                        viewModel.persistRecoveryDraft(context)
+                    }
                 }
                 onNavigateBackToHome?.invoke()
             }
@@ -171,12 +175,14 @@ fun AtharStudioScreen(
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             Column(modifier = Modifier.fillMaxSize()) {
-                GentleUpdateBanner(
-                    updateInfo = updateInfo,
-                    downloadProgress = downloadProgress,
-                    onUpdateClick = { url -> coroutineScope.launch { updateManager.downloadAndInstallApk(url) } },
-                    onDismissClick = { updateManager.dismissUpdate() }
-                )
+                AnimatedVisibility(visible = !isPreviewMode, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    GentleUpdateBanner(
+                        updateInfo = updateInfo,
+                        downloadProgress = downloadProgress,
+                        onUpdateClick = { url -> coroutineScope.launch { updateManager.downloadAndInstallApk(url) } },
+                        onDismissClick = { updateManager.dismissUpdate() }
+                    )
+                }
 
                 // 1. Sleek Top Studio Bar
                 AnimatedVisibility(visible = !isPreviewMode, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {

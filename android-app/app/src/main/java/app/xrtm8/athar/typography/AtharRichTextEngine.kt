@@ -159,7 +159,7 @@ object AtharRichTextEngine {
         includeColorSpans: Boolean
     ): Pair<StaticLayout, List<TextSpanStyle>> {
         val text = layer.displayText
-        val mappedSpans = RichTextSpanMapper.mapRawSpansToDisplaySpans(layer.rawText, text, layer.textSpans)
+        val mappedSpans = RichTextSpanMapper.mapRawSpansToDisplaySpans(layer.rawText.ifEmpty { text }, text, layer.textSpans)
         val ssb = SpannableStringBuilder(text)
         val textSizePx = basePaint.textSize
 
@@ -329,10 +329,11 @@ object AtharRichTextEngine {
             val e = layout.getLineEnd(idx)
             layer.displayText.substring(s, e).trimEnd('\n')
         }
+        val baselineSpanH = (lineCount - 1) * lineH
         val result = TypographyLayoutResult(
             lines = lines,
             lineHeight = lineH,
-            totalHeight = totalH,
+            totalHeight = baselineSpanH,
             startY = -totalH / 2f + lineH * 0.75f,
             maxLineWidth = maxLineW,
             halfBlockW = maxLineW / 2f,

@@ -173,9 +173,9 @@ fun TypographyFormattingRow(
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 listOf(
-                    TextAlignOption.RIGHT to Icons.AutoMirrored.Filled.FormatAlignRight,
+                    TextAlignOption.RIGHT to Icons.Default.FormatAlignRight,
                     TextAlignOption.CENTER to Icons.Default.FormatAlignCenter,
-                    TextAlignOption.LEFT to Icons.AutoMirrored.Filled.FormatAlignLeft
+                    TextAlignOption.LEFT to Icons.Default.FormatAlignLeft
                 ).forEach { (align, icon) ->
                     val isSelected = textAlign == align
                     Box(

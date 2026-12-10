@@ -5,6 +5,10 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+-keepclassmembers enum app.xrtm8.athar.project.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
 # Preserve Compose runtime annotations
 -keepclassmembers class * {

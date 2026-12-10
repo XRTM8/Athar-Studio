@@ -14,8 +14,8 @@ android {
         applicationId = "app.xrtm8.athar"
         minSdk = 26
         targetSdk = 36
-        versionCode = 67
-        versionName = "5.0.0-LTS"
+        versionCode = 68
+        versionName = "5.0.1-LTS"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

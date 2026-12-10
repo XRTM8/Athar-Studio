@@ -85,19 +85,20 @@ fun ShapePropertiesPanel(
         }
 
         if (shapeConfig.type != ShapeType.CIRCLE && shapeConfig.type != ShapeType.DIVIDER_H) {
+            val minH = if (shapeConfig.type == ShapeType.DIVIDER_V) 5f else 2f
             StudioSlider(
                 title = "الارتفاع",
                 value = shapeConfig.heightRatio * 100f,
-                onValueChange = { onUpdateShape(shapeConfig.copy(heightRatio = (it / 100f).coerceIn(0.02f, 1.0f))) },
+                onValueChange = { onUpdateShape(shapeConfig.copy(heightRatio = (it / 100f).coerceIn(minH / 100f, 1.0f))) },
                 onValueChangeFinished = onSliderChangeFinished,
-                valueRange = 2f..100f,
+                valueRange = minH..100f,
                 step = 2f,
                 defaultValue = defaultConfig.heightRatio * 100f,
                 valueDisplay = "${(shapeConfig.heightRatio * 100f).toInt()}%"
             )
         }
 
-        if (shapeConfig.type != ShapeType.CIRCLE) {
+        if (shapeConfig.type != ShapeType.CIRCLE && !isDivider) {
             StudioSlider(
                 title = "استدارة الزوايا",
                 value = shapeConfig.cornerRadius,
@@ -111,7 +112,7 @@ fun ShapePropertiesPanel(
             )
         }
 
-        if (!isFrame) {
+        if (!isFrame && !isDivider) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -142,13 +143,13 @@ fun ShapePropertiesPanel(
             }
         }
 
-        if (!isFrame) {
+        if (!isFrame && !isDivider) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(if (isDivider) "تفعيل حد خارجي إضافي" else "إطار خارجي (Stroke)", color = colors.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                Text("إطار خارجي (Stroke)", color = colors.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                 Switch(
                     checked = shapeConfig.isStroked,
                     onCheckedChange = {
@@ -174,12 +175,18 @@ fun ShapePropertiesPanel(
                 valueDisplay = "${shapeConfig.strokeWidth.toInt()} dp",
                 icon = Icons.Default.BorderColor
             )
-            if (isFrame || shapeConfig.isStroked) {
+            if (isFrame || isDivider || shapeConfig.isStroked) {
+                val activeStrokeColor = if (isDivider && !shapeConfig.isStroked) shapeConfig.fillColorLong else shapeConfig.strokeColorLong
                 ShapeColorStrip(
-                    selectedColorLong = shapeConfig.strokeColorLong,
+                    selectedColorLong = activeStrokeColor,
                     palette = palette,
-                    onSelect = {
-                        onUpdateShape(shapeConfig.copy(strokeColorLong = it))
+                    onSelect = { col ->
+                        val updated = if (isDivider) {
+                            shapeConfig.copy(isStroked = true, strokeColorLong = col, fillColorLong = col)
+                        } else {
+                            shapeConfig.copy(strokeColorLong = col)
+                        }
+                        onUpdateShape(updated)
                         onSliderChangeFinished?.invoke()
                     },
                     onOpenPicker = { pickerTarget = "stroke" }

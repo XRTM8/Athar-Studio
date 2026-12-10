@@ -26,6 +26,7 @@ import app.xrtm8.athar.ui.theme.*
 
 @Composable
 fun StrokeShadowSection(
+    isShapeLayer: Boolean = false,
     strokeWidth: Float,
     strokeColorLong: Long,
     isHollowText: Boolean,
@@ -54,8 +55,9 @@ fun StrokeShadowSection(
     var showCustomGlowColorDialog by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Hollow Outline Typography
-        if (onToggleHollowText != null) {
+        if (!isShapeLayer) {
+            // Hollow Outline Typography
+            if (onToggleHollowText != null) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -159,6 +161,7 @@ fun StrokeShadowSection(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+        }
 
         // Shadow Blur Radius Slider
         StudioSlider(

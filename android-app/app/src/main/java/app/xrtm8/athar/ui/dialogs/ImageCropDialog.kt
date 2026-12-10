@@ -56,6 +56,7 @@ fun ImageCropDialog(
     val isAmoledWhite = LocalAmoledWhite.current
     val coroutineScope = rememberCoroutineScope()
 
+    var rawBitmap by remember(sourceUri) { mutableStateOf<Bitmap?>(null) }
     var loadedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var rotationAngle by remember { mutableIntStateOf(0) }
     var selectedAspect by remember { mutableStateOf(CropAspect.FREE) }
@@ -66,27 +67,9 @@ fun ImageCropDialog(
     var cropRight by remember { mutableFloatStateOf(0.95f) }
     var cropBottom by remember { mutableFloatStateOf(0.95f) }
 
-    LaunchedEffect(sourceUri, rotationAngle) {
-        withContext(Dispatchers.IO) {
-            try {
-                val raw = AtharImageProcessor.decodeSampledBitmap(context, sourceUri, 4096, 4096)
-                if (raw != null) {
-                    if (rotationAngle != 0) {
-                        val matrix = Matrix().apply { postRotate(rotationAngle.toFloat()) }
-                        val rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
-                        if (rotated !== raw && !raw.isRecycled) raw.recycle()
-                        loadedBitmap = rotated
-                    } else {
-                        loadedBitmap = raw
-                    }
-                }
-            } catch (_: Exception) {}
-        }
-    }
-
-    fun applyAspectConstraint(aspect: CropAspect) {
+    fun applyAspectConstraint(aspect: CropAspect, bmOverride: Bitmap? = loadedBitmap) {
         val targetRatio = aspect.ratio ?: return
-        val bm = loadedBitmap ?: return
+        val bm = bmOverride ?: return
         val imgW = bm.width.toFloat()
         val imgH = bm.height.toFloat()
         val normRatio = targetRatio * (imgH / imgW)
@@ -106,6 +89,26 @@ fun ImageCropDialog(
             cropTop = (0.5f - targetH / 2f).coerceIn(0f, 1f - targetH)
             cropBottom = cropTop + targetH
         }
+    }
+
+    LaunchedEffect(sourceUri) {
+        rawBitmap = withContext(Dispatchers.IO) {
+            runCatching { AtharImageProcessor.decodeSampledBitmap(context, sourceUri, 4096, 4096) }.getOrNull()
+        }
+    }
+
+    LaunchedEffect(rawBitmap, rotationAngle) {
+        val raw = rawBitmap ?: return@LaunchedEffect
+        val next = if (rotationAngle != 0) {
+            withContext(Dispatchers.Default) {
+                val matrix = Matrix().apply { postRotate(rotationAngle.toFloat()) }
+                Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+            }
+        } else {
+            raw
+        }
+        loadedBitmap = next
+        applyAspectConstraint(selectedAspect, next)
     }
 
     val dialogBg = if (isAmoledWhite) AmoledWhite else AmoledBlack
@@ -209,7 +212,7 @@ fun ImageCropDialog(
                                 onSkipCrop()
                             }
                         },
-                        enabled = !isCropping,
+                        enabled = loadedBitmap != null && !isCropping,
                         colors = ButtonDefaults.buttonColors(containerColor = BurgundyAccent),
                         modifier = Modifier.weight(1f).height(46.dp),
                         shape = RoundedCornerShape(12.dp)

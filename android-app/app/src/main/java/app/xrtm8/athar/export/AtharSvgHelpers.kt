@@ -100,25 +100,31 @@ internal object AtharSvgHelpers {
         val padV = (layer.glassBackdropPaddingV ?: layer.glassBackdropPadding) * density
 
         val (halfBlockW, startY, totalHeight) = if (context != null) {
-            val tf = AtharFontManager.getTypeface(context, layer.selectedFont, layer.customFontPath, effectiveWeight)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = tf
-                textSize = fontSize
-                letterSpacing = layer.letterSpacing
-                isFakeBoldText = layer.isBold && !AtharFontManager.hasRealWeight(context, layer.selectedFont, effectiveWeight, layer.customFontPath)
-                textSkewX = if (layer.isItalic) -0.25f else 0f
-                fontFeatureSettings = fontFeatures
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && layer.wordSpacing != 0f) {
-                    wordSpacing = (layer.wordSpacing / 380f) * canvasWidth
+            val hasRich = layer.textSpans.any { it.hasAnyStyle } && !(layer.isCurved && kotlin.math.abs(layer.curveAngle) >= 1f)
+            val layout = if (hasRich) {
+                val effectiveLayer = if (layer.displayText.isNotEmpty()) layer else layer.copy(displayText = textToRender)
+                app.xrtm8.athar.typography.AtharRichTextEngine.computeRichLayoutResult(context, effectiveLayer, canvasWidth, fontFeatures)
+            } else {
+                val tf = AtharFontManager.getTypeface(context, layer.selectedFont, layer.customFontPath, effectiveWeight)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = tf
+                    textSize = fontSize
+                    letterSpacing = layer.letterSpacing
+                    isFakeBoldText = layer.isBold && !AtharFontManager.hasRealWeight(context, layer.selectedFont, effectiveWeight, layer.customFontPath)
+                    textSkewX = if (layer.isItalic) -0.25f else 0f
+                    fontFeatureSettings = fontFeatures
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && layer.wordSpacing != 0f) {
+                        wordSpacing = (layer.wordSpacing / 380f) * canvasWidth
+                    }
                 }
+                AtharTextLayout.computeLayout(
+                    text = textToRender,
+                    paint = paint,
+                    lineSpacingMultiplier = layer.lineSpacingMultiplier,
+                    textAlign = layer.textAlign,
+                    maxWidth = canvasWidth * layer.boxWidthRatio.coerceIn(0.2f, 1.0f)
+                )
             }
-            val layout = AtharTextLayout.computeLayout(
-                text = textToRender,
-                paint = paint,
-                lineSpacingMultiplier = layer.lineSpacingMultiplier,
-                textAlign = layer.textAlign,
-                maxWidth = canvasWidth * layer.boxWidthRatio.coerceIn(0.2f, 1.0f)
-            )
             if (layout.maxLineWidth <= 0f) return
             Triple(layout.halfBlockW, layout.startY, layout.totalHeight)
         } else {
@@ -142,14 +148,14 @@ internal object AtharSvgHelpers {
         } else {
             (layer.glassBackdropCornerRadius * density).coerceAtLeast(4f)
         }
-        val fillAlpha = layer.glassBackdropOpacity.coerceIn(
-            if (isSolid) 0.05f else 0.1f,
+        val fillAlpha = if (layer.glassBackdropOpacity <= 0.01f) 0f else layer.glassBackdropOpacity.coerceIn(
+            0f,
             if (isSolid) 1.0f else 0.98f
         )
         val fillHex = colorToHex(layer.glassBackdropColorLong)
         val strokeAttr = if (layer.glassBackdropBorderWidth > 0.05f && layer.glassBackdropBorderOpacity > 0.01f) {
             val rawBorder = layer.glassBackdropBorderColorLong
-            val rawAlpha = ((rawBorder ushr 24) and 0xFF).let { if (it == 0L) 255L else it }
+            val rawAlpha = (rawBorder ushr 24) and 0xFF
             val effAlpha = ((rawAlpha / 255f) * layer.glassBackdropBorderOpacity.coerceIn(0f, 1f)).coerceIn(0f, 1f)
             val strokeW = layer.glassBackdropBorderWidth.coerceIn(0f, 8f) * density
             """ stroke="${colorToHex(rawBorder)}" stroke-width="${fmt(strokeW)}" stroke-opacity="${fmt(effAlpha)}""""
@@ -163,7 +169,8 @@ internal object AtharSvgHelpers {
         layer: TextLayer,
         textToRender: String,
         wrappedLines: List<String>,
-        lineHeight: Float
+        lineHeight: Float,
+        xPos: Float = 0f
     ) {
         val mappedSpans = RichTextSpanMapper.mapRawSpansToDisplaySpans(
             rawText = layer.rawText.ifEmpty { textToRender },
@@ -182,7 +189,7 @@ internal object AtharSvgHelpers {
 
             val lineSpans = mappedSpans.filter { it.start < lineEnd && it.end > lineStart }
             if (lineSpans.isEmpty()) {
-                val posAttrs = if (multiLine) """ x="0" dy="$dy"""" else ""
+                val posAttrs = if (multiLine) """ x="$xPos" dy="$dy"""" else ""
                 sb.appendLine("""      <tspan$posAttrs>${escapeXml(line)}</tspan>""")
             } else {
                 val breaks = sortedSetOf(lineStart, lineEnd)
@@ -196,7 +203,7 @@ internal object AtharSvgHelpers {
                     val segStart = pts[i]
                     val segEnd = pts[i + 1]
                     if (segEnd <= segStart) continue
-                    val posAttrs = if (multiLine && isFirstInLine) """ x="0" dy="$dy"""" else ""
+                    val posAttrs = if (multiLine && isFirstInLine) """ x="$xPos" dy="$dy"""" else ""
                     isFirstInLine = false
                     val mergedAttrs = buildMergedSpanAttrs(lineSpans, segStart, segEnd, fontSize)
                     val segText = textToRender.substring(segStart, segEnd)

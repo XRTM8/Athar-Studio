@@ -208,7 +208,7 @@ fun PhotoAdjustmentsPanel(
                     ) {
                         val leftLabel = "من اليسار"
                         val rightLabel = "من اليمين"
-                        listOf(true to leftLabel, false to rightLabel).forEach { (fromStart, label) ->
+                        listOf(false to rightLabel, true to leftLabel).forEach { (fromStart, label) ->
                             val selected = fluted.coverageFromStart == fromStart
                             Box(
                                 modifier = Modifier

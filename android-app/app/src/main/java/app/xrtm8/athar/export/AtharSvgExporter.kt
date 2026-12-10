@@ -203,22 +203,23 @@ object AtharSvgExporter {
             }
 
             if (context != null && layer.textSpans.any { it.hasHighlight }) {
-                val rPaint = AtharRichTextEngine.buildTextPaintFromLayer(context, layer, width.toFloat(), buildFontFeatureString(layer))
-                val (rLayout, rMapped) = AtharRichTextEngine.buildRichStaticLayout(context, layer, rPaint, width.toFloat(), includeColorSpans = false)
+                val effectiveLayer = if (layer.displayText.isNotEmpty()) layer else layer.copy(displayText = textToRender)
+                val rPaint = AtharRichTextEngine.buildTextPaintFromLayer(context, effectiveLayer, width.toFloat(), buildFontFeatureString(effectiveLayer))
+                val (rLayout, rMapped) = AtharRichTextEngine.buildRichStaticLayout(context, effectiveLayer, rPaint, width.toFloat(), includeColorSpans = false)
                 val minL = (0 until rLayout.lineCount).minOfOrNull { rLayout.getLineLeft(it) } ?: 0f
                 val maxR = (0 until rLayout.lineCount).maxOfOrNull { rLayout.getLineRight(it) } ?: rLayout.width.toFloat()
                 val ox = -(minL + maxR) / 2f
                 val oy = -rLayout.height / 2f
-                val highlights = AtharRichTextEngine.computeHighlightRects(rLayout, layer.displayText, rMapped, width.toFloat())
+                val highlights = AtharRichTextEngine.computeHighlightRects(rLayout, effectiveLayer.displayText, rMapped, width.toFloat())
                 highlights.forEach { hl ->
                     val hex = String.format("#%06X", 0xFFFFFF and hl.color)
-                    val alpha = ((hl.color ushr 24) and 0xFF) / 255f
+                    val alpha = (((hl.color ushr 24) and 0xFF) / 255f) * layer.textOpacity.coerceIn(0f, 1f)
                     val rx = ox + hl.rect.left
                     val ry = oy + hl.rect.top
                     val rw = hl.rect.width()
                     val rh = hl.rect.height()
                     val border = if (hl.borderColor != null && hl.borderWidthPx > 0.5f) {
-                        """ stroke="${String.format("#%06X", 0xFFFFFF and hl.borderColor)}" stroke-width="${hl.borderWidthPx}""""
+                        """ stroke="${String.format("#%06X", 0xFFFFFF and hl.borderColor)}" stroke-width="${hl.borderWidthPx}" stroke-opacity="${layer.textOpacity.coerceIn(0f, 1f)}""""
                     } else ""
                     sb.appendLine("""    <rect x="$rx" y="$ry" width="$rw" height="$rh" rx="${hl.cornerRadiusPx}" ry="${hl.cornerRadiusPx}" fill="$hex" fill-opacity="$alpha"$border />""")
                 }
@@ -381,18 +382,19 @@ object AtharSvgExporter {
         val lines = resolvedLayout?.lines ?: textToRender.split("\n")
         val lineHeight = resolvedLayout?.lineHeight ?: (fontSize * layer.lineSpacingMultiplier)
         val startY = resolvedLayout?.startY ?: if (lines.size <= 1) 0f else -((lines.size - 1) * lineHeight) / 2f + (fontSize * 0.35f)
-        val openTag = """    <text x="0" y="$startY" font-family="${escapeXml(cssFamily)}, sans-serif" font-size="$fontSize" font-weight="$effectiveWeight" font-style="${if (layer.isItalic) "italic" else "normal"}" fill="$fillValue" text-anchor="$textAnchor" direction="rtl" letter-spacing="${layer.letterSpacing}em" opacity="${layer.textOpacity}"$extraAttrs $strokeAttr"""
+        val textX = resolvedLayout?.lineX ?: 0f
+        val openTag = """    <text x="$textX" y="$startY" font-family="${escapeXml(cssFamily)}, sans-serif" font-size="$fontSize" font-weight="$effectiveWeight" font-style="${if (layer.isItalic) "italic" else "normal"}" fill="$fillValue" text-anchor="$textAnchor" direction="rtl" letter-spacing="${layer.letterSpacing}em" opacity="${layer.textOpacity}"$extraAttrs $strokeAttr"""
 
         if (lines.size <= 1 && !hasRichSpans) {
             sb.appendLine("""$openTag>${escapeXml(lines.firstOrNull() ?: textToRender)}</text>""")
         } else {
             sb.appendLine("""$openTag>""")
             if (hasRichSpans) {
-                appendRichTspanLines(sb, layer, textToRender, lines, lineHeight)
+                appendRichTspanLines(sb, layer, textToRender, lines, lineHeight, textX)
             } else {
                 lines.forEachIndexed { idx, line ->
                     val dy = if (idx == 0) 0f else lineHeight
-                    sb.appendLine("""      <tspan x="0" dy="$dy">${escapeXml(line)}</tspan>""")
+                    sb.appendLine("""      <tspan x="$textX" dy="$dy">${escapeXml(line)}</tspan>""")
                 }
             }
             sb.appendLine("""    </text>""")

@@ -121,30 +121,31 @@ object TextGlassBackdropRenderer {
             (glassBackdropCornerRadius * density).coerceAtLeast(4f)
         }
 
-        if (!isSolid) {
-            s.shadowPaint.maskFilter = s.getShadowBlurFilter(density)
-            canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.shadowPaint)
-        }
-
         val baseColor = glassBackdropColorLong.toInt()
         val maxAlpha = if (isSolid) 1.0f else 0.98f
-        val minAlpha = if (isSolid) 0.05f else 0.1f
-        val alphaInt = (glassBackdropOpacity.coerceIn(minAlpha, maxAlpha) * 255).toInt()
-        s.fillPaint.color = (baseColor and 0x00FFFFFF) or (alphaInt shl 24)
-        canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.fillPaint)
-
-        if (!isSolid) {
-            s.sheenPaint.shader = s.getSheenShader(bLeft, bTop, bRight, bBottom, alphaInt)
-            canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.sheenPaint)
+        val alphaInt = if (glassBackdropOpacity <= 0.01f) 0 else (glassBackdropOpacity.coerceIn(0f, maxAlpha) * 255).toInt()
+        if (alphaInt > 0) {
+            if (!isSolid) {
+                s.shadowPaint.maskFilter = s.getShadowBlurFilter(density)
+                canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.shadowPaint)
+            }
+            s.fillPaint.color = (baseColor and 0x00FFFFFF) or (alphaInt shl 24)
+            canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.fillPaint)
+            if (!isSolid) {
+                s.sheenPaint.shader = s.getSheenShader(bLeft, bTop, bRight, bBottom, alphaInt)
+                canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.sheenPaint)
+            }
         }
 
         if (glassBackdropBorderWidth > 0.05f && glassBackdropBorderOpacity > 0.01f) {
             val rawBorder = glassBackdropBorderColorLong.toInt()
             val rawAlpha = (rawBorder ushr 24) and 0xFF
-            val effAlpha = ((if (rawAlpha == 0) 255 else rawAlpha) * glassBackdropBorderOpacity.coerceIn(0f, 1f)).toInt().coerceIn(0, 255)
-            s.strokePaint.strokeWidth = glassBackdropBorderWidth.coerceIn(0f, 8f) * density
-            s.strokePaint.color = (rawBorder and 0x00FFFFFF) or (effAlpha shl 24)
-            canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.strokePaint)
+            val effAlpha = (rawAlpha * glassBackdropBorderOpacity.coerceIn(0f, 1f)).toInt().coerceIn(0, 255)
+            if (effAlpha > 0) {
+                s.strokePaint.strokeWidth = glassBackdropBorderWidth.coerceIn(0f, 8f) * density
+                s.strokePaint.color = (rawBorder and 0x00FFFFFF) or (effAlpha shl 24)
+                canvas.drawRoundRect(s.rectF, cornerR, cornerR, s.strokePaint)
+            }
         }
     }
 }

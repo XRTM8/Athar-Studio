@@ -15,7 +15,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -179,9 +183,15 @@ fun ProjectsBottomSheet(
                                 }
                         ) {
                             Column {
-                                val thumbFile = File(proj.thumbnailPath)
-                                val thumbBitmap = remember(proj.thumbnailPath) {
-                                    if (thumbFile.exists()) BitmapFactory.decodeFile(thumbFile.absolutePath) else null
+                                val thumbBitmap by produceState<android.graphics.Bitmap?>(
+                                    initialValue = null,
+                                    key1 = proj.thumbnailPath,
+                                    key2 = proj.lastModified
+                                ) {
+                                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        val thumbFile = File(proj.thumbnailPath)
+                                        if (thumbFile.exists()) BitmapFactory.decodeFile(thumbFile.absolutePath) else null
+                                    }
                                 }
                                 Box(
                                     modifier = Modifier
@@ -190,9 +200,10 @@ fun ProjectsBottomSheet(
                                         .background(if (isAmoledWhite) WhiteSurfaceElevated else AmoledBlack),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (thumbBitmap != null) {
+                                    val bmp = thumbBitmap
+                                    if (bmp != null) {
                                         Image(
-                                            bitmap = thumbBitmap.asImageBitmap(),
+                                            bitmap = bmp.asImageBitmap(),
                                             contentDescription = null,
                                             modifier = Modifier.fillMaxSize()
                                         )
@@ -223,14 +234,31 @@ fun ProjectsBottomSheet(
                                             Icon(Icons.Default.IosShare, contentDescription = "مشاركة المشروع (.athar)", tint = CherryAccent, modifier = Modifier.size(15.dp))
                                         }
 
+                                        var confirmDelete by remember { mutableStateOf(false) }
                                         IconButton(
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                onDeleteProject(proj.id)
+                                                confirmDelete = true
                                             },
                                             modifier = Modifier.size(28.dp)
                                         ) {
                                             Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFFF6B6B), modifier = Modifier.size(15.dp))
+                                        }
+                                        if (confirmDelete) {
+                                            AlertDialog(
+                                                onDismissRequest = { confirmDelete = false },
+                                                title = { Text("حذف المشروع", fontWeight = FontWeight.Bold) },
+                                                text = { Text("هل أنت متأكد من حذف «${proj.title}»؟") },
+                                                confirmButton = {
+                                                    TextButton(onClick = {
+                                                        confirmDelete = false
+                                                        onDeleteProject(proj.id)
+                                                    }) { Text("حذف", color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold) }
+                                                },
+                                                dismissButton = {
+                                                    TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") }
+                                                }
+                                            )
                                         }
                                     }
                                 }

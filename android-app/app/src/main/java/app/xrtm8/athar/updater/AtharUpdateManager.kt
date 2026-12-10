@@ -181,6 +181,14 @@ class AtharUpdateManager(rawContext: Context) {
                     return@withContext updateInfo
                 } else {
                     _updateState.value = null
+                    return@withContext UpdateInfo(
+                        hasUpdate = false,
+                        latestVersionName = cleanTag.ifBlank { currentVersionName },
+                        latestVersionCode = 0,
+                        releaseNotes = "",
+                        downloadUrl = "",
+                        isMandatory = false
+                    )
                 }
             } else {
                 // Zero-rate-limit fallback via GitHub web redirect
@@ -209,6 +217,14 @@ class AtharUpdateManager(rawContext: Context) {
                         return@withContext updateInfo
                     } else {
                         _updateState.value = null
+                        return@withContext UpdateInfo(
+                            hasUpdate = false,
+                            latestVersionName = tagName.removePrefix("v").ifBlank { currentVersionName },
+                            latestVersionCode = 0,
+                            releaseNotes = "",
+                            downloadUrl = "",
+                            isMandatory = false
+                        )
                     }
                 } finally {
                     runCatching { redirectConn.disconnect() }

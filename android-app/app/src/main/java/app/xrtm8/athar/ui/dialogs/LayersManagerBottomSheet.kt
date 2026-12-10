@@ -161,13 +161,13 @@ fun LayersManagerBottomSheet(
                         ) {
                             Icon(Icons.Default.DriveFileRenameOutline, contentDescription = "تسمية", tint = secondaryText, modifier = Modifier.size(16.dp))
                         }
-                        if (isActive && state.layers.size > 1) {
-                            if (realIdx < state.layers.lastIndex) {
+                        if (isActive) {
+                            if (state.layers.size > 1 && realIdx < state.layers.lastIndex) {
                                 IconButton(onClick = onMoveLayerUp, modifier = Modifier.size(28.dp)) {
                                     Icon(Icons.Default.KeyboardArrowUp, contentDescription = "أعلى", tint = primaryText, modifier = Modifier.size(16.dp))
                                 }
                             }
-                            if (realIdx > 0) {
+                            if (state.layers.size > 1 && realIdx > 0) {
                                 IconButton(onClick = onMoveLayerDown, modifier = Modifier.size(28.dp)) {
                                     Icon(Icons.Default.KeyboardArrowDown, contentDescription = "أسفل", tint = primaryText, modifier = Modifier.size(16.dp))
                                 }
@@ -175,8 +175,10 @@ fun LayersManagerBottomSheet(
                             IconButton(onClick = onDuplicateLayer, modifier = Modifier.size(28.dp)) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = "تكرار", tint = CherryAccent, modifier = Modifier.size(15.dp))
                             }
-                            IconButton(onClick = onDeleteLayer, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = "حذف", tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
+                            if (state.layers.size > 1) {
+                                IconButton(onClick = onDeleteLayer, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = "حذف", tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
+                                }
                             }
                         }
                     }

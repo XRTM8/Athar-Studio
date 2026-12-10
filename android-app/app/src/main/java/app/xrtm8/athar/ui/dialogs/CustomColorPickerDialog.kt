@@ -53,9 +53,9 @@ fun CustomColorPickerDialog(
         hsv
     }
 
-    var hue by remember { mutableFloatStateOf(initialHsv[0]) }
-    var saturation by remember { mutableFloatStateOf(initialHsv[1]) }
-    var value by remember { mutableFloatStateOf(initialHsv[2]) }
+    var hue by remember(initialColorLong) { mutableFloatStateOf(initialHsv[0]) }
+    var saturation by remember(initialColorLong) { mutableFloatStateOf(initialHsv[1]) }
+    var value by remember(initialColorLong) { mutableFloatStateOf(initialHsv[2]) }
 
     fun computeCurrentColor(): Color {
         val rgb = AndroidColor.HSVToColor(floatArrayOf(hue, saturation, value))
@@ -67,8 +67,8 @@ fun CustomColorPickerDialog(
         return (rgb.toLong() and 0xFFFFFFFFL)
     }
 
-    var hexText by remember {
-        val hex = String.format("%06X", (initialInt and 0x00FFFFFF))
+    var hexText by remember(initialColorLong) {
+        val hex = String.format(java.util.Locale.US, "%06X", (initialInt and 0x00FFFFFF))
         mutableStateOf(hex)
     }
 
@@ -159,7 +159,7 @@ fun CustomColorPickerDialog(
                         OutlinedTextField(
                             value = hexText,
                             onValueChange = { input ->
-                                val clean = input.removePrefix("#").take(6).uppercase()
+                                val clean = input.removePrefix("#").uppercase().filter { it in '0'..'9' || it in 'A'..'F' }.take(6)
                                 hexText = clean
                                 if (clean.length == 6) {
                                     try {

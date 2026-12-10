@@ -133,6 +133,7 @@ fun ImageCropCanvas(
                             }
                         } else {
                             val normRatio = ratio * (imgH / imgW)
+                            val minH = (minSpan / normRatio).coerceAtLeast(0.02f)
                             when (activeHandle) {
                                 CropHandle.MOVE -> {
                                     val spanX = nr - nl; val spanY = nb - nt
@@ -141,28 +142,46 @@ fun ImageCropCanvas(
                                     nt = (nt + dy).coerceIn(0f, 1f - spanY)
                                     nb = nt + spanY
                                 }
-                                CropHandle.BOTTOM_RIGHT, CropHandle.RIGHT, CropHandle.BOTTOM -> {
-                                    val newW = (nr + dx - nl).coerceIn(minSpan, 1f - nl)
-                                    val newH = (newW / normRatio).coerceIn(minSpan, 1f - nt)
-                                    nr = nl + (newH * normRatio).coerceAtMost(1f - nl)
+                                CropHandle.BOTTOM_RIGHT, CropHandle.RIGHT -> {
+                                    val maxW = (1f - nl).coerceAtMost((1f - nt) * normRatio)
+                                    val newW = (nr + dx - nl).coerceIn(minSpan.coerceAtMost(maxW), maxW)
+                                    val newH = newW / normRatio
+                                    nr = nl + newW
                                     nb = nt + newH
                                 }
-                                CropHandle.TOP_LEFT, CropHandle.LEFT, CropHandle.TOP -> {
-                                    val newW = (nr - (nl + dx)).coerceIn(minSpan, nr)
-                                    val newH = (newW / normRatio).coerceIn(minSpan, nb)
-                                    nl = nr - (newH * normRatio).coerceAtMost(nr)
+                                CropHandle.BOTTOM -> {
+                                    val maxH = (1f - nt).coerceAtMost((1f - nl) / normRatio)
+                                    val newH = (nb + dy - nt).coerceIn(minH.coerceAtMost(maxH), maxH)
+                                    val newW = newH * normRatio
+                                    nr = nl + newW
+                                    nb = nt + newH
+                                }
+                                CropHandle.TOP_LEFT, CropHandle.LEFT -> {
+                                    val maxW = nr.coerceAtMost(nb * normRatio)
+                                    val newW = (nr - (nl + dx)).coerceIn(minSpan.coerceAtMost(maxW), maxW)
+                                    val newH = newW / normRatio
+                                    nl = nr - newW
+                                    nt = nb - newH
+                                }
+                                CropHandle.TOP -> {
+                                    val maxH = nb.coerceAtMost(nr / normRatio)
+                                    val newH = (nb - (nt + dy)).coerceIn(minH.coerceAtMost(maxH), maxH)
+                                    val newW = newH * normRatio
+                                    nl = nr - newW
                                     nt = nb - newH
                                 }
                                 CropHandle.TOP_RIGHT -> {
-                                    val newW = (nr + dx - nl).coerceIn(minSpan, 1f - nl)
-                                    val newH = (newW / normRatio).coerceIn(minSpan, nb)
-                                    nr = nl + (newH * normRatio).coerceAtMost(1f - nl)
+                                    val maxW = (1f - nl).coerceAtMost(nb * normRatio)
+                                    val newW = (nr + dx - nl).coerceIn(minSpan.coerceAtMost(maxW), maxW)
+                                    val newH = newW / normRatio
+                                    nr = nl + newW
                                     nt = nb - newH
                                 }
                                 CropHandle.BOTTOM_LEFT -> {
-                                    val newW = (nr - (nl + dx)).coerceIn(minSpan, nr)
-                                    val newH = (newW / normRatio).coerceIn(minSpan, 1f - nt)
-                                    nl = nr - (newH * normRatio).coerceAtMost(nr)
+                                    val maxW = nr.coerceAtMost((1f - nt) * normRatio)
+                                    val newW = (nr - (nl + dx)).coerceIn(minSpan.coerceAtMost(maxW), maxW)
+                                    val newH = newW / normRatio
+                                    nl = nr - newW
                                     nb = nt + newH
                                 }
                                 CropHandle.NONE -> {}

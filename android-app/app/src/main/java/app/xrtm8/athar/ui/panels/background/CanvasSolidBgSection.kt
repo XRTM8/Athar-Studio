@@ -77,7 +77,6 @@ internal fun CanvasSolidBgSection(
                     .border(1.dp, colors.accentFill, RoundedCornerShape(10.dp))
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onRemoveImage()
                         showCustomBgColorDialog = true
                     }
                     .padding(horizontal = 10.dp, vertical = 6.dp)
@@ -135,7 +134,10 @@ internal fun CanvasSolidBgSection(
         CustomColorPickerDialog(
             initialColorLong = state.solidBgColorLong ?: 0xFF000000L,
             title = "منتقي لون خلفية الكانفاس",
-            onColorSelected = { onSelectSolidBgColor(it) },
+            onColorSelected = {
+                onRemoveImage()
+                onSelectSolidBgColor(it)
+            },
             onDismiss = { showCustomBgColorDialog = false }
         )
     }

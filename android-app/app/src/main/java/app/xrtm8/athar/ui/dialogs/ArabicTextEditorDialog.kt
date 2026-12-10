@@ -78,7 +78,7 @@ import app.xrtm8.athar.ui.theme.WhiteSurface
  * Strips Arabic diacritics (Harakat / Tashkeel) from string while keeping Tatweel and base letters intact.
  */
 fun stripArabicDiacritics(text: String): String {
-    return text.replace(Regex("[\u064B-\u065F\u0670]"), "")
+    return text.replace(Regex("[\u0611-\u0613\u064B-\u065F\u0670\u06D6-\u06ED]"), "")
 }
 
 private data class EditorSnapshot(val text: String, val spans: List<TextSpanStyle>)
@@ -232,7 +232,11 @@ fun ArabicTextEditorDialog(
                     value = textFieldValue,
                     onValueChange = { next ->
                         if (next.text != textFieldValue.text) {
-                            if (kotlin.math.abs(next.text.length - textFieldValue.text.length) > 12 || undoSnapshots.isEmpty()) {
+                            val lastSnap = undoSnapshots.lastOrNull()
+                            val lengthDelta = if (lastSnap == null) Int.MAX_VALUE else kotlin.math.abs(next.text.length - lastSnap.text.length)
+                            val endedWord = next.text.length > textFieldValue.text.length &&
+                                (next.text.endsWith(" ") || next.text.endsWith("\n"))
+                            if (undoSnapshots.isEmpty() || lengthDelta >= 4 || endedWord) {
                                 recordUndo(textFieldValue.text, spans)
                             }
                             if (spans.isNotEmpty()) {
@@ -269,7 +273,12 @@ fun ArabicTextEditorDialog(
                         cardBg = cardBg,
                         cardBorder = cardBorder,
                         onSelectRange = { range -> textFieldValue = textFieldValue.copy(selection = range) },
-                        onClearSpans = { spans = emptyList() }
+                        onClearSpans = {
+                            if (spans.isNotEmpty()) {
+                                recordUndo(textFieldValue.text, spans)
+                                spans = emptyList()
+                            }
+                        }
                     )
 
                     if (curText.isNotBlank() && selMax > selMin) {
@@ -284,7 +293,12 @@ fun ArabicTextEditorDialog(
                             secondaryTextColor = secondaryTextColor,
                             cardBg = cardBg,
                             cardBorder = cardBorder,
-                            onUpdateSpans = { spans = it }
+                            onUpdateSpans = { newSpans ->
+                                if (newSpans != spans) {
+                                    recordUndo(textFieldValue.text, spans)
+                                    spans = newSpans
+                                }
+                            }
                         )
                     }
 

@@ -26,7 +26,8 @@ object ArabicParagraphJustifier {
     ): String {
         if (!text.contains("\n") || text.isBlank()) return text
 
-        val rawLines = text.split("\n")
+        val cleanText = text.replace("ـ", "")
+        val rawLines = cleanText.split("\n")
         if (rawLines.size < 2) return text
 
         val measurer: (String) -> Float = measureText ?: { str ->

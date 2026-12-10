@@ -83,11 +83,16 @@ fun WordSpanSelectorBar(
     val hasSelection = selMax > selMin
 
     val latestText by rememberUpdatedState(text)
-    var wordRanges by remember { mutableStateOf<List<IntRange>>(emptyList()) }
+    var wordRanges by remember {
+        mutableStateOf(
+            if (text.isBlank()) emptyList()
+            else Regex("\\S+").findAll(text).map { it.range.first..(it.range.last + 1) }.toList()
+        )
+    }
 
     LaunchedEffect(Unit) {
         snapshotFlow { latestText }
-            .debounce(180L)
+            .debounce(80L)
             .collectLatest { cur ->
                 val computed = withContext(Dispatchers.Default) {
                     if (cur.isBlank()) emptyList()

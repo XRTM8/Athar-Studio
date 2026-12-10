@@ -85,11 +85,13 @@ fun AtharStudioModals(
     val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val type = pendingExportType
         val resolution = pendingResolution
+        val sticker = pendingSticker
         val share = pendingShare
         pendingExportType = null
         pendingResolution = null
+        pendingSticker = false
         pendingShare = false
-        if (granted && type != null) executePendingExport(type, resolution, pendingSticker, share)
+        if (granted && type != null) executePendingExport(type, resolution, sticker, share)
         else if (!granted) Toast.makeText(context, "يلزم إذن التخزين لحفظ الملف", Toast.LENGTH_SHORT).show()
     }
 
@@ -129,7 +131,7 @@ fun AtharStudioModals(
             onImportProject = onImportProjectRequest,
             onSaveCurrent = { viewModel.saveCurrentProject(context) },
             onNewProject = {
-                val hasContent = canvasState.layers.any { it.displayText.isNotBlank() } ||
+                val hasContent = canvasState.layers.any { it.displayText.isNotBlank() || it.shapeConfig.isShape } ||
                     canvasState.backgroundImageUri != null ||
                     canvasState.collageState.cells.any { it.imageUri != null }
                 if (hasContent && viewModel.hasUnsavedChanges()) {

@@ -370,10 +370,10 @@ fun AtharSettingsDialog(
                                 coroutineScope.launch {
                                     val info = activeUpdateManager.checkForUpdates(showNotificationOnFound = false)
                                     foundUpdate = info
-                                    updateStatusText = if (info != null && info.hasUpdate) {
-                                        "يتوفر تحديث جديد: v${info.latestVersionName}"
-                                    } else {
-                                        "أنت تستخدم أحدث إصدار بالفعل (v${app.xrtm8.athar.BuildConfig.VERSION_NAME})"
+                                    updateStatusText = when {
+                                        info == null -> "تعذر الاتصال للتحقق من التحديثات"
+                                        info.hasUpdate -> "يتوفر تحديث جديد: v${info.latestVersionName}"
+                                        else -> "أنت تستخدم أحدث إصدار بالفعل (v${app.xrtm8.athar.BuildConfig.VERSION_NAME})"
                                     }
                                     isCheckingUpdate = false
                                 }

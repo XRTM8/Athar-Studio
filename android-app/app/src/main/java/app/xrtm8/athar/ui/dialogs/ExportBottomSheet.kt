@@ -275,6 +275,7 @@ fun ExportBottomSheet(
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onSaveProject()
                 },
+                enabled = !isExporting,
                 colors = ButtonDefaults.buttonColors(containerColor = cardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(0.5.dp, cardBorder),
@@ -295,6 +296,7 @@ fun ExportBottomSheet(
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onShareAtharProject()
                 },
+                enabled = !isExporting,
                 colors = ButtonDefaults.buttonColors(containerColor = cardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(0.5.dp, cardBorder),
@@ -315,6 +317,7 @@ fun ExportBottomSheet(
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onSendToUpscale()
                 },
+                enabled = !isExporting,
                 colors = ButtonDefaults.buttonColors(containerColor = cardBg),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(0.5.dp, CherryAccent.copy(alpha = 0.45f)),

@@ -6,9 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -150,7 +150,7 @@ fun TextPlacementMatrix(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(vertical = 2.dp)
                 ) {
-                    NudgeArrowButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "يمين") {
+                    NudgeArrowButton(Icons.Default.KeyboardArrowRight, "يمين") {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onNudgeOffset(0.015f, 0f)
                     }
@@ -170,7 +170,7 @@ fun TextPlacementMatrix(
                         Text("✦", color = colors.accentInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
 
-                    NudgeArrowButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "يسار") {
+                    NudgeArrowButton(Icons.Default.KeyboardArrowLeft, "يسار") {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onNudgeOffset(-0.015f, 0f)
                     }

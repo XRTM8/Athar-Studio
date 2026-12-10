@@ -78,61 +78,65 @@ fun StyleEffectsPanel(
     val tabBarBg = if (isAmoledWhite) WhiteSurfaceElevated else GlassSurface
     val tabBarBorder = if (isAmoledWhite) WhiteBorder else GlassBorder
     val unselectedText = if (isAmoledWhite) DarkTextMuted else MutedWhite
+    val isShape = state.activeLayer.shapeConfig.isShape
     var subTab by remember { mutableIntStateOf(0) }
+    val effectiveSubTab = if (isShape) 1 else subTab
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Sub-segmented Tab Switcher
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(tabBarBg)
-                .border(0.5.dp, tabBarBorder, RoundedCornerShape(12.dp))
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            listOf(
-                0 to ("الألوان والخامات" to Icons.Default.AutoAwesome),
-                1 to ("الظل والتحديد" to Icons.Default.Layers),
-                2 to ("اللوح الزجاجي" to Icons.Default.FilterFrames)
-            ).forEach { (idx, item) ->
-                val (title, icon) = item
-                val isSelected = subTab == idx
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (isSelected) CherryAccent else Color.Transparent)
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            subTab = idx
+        if (!isShape) {
+            // Sub-segmented Tab Switcher
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(tabBarBg)
+                    .border(0.5.dp, tabBarBorder, RoundedCornerShape(12.dp))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf(
+                    0 to ("الألوان والخامات" to Icons.Default.AutoAwesome),
+                    1 to ("الظل والتحديد" to Icons.Default.Layers),
+                    2 to ("اللوح الزجاجي" to Icons.Default.FilterFrames)
+                ).forEach { (idx, item) ->
+                    val (title, icon) = item
+                    val isSelected = subTab == idx
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (isSelected) CherryAccent else Color.Transparent)
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                subTab = idx
+                            }
+                            .padding(vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isSelected) PureWhite else unselectedText,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = title,
+                                color = if (isSelected) PureWhite else unselectedText,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
                         }
-                        .padding(vertical = 7.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = if (isSelected) PureWhite else unselectedText,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = title,
-                            color = if (isSelected) PureWhite else unselectedText,
-                            fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                        )
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
         AnimatedContent(
-            targetState = subTab,
+            targetState = effectiveSubTab,
             transitionSpec = {
                 if (targetState > initialState) {
                     slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { width -> width } + fadeIn() togetherWith
@@ -158,6 +162,7 @@ fun StyleEffectsPanel(
                 )
 
                 1 -> StrokeShadowSection(
+                    isShapeLayer = isShape,
                     strokeWidth = state.strokeWidth,
                     strokeColorLong = state.strokeColorLong,
                     isHollowText = state.isHollowText,

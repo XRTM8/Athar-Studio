@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,9 +57,15 @@ fun HomeProjectCard(
             .clickable(onClick = onClick)
     ) {
         Column {
-            val thumbFile = File(project.thumbnailPath)
-            val thumbBitmap = remember(project.thumbnailPath) {
-                if (thumbFile.exists()) BitmapFactory.decodeFile(thumbFile.absolutePath) else null
+            val thumbBitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(
+                initialValue = null,
+                key1 = project.thumbnailPath,
+                key2 = project.lastModified
+            ) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val thumbFile = File(project.thumbnailPath)
+                    if (thumbFile.exists()) BitmapFactory.decodeFile(thumbFile.absolutePath) else null
+                }
             }
             Box(
                 modifier = Modifier
@@ -67,9 +74,10 @@ fun HomeProjectCard(
                     .background(app.xrtm8.athar.ui.theme.LocalAtharColors.current.surface),
                 contentAlignment = Alignment.Center
             ) {
-                if (thumbBitmap != null) {
+                val bmp = thumbBitmap
+                if (bmp != null) {
                     Image(
-                        bitmap = thumbBitmap.asImageBitmap(),
+                        bitmap = bmp.asImageBitmap(),
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize()
                     )

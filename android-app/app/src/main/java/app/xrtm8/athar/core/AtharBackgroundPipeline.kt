@@ -138,23 +138,23 @@ object AtharBackgroundPipeline {
         isPreview: Boolean
     ): Bitmap {
         if (blurValue <= 0.5f) return src
-        val scaledRadius = if (isPreview) {
-            blurValue.toInt().coerceIn(1, 35)
-        } else {
-            (blurValue * (referenceCanvasWidth / 1080f)).toInt().coerceIn(1, 40)
-        }
         val maxDim = if (isPreview) 360f else 1080f
         val downScale = min(1f, maxDim / max(src.width, src.height).toFloat())
+        val baseRadius = if (isPreview) {
+            blurValue
+        } else {
+            blurValue * (referenceCanvasWidth / 1080f)
+        }
         return if (downScale < 0.95f) {
             val tw = (src.width * downScale).toInt().coerceAtLeast(10)
             val th = (src.height * downScale).toInt().coerceAtLeast(10)
             val scaled = Bitmap.createScaledBitmap(src, tw, th, true)
-            val r = (scaledRadius * downScale).toInt().coerceIn(1, 35)
+            val r = (baseRadius * downScale).toInt().coerceIn(1, 35)
             val blurred = AtharImageProcessor.fastStackBlur(scaled, r)
             if (blurred !== scaled && !scaled.isRecycled) scaled.recycle()
             blurred
         } else {
-            AtharImageProcessor.fastStackBlur(src, scaledRadius)
+            AtharImageProcessor.fastStackBlur(src, baseRadius.toInt().coerceIn(1, 40))
         }
     }
 
@@ -684,7 +684,7 @@ object AtharBackgroundPipeline {
         height: Float,
         maskBitmap: Bitmap?
     ) {
-        if (state.backgroundVignette > 0f) {
+        if (!state.isTransparentBg && state.backgroundVignette > 0f) {
             AtharImageProcessor.drawVignette(canvas, width, height, state.backgroundVignette)
         }
         if (!state.isTransparentBg && state.gradientScrim.isEnabled) {
