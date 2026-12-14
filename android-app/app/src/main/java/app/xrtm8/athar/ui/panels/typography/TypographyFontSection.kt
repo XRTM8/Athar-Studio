@@ -62,16 +62,9 @@ fun TypographyFontSection(
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "الخط العربي:",
-                color = subtleText,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium
-            )
-
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier

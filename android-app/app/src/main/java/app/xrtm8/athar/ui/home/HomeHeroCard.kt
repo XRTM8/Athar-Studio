@@ -40,25 +40,19 @@ fun HomeHeroCard(
 ) {
     val haptic = LocalHapticFeedback.current
 
-    val heroGrad = if (isAmoledWhite) {
-        Brush.verticalGradient(listOf(WhiteSurface, WhiteSurfaceElevated))
-    } else {
-        Brush.verticalGradient(listOf(Color(0xFF220810), Color(0xFF14151B)))
-    }
-    val heroBorder = if (isAmoledWhite) {
-        Brush.horizontalGradient(listOf(CherryAccent.copy(alpha = 0.5f), WhiteBorder))
-    } else {
-        Brush.horizontalGradient(listOf(CherryAccent.copy(alpha = 0.7f), Color(0x33E02447)))
-    }
+    val heroBg = if (isAmoledWhite) WhiteSurface else Color(0xFF0A0A0A)
+    val heroBorderColor = if (isAmoledWhite) WhiteBorder else Color(0xFF222222)
+    val ctaContainer = if (isAmoledWhite) DarkText else PureWhite
+    val ctaContent = if (isAmoledWhite) PureWhite else AmoledBlack
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(heroGrad)
+            .background(heroBg)
             .border(
                 width = 1.dp,
-                brush = heroBorder,
+                color = heroBorderColor,
                 shape = RoundedCornerShape(22.dp)
             )
             .padding(18.dp)
@@ -74,14 +68,14 @@ fun HomeHeroCard(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .background(CherryAccent)
+                            .background(ctaContainer)
                             .padding(8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = null,
-                            tint = PureWhite,
+                            tint = ctaContent,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -123,10 +117,10 @@ fun HomeHeroCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) CherryAccent else if (isAmoledWhite) WhiteSurfaceElevated else GlassSurface)
+                            .background(if (isSelected) ctaContainer else if (isAmoledWhite) WhiteSurfaceElevated else Color(0xFF161616))
                             .border(
-                                0.5.dp,
-                                if (isSelected) CherryAccent else cardBorder,
+                                1.dp,
+                                if (isSelected) ctaContainer else heroBorderColor,
                                 RoundedCornerShape(10.dp)
                             )
                             .clickable {
@@ -137,7 +131,7 @@ fun HomeHeroCard(
                     ) {
                         Text(
                             text = ratio.label,
-                            color = if (isSelected) PureWhite else primaryTextColor,
+                            color = if (isSelected) ctaContent else primaryTextColor,
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                         )
@@ -149,8 +143,8 @@ fun HomeHeroCard(
 
             Button(
                 onClick = onStartDesign,
-                colors = ButtonDefaults.buttonColors(containerColor = CherryAccent),
-                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ctaContainer, contentColor = ctaContent),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(46.dp)
@@ -161,7 +155,7 @@ fun HomeHeroCard(
                 ) {
                     Text(
                         text = "بدء التصميم",
-                        color = PureWhite,
+                        color = ctaContent,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -169,7 +163,7 @@ fun HomeHeroCard(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = null,
-                        tint = PureWhite,
+                        tint = ctaContent,
                         modifier = Modifier.size(16.dp)
                     )
                 }

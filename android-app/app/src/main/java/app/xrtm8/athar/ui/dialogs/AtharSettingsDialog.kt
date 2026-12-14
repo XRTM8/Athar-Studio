@@ -93,10 +93,10 @@ fun AtharSettingsDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth(0.94f)
-                    .fillMaxHeight(0.84f)
+                    .fillMaxHeight(0.88f)
                     .clip(RoundedCornerShape(24.dp))
                     .background(dialogBg)
-                    .border(0.75.dp, cardBorder, RoundedCornerShape(24.dp))
+                    .border(1.dp, cardBorder, RoundedCornerShape(24.dp))
                     .padding(horizontal = 18.dp, vertical = 16.dp)
             ) {
                 // Sticky Header
@@ -197,7 +197,7 @@ fun AtharSettingsDialog(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text("الحفظ التلقائي للمسودة", color = primaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text("حفظ التعديلات تلقائياً عند الخروج من الاستوديو", color = subtleText, fontSize = 10.5.sp)
+                            Text("حفظ تلقائي عند الخروج من الاستوديو", color = subtleText, fontSize = 10.5.sp)
                         }
                         Switch(
                             checked = appPrefs.autoSaveDrafts,
@@ -227,7 +227,7 @@ fun AtharSettingsDialog(
                             Text(text = "الذاكرة المؤقتة", color = primaryText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                         val mb = cacheSizeBytes / (1024f * 1024f)
-                        Text(text = String.format(Locale.US, "%.1f MB", mb), color = CherryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(text = "\u202A${String.format(Locale.US, "%.1f MB", mb)}\u202C", color = CherryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -287,10 +287,11 @@ fun AtharSettingsDialog(
                             Icon(Icons.AutoMirrored.Filled.TextSnippet, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "تراخيص الخطوط العربية (OFL 1.1)",
+                                text = "تراخيص الخطوط (OFL 1.1)",
                                 color = primaryText,
                                 fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
                             )
                         }
                         Row(

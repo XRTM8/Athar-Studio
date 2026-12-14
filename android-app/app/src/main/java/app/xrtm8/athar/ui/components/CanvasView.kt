@@ -104,12 +104,12 @@ fun CanvasView(
 
     val otherLayers = remember(state.layers, active.id) { state.layers.filter { it.id != active.id } }
 
-    Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxSize().clipToBounds().background(if (isAmoledWhite) WhiteSurface else Color(0xFF0C0E13))) {
+    Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxSize().clipToBounds().background(if (isAmoledWhite) WhiteSurface else AmoledBlack)) {
         Canvas(
             modifier = Modifier
                 .then(if (ratio != null) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize())
                 .clipToBounds()
-                .border(1.dp, if (isAmoledWhite) WhiteBorder else Color(0xFF2B2F3A))
+                .border(1.dp, if (isAmoledWhite) WhiteBorder else Color(0xFF222222))
                 .background(if (state.isTransparentBg) Color.Transparent else if (isAmoledWhite) Color.White else AmoledBlack)
                 .onSizeChanged { sz ->
                     canvasW = sz.width.toFloat()
