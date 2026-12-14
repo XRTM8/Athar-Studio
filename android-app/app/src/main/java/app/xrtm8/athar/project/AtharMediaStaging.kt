@@ -29,9 +29,10 @@ object AtharMediaStaging {
     fun isInternalPersistentUri(context: Context, uri: Uri): Boolean {
         if (uri.scheme != "file") return false
         val path = uri.path ?: return false
-        val mediaRoot = getMediaDir(context).absolutePath
-        val assetsRoot = File(context.filesDir, "athar_project_assets").absolutePath
-        return path.startsWith(mediaRoot) || path.startsWith(assetsRoot)
+        val canonicalPath = runCatching { File(path).canonicalPath }.getOrNull() ?: return false
+        val mediaRoot = runCatching { getMediaDir(context).canonicalPath + File.separator }.getOrNull() ?: return false
+        val assetsRoot = runCatching { File(context.filesDir, "athar_project_assets").canonicalPath + File.separator }.getOrNull() ?: return false
+        return canonicalPath.startsWith(mediaRoot) || canonicalPath.startsWith(assetsRoot)
     }
 
     suspend fun persistUriIfNeeded(context: Context, uri: Uri): Uri = withContext(Dispatchers.IO) {

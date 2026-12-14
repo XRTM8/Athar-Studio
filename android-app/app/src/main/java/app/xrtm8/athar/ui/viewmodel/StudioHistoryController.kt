@@ -73,7 +73,9 @@ internal class StudioHistoryController {
 
     fun pushHistory(newState: CanvasState) {
         synchronized(lock) {
-            sliderDragInitialState = null
+            if (sliderDragInitialState != null) {
+                commitCheckpoint()
+            }
             if (_canvasState.value != newState) {
                 undoStack.addLast(_canvasState.value)
                 if (undoStack.size > 100) undoStack.removeFirst()

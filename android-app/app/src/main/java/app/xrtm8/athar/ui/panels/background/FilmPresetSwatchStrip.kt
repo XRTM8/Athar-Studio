@@ -92,6 +92,7 @@ fun FilmPresetSwatchStrip(
         }
     }
 
+    val colors = LocalAtharColors.current
     Column(modifier = modifier.fillMaxWidth()) {
         // Category Filter Chips
         Row(
@@ -105,8 +106,8 @@ fun FilmPresetSwatchStrip(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(9.dp))
-                        .background(if (isSelected) BurgundyAccent else StudioSurface)
-                        .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(9.dp))
+                        .background(if (isSelected) colors.accentFill else colors.surface)
+                        .border(0.5.dp, if (isSelected) colors.accentInk else colors.border, RoundedCornerShape(9.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             selectedCategory = cat
@@ -115,7 +116,7 @@ fun FilmPresetSwatchStrip(
                 ) {
                     Text(
                         text = cat,
-                        color = if (isSelected) PureWhite else MutedWhite,
+                        color = if (isSelected) colors.onAccent else colors.textSecondary,
                         fontSize = 10.5.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                     )

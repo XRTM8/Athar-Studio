@@ -62,19 +62,24 @@ object AtharFontManager {
                     currentMeta?.weightClass ?: 400
                 }
                 val cacheKey = CustomCacheKey(targetFile.absolutePath, clampedWeight)
-                customTypefaceCache[cacheKey]?.let { return it }
-                try {
-                    val tf = if (isVariable) {
-                        Typeface.Builder(targetFile)
-                            .setFontVariationSettings("'wght' $clampedWeight")
-                            .build() ?: Typeface.createFromFile(targetFile)
-                    } else {
-                        Typeface.createFromFile(targetFile)
+                val cachedOrLoaded = synchronized(customTypefaceCache) {
+                    if (!targetFile.exists()) return@synchronized null
+                    customTypefaceCache[cacheKey]?.let { return@synchronized it }
+                    try {
+                        val tf = if (isVariable) {
+                            Typeface.Builder(targetFile)
+                                .setFontVariationSettings("'wght' $clampedWeight")
+                                .build() ?: Typeface.createFromFile(targetFile)
+                        } else {
+                            Typeface.createFromFile(targetFile)
+                        }
+                        customTypefaceCache[cacheKey] = tf
+                        tf
+                    } catch (_: Exception) {
+                        null
                     }
-                    customTypefaceCache[cacheKey] = tf
-                    return tf
-                } catch (_: Exception) {
                 }
+                if (cachedOrLoaded != null) return cachedOrLoaded
             }
         }
 
@@ -357,12 +362,18 @@ object AtharFontManager {
     }
 
     fun resolveExistingCustomFile(context: Context, customPath: String): File? {
+        val fontsDir = getCustomFontsDir(context)
+        val canonicalRoot = runCatching { fontsDir.canonicalPath + File.separator }.getOrNull() ?: return null
+        fun isConfined(candidate: File): Boolean = runCatching {
+            candidate.exists() && candidate.isFile && candidate.canonicalPath.startsWith(canonicalRoot)
+        }.getOrDefault(false)
+
         val direct = File(customPath)
-        if (direct.exists() && direct.isFile) return direct
+        if (isConfined(direct)) return direct
         val fallbackName = customPath.substringAfterLast('/').substringAfterLast('\\')
         if (fallbackName.isNotBlank()) {
-            val local = File(getCustomFontsDir(context), fallbackName)
-            if (local.exists() && local.isFile) return local
+            val local = File(fontsDir, fallbackName)
+            if (isConfined(local)) return local
         }
         return null
     }
@@ -404,7 +415,9 @@ object AtharFontManager {
 
         for (file in files) {
             if (!customMetaCache.containsKey(file.name)) {
-                val parsed = try { SfntFontParser.parse(file.readBytes()) } catch (_: Exception) { null }
+                val parsed = if (file.length() in 1..MAX_FONT_FILE_BYTES) {
+                    try { SfntFontParser.parse(file.readBytes()) } catch (_: Exception) { null }
+                } else null
                 val fallbackName = file.nameWithoutExtension.replace("_", " ").replace("-", " ").trim().ifBlank { "خط مخصص" }
                 val cf = if (parsed != null) {
                     CustomFont(

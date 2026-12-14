@@ -94,10 +94,10 @@ fun CanvasFramingSection(
                 checked = state.showGridGuides,
                 onCheckedChange = { onToggleGridGuides() },
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = CherryAccent,
-                    checkedTrackColor = GlassSurface,
-                    uncheckedThumbColor = SubtleGray,
-                    uncheckedTrackColor = AmoledBlack
+                    checkedThumbColor = colors.accentInk,
+                    checkedTrackColor = colors.surface,
+                    uncheckedThumbColor = colors.textMuted,
+                    uncheckedTrackColor = colors.recessed
                 )
             )
         }

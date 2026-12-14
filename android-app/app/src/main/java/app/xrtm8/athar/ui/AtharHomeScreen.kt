@@ -116,12 +116,14 @@ fun AtharHomeScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = if (isAmoledWhite) AmoledWhite else AmoledBlack
     ) { innerPadding ->
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .padding(horizontal = 18.dp),
-            contentPadding = PaddingValues(vertical = 16.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             // 1. In-App Update Banner
@@ -293,6 +295,72 @@ fun AtharHomeScreen(
             item {
                 Spacer(modifier = Modifier.height(20.dp))
             }
+        }
+
+        // ZOETX-inspired Floating Bottom Navigation Pill
+        androidx.compose.material3.Surface(
+            color = (if (isAmoledWhite) AmoledWhite else androidx.compose.ui.graphics.Color(0xFF0A0A0A)).copy(alpha = 0.96f),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(30.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, if (isAmoledWhite) WhiteBorder else androidx.compose.ui.graphics.Color(0xFF222222)),
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .align(androidx.compose.ui.Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+                .fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.createNewProject(selectedAspectRatio)
+                        onNavigateToStudio()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    androidx.compose.material3.Text(
+                        text = "تصميم جديد",
+                        color = primaryTextColor,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        coroutineScope.launch { listState.animateScrollToItem(4) }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    androidx.compose.material3.Text(
+                        text = "مشاريعي",
+                        color = secondaryTextColor,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        showSettingsDialog = true
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    androidx.compose.material3.Text(
+                        text = "الإعدادات",
+                        color = secondaryTextColor,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
         }
 
         HomeModals(

@@ -203,6 +203,8 @@ object AtharPatternFactory {
         return bmp
     }
 
+    private var cachedTileBitmap: Bitmap? = null
+
     @Synchronized
     fun drawPattern(
         canvas: Canvas,
@@ -211,18 +213,23 @@ object AtharPatternFactory {
         state: PatternState,
         density: Float
     ) {
-        if (!state.isEnabled) return
+        if (!state.isEnabled || state.type == PatternType.NONE) return
 
         val key = getCacheKey(state, density)
         var paint = cachedPaint
         if (paint == null || cachedKey != key) {
+            val oldTile = cachedTileBitmap
             val tileBmp = createTile(state, density)
             val shader = BitmapShader(tileBmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
             paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
                 this.shader = shader
             }
             cachedPaint = paint
+            cachedTileBitmap = tileBmp
             cachedKey = key
+            if (oldTile != null && oldTile !== tileBmp && !oldTile.isRecycled) {
+                oldTile.recycle()
+            }
         }
 
         paint.alpha = (state.opacity * 255f).toInt().coerceIn(0, 255)
@@ -238,7 +245,7 @@ object AtharPatternFactory {
             val mode = when (state.blendMode) {
                 PatternBlend.SCREEN -> PorterDuff.Mode.SCREEN
                 PatternBlend.MULTIPLY -> PorterDuff.Mode.MULTIPLY
-                else -> PorterDuff.Mode.SRC_OVER
+                PatternBlend.OVERLAY, PatternBlend.SOFT_LIGHT -> PorterDuff.Mode.OVERLAY
             }
             paint.xfermode = PorterDuffXfermode(mode)
         }

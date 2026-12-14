@@ -58,6 +58,7 @@ fun CollagePanel(
     modifier: Modifier = Modifier,
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
+    val colors = LocalAtharColors.current
     val haptic = LocalHapticFeedback.current
     val activeCell = state.cells.find { it.id == state.activeCellId } ?: state.cells.firstOrNull()
     val activeIndex = state.cells.indexOfFirst { it.id == (activeCell?.id ?: "") }.coerceAtLeast(0)
@@ -79,7 +80,7 @@ fun CollagePanel(
             ) {
                 Text(
                     text = "قوالب الكولاج التحريرية",
-                    color = PureWhite,
+                    color = colors.textPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -108,8 +109,8 @@ fun CollagePanel(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) BurgundyAccent else StudioSurface)
-                            .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(10.dp))
+                            .background(if (isSelected) colors.accentFill else colors.surface)
+                            .border(0.5.dp, if (isSelected) colors.accentInk else colors.border, RoundedCornerShape(10.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onLayoutChange(layout)
@@ -119,7 +120,7 @@ fun CollagePanel(
                     ) {
                         Text(
                             text = layout.label,
-                            color = if (isSelected) PureWhite else MutedWhite,
+                            color = if (isSelected) colors.onAccent else colors.textSecondary,
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                         )
@@ -136,7 +137,7 @@ fun CollagePanel(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "الصور في الكولاج (اضغط للتأطير أو الاستبدال)", color = SubtleGray, fontSize = 11.sp)
+                    Text(text = "الصور في الكولاج (اضغط للتأطير أو الاستبدال)", color = colors.textMuted, fontSize = 11.sp)
                     if (onBatchPickPhotos != null) {
                         Text(
                             text = "تعبئة سريعة +",
@@ -167,8 +168,8 @@ fun CollagePanel(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (isSelected) StudioSurfaceElevated else StudioSurface)
-                                .border(1.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(10.dp))
+                                .background(if (isSelected) colors.elevated else colors.surface)
+                                .border(1.dp, if (isSelected) colors.accentInk else colors.border, RoundedCornerShape(10.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelectCell(cell.id)
@@ -183,13 +184,13 @@ fun CollagePanel(
                                 Icon(
                                     imageVector = Icons.Default.AddPhotoAlternate,
                                     contentDescription = null,
-                                    tint = if (cell.imageUri != null) CherryAccent else SubtleGray,
+                                    tint = if (cell.imageUri != null) colors.accentInk else colors.textMuted,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (cell.imageUri != null) "خلية ${idx + 1} ✓" else "خلية ${idx + 1} +",
-                                    color = if (isSelected) PureWhite else MutedWhite,
+                                    color = if (isSelected) colors.textPrimary else colors.textSecondary,
                                     fontSize = 11.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 )
@@ -249,7 +250,7 @@ fun CollagePanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "لون الإطار الخارجي", color = SubtleGray, fontSize = 11.5.sp)
+                Text(text = "لون الإطار الخارجي", color = colors.textMuted, fontSize = 11.5.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
                         0xFF0D0F14L to "أسود سينمائي",
@@ -263,7 +264,7 @@ fun CollagePanel(
                                 .size(24.dp)
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(Color(colorLong))
-                                .border(if (isSelected) 2.dp else 0.5.dp, if (isSelected) PureWhite else GlassBorder, RoundedCornerShape(6.dp))
+                                .border(if (isSelected) 2.dp else 0.5.dp, if (isSelected) colors.textPrimary else colors.border, RoundedCornerShape(6.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onFrameColorChange(colorLong)

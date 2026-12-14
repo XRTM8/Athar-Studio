@@ -323,7 +323,13 @@ class AtharUpdateManager(rawContext: Context) {
                 }
 
                 val conn = checkNotNull(activeConn)
+                val maxApkBytes = 200L * 1024L * 1024L
                 val fileLength = conn.contentLengthLong
+                if (fileLength > maxApkBytes) {
+                    _updateError.value = "حجم ملف التحديث يتجاوز الحد المسموح"
+                    _downloadProgress.value = null
+                    return@withContext
+                }
                 if (tempPartFile.exists()) tempPartFile.delete()
                 if (apkFile.exists()) apkFile.delete()
 
@@ -334,6 +340,12 @@ class AtharUpdateManager(rawContext: Context) {
                         var count: Int
                         while (input.read(data).also { count = it } != -1) {
                             total += count
+                            if (total > maxApkBytes) {
+                                tempPartFile.delete()
+                                _updateError.value = "حجم ملف التحديث يتجاوز الحد المسموح"
+                                _downloadProgress.value = null
+                                return@withContext
+                            }
                             if (fileLength > 0L) {
                                 _downloadProgress.value = (total.toFloat() / fileLength.toFloat()).coerceIn(0f, 1f)
                             }

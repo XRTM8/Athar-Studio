@@ -27,16 +27,27 @@ object AtharMaskRenderer {
     const val MAX_MASK_ASSET_DIM_PX = 1440
 
     private val reusableMatrix by lazy(LazyThreadSafetyMode.NONE) { Matrix() }
-    private val reusablePaint by lazy(LazyThreadSafetyMode.NONE) {
+    private val reusablePaint by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     }
-    private val reusableGradientPaint by lazy(LazyThreadSafetyMode.NONE) {
+    private val reusableGradientPaint by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
             style = Paint.Style.FILL
         }
     }
-    private val blurredBitmapCache by lazy(LazyThreadSafetyMode.NONE) {
-        object : LruCache<String, Pair<java.lang.ref.WeakReference<Bitmap>, Bitmap>>(2) {}
+    private val blurredBitmapCache by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        object : LruCache<String, Pair<java.lang.ref.WeakReference<Bitmap>, Bitmap>>(2) {
+            override fun entryRemoved(
+                evicted: Boolean,
+                key: String,
+                oldValue: Pair<java.lang.ref.WeakReference<Bitmap>, Bitmap>,
+                newValue: Pair<java.lang.ref.WeakReference<Bitmap>, Bitmap>?
+            ) {
+                if (evicted && oldValue.second !== oldValue.first.get() && !oldValue.second.isRecycled) {
+                    oldValue.second.recycle()
+                }
+            }
+        }
     }
 
     /**
@@ -105,10 +116,19 @@ object AtharMaskRenderer {
         cm.set(mat)
     }
 
+    @Synchronized
     fun buildColorFilter(state: AtharMaskState): ColorFilter? {
-        val isProcedural = state.proceduralType != null
+        val skipsWarmthInternally = when (state.proceduralType) {
+            app.xrtm8.athar.model.ProceduralMaskType.FILM_BORDER_35MM,
+            app.xrtm8.athar.model.ProceduralMaskType.STUDIO_PASSEPARTOUT,
+            app.xrtm8.athar.model.ProceduralMaskType.VECTOR_HALFTONE,
+            app.xrtm8.athar.model.ProceduralMaskType.PRECISION_SCANLINES,
+            app.xrtm8.athar.model.ProceduralMaskType.POLAROID_INSTANT_FRAME,
+            app.xrtm8.athar.model.ProceduralMaskType.PAPER_DECKLE_FRAME -> true
+            else -> false
+        }
         val defWarmth = AtharMaskCatalog.getById(state.activeMaskId)?.defaultWarmth ?: 0.35f
-        val warmthDelta = if (isProcedural || state.tintColorLong != null) 0f else (state.warmth - defWarmth)
+        val warmthDelta = if ((state.proceduralType != null && !skipsWarmthInternally) || state.tintColorLong != null) 0f else (state.warmth - defWarmth)
 
         val hasAdjustments = state.hueShift != 0f ||
                 state.contrast != 1.0f ||

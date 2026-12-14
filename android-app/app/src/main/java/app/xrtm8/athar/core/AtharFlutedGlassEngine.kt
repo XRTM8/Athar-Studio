@@ -129,13 +129,14 @@ object AtharFlutedGlassEngine {
         val feather = (state.edgeSoftness.coerceIn(0f, 1f) * 0.14f).coerceAtLeast(0.0001f)
 
         val outStrip = IntArray(w * min(STRIP_ROWS, h))
+        val maxReadH = min(h, STRIP_ROWS + 2 * margin)
+        val srcBuf = IntArray(w * maxReadH)
         var yStart = 0
         while (yStart < h) {
             val rows = min(STRIP_ROWS, h - yStart)
             val readTop = max(0, yStart - margin)
             val readBottom = min(h, yStart + rows + margin)
             val readH = readBottom - readTop
-            val srcBuf = IntArray(w * readH)
             source.getPixels(srcBuf, 0, w, 0, readTop, w, readH)
 
             for (r in 0 until rows) {
@@ -199,30 +200,82 @@ object AtharFlutedGlassEngine {
             }
             return
         }
-        val table = buildVerticalLookup(w, state)
+        val normAngle = ((state.angleDegrees % 360f) + 360f) % 360f
+        val isAxisAligned = abs(normAngle) < 0.5f || abs(normAngle - 180f) < 0.5f || abs(normAngle - 360f) < 0.5f
         val dispersion = state.chromaticDispersion.coerceIn(0f, 1f)
         val hasDispersion = dispersion > 0.01f
 
+        if (isAxisAligned) {
+            val table = buildVerticalLookup(w, state)
+            for (y in 0 until h) {
+                val rowBase = y * w
+                for (x in 0 until w) {
+                    val alphaCov = table.coverageAlpha[x]
+                    if (alphaCov <= 0.001f) {
+                        outPixels[rowBase + x] = srcPixels[rowBase + x]
+                        continue
+                    }
+                    val disp = table.xOffset[x]
+                    val sampled = if (hasDispersion) {
+                        val shift = disp * 0.30f * dispersion
+                        val rPx = sampleRowHorizontal(srcPixels, rowBase, w, x + disp + shift)
+                        val gPx = sampleRowHorizontal(srcPixels, rowBase, w, x + disp)
+                        val bPx = sampleRowHorizontal(srcPixels, rowBase, w, x + disp - shift)
+                        (gPx and 0xFF00FF00.toInt()) or (rPx and 0x00FF0000) or (bPx and 0x000000FF)
+                    } else {
+                        sampleRowHorizontal(srcPixels, rowBase, w, x + disp)
+                    }
+                    val lit = applyGlassLighting(sampled, table.lightDelta[x])
+                    outPixels[rowBase + x] = if (alphaCov >= 0.999f) lit else lerpArgb(srcPixels[rowBase + x], lit, alphaCov)
+                }
+            }
+            return
+        }
+
+        val intensity = state.intensity.coerceIn(0f, 1f)
+        val ribCount = state.ribCount.coerceIn(4, 90)
+        val ribWidth = (w.toFloat() / ribCount).coerceAtLeast(3f)
+        val maxDisp = ribWidth * 0.55f * intensity
+        val rad = Math.toRadians(state.angleDegrees.toDouble())
+        val cosA = cos(rad).toFloat()
+        val sinA = sin(rad).toFloat()
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        val cov = state.coverage.coerceIn(0.1f, 1.0f)
+        val hasPartial = cov < 0.999f
+        val spanProj = abs(w * cosA) + abs(h * sinA)
+        val halfSpan = spanProj * 0.5f
+        val feather = (state.edgeSoftness.coerceIn(0f, 1f) * 0.14f).coerceAtLeast(0.0001f)
+
         for (y in 0 until h) {
+            val dy = y - cy
             val rowBase = y * w
             for (x in 0 until w) {
-                val alphaCov = table.coverageAlpha[x]
-                if (alphaCov <= 0.001f) {
-                    outPixels[rowBase + x] = srcPixels[rowBase + x]
-                    continue
+                val dx = x - cx
+                val proj = dx * cosA + dy * sinA
+                val origPx = srcPixels[rowBase + x]
+                var covAlpha = 1f
+                if (hasPartial) {
+                    val normPos = ((proj + halfSpan) / spanProj.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    val dist = if (state.coverageFromStart) (cov - normPos) else (normPos - (1f - cov))
+                    covAlpha = if (state.edgeSoftness <= 0.01f) {
+                        if (dist >= 0f) 1f else 0f
+                    } else {
+                        ((dist / feather) + 0.5f).coerceIn(0f, 1f)
+                    }
+                    if (covAlpha <= 0.001f) {
+                        outPixels[rowBase + x] = origPx
+                        continue
+                    }
                 }
-                val disp = table.xOffset[x]
-                val sampled = if (hasDispersion) {
-                    val shift = disp * 0.30f * dispersion
-                    val rPx = sampleRowHorizontal(srcPixels, rowBase, w, x + disp + shift)
-                    val gPx = sampleRowHorizontal(srcPixels, rowBase, w, x + disp)
-                    val bPx = sampleRowHorizontal(srcPixels, rowBase, w, x + disp - shift)
-                    (gPx and 0xFF00FF00.toInt()) or (rPx and 0x00FF0000) or (bPx and 0x000000FF)
-                } else {
-                    sampleRowHorizontal(srcPixels, rowBase, w, x + disp)
-                }
-                val lit = applyGlassLighting(sampled, table.lightDelta[x])
-                outPixels[rowBase + x] = if (alphaCov >= 0.999f) lit else lerpArgb(srcPixels[rowBase + x], lit, alphaCov)
+                val flutePos = (proj + halfSpan) / ribWidth
+                val phase = (flutePos - floor(flutePos)) * 2f - 1f
+                val disp = (-phase * maxDisp) * (0.72f + 0.28f * (1f - phase * phase))
+                val sx = (x + disp * cosA).coerceIn(0f, (w - 1).toFloat())
+                val sy = (y + disp * sinA).coerceIn(0f, (h - 1).toFloat())
+                val sampled = sampleBilinear(srcPixels, w, 0, h, sx, sy)
+                val lit = applyGlassLighting(sampled, (-phase * 14f) * intensity)
+                outPixels[rowBase + x] = if (covAlpha >= 0.999f) lit else lerpArgb(origPx, lit, covAlpha)
             }
         }
     }

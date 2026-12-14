@@ -166,30 +166,33 @@ object ArabicParagraphJustifier {
         var oppCounter = 0
 
         for (word in words) {
+            val wordOpps = PureArabicKashidaEngine.findOpportunities(word)
             val tokens = PureArabicKashidaEngine.tokenizeWord(word)
-            if (tokens.size < 2) {
+            if (tokens.size < 2 || wordOpps.isEmpty()) {
+                oppCounter += wordOpps.size
                 resultWords.add(word)
                 continue
             }
 
             val sb = StringBuilder()
+            var localOppIdx = 0
             for (i in tokens.indices) {
                 sb.append(tokens[i].char)
                 sb.append(tokens[i].suffix)
 
-                if (i < tokens.size - 1) {
-                    if (oppCounter < opps.size &&
-                        opps[oppCounter].baseChar == tokens[i].char &&
-                        opps[oppCounter].nextChar == tokens[i + 1].char
-                    ) {
-                        val kCount = countPerOpp[oppCounter]
+                if (i < tokens.size - 1 && localOppIdx < wordOpps.size) {
+                    val wOpp = wordOpps[localOppIdx]
+                    if (wOpp.baseChar == tokens[i].char && wOpp.nextChar == tokens[i + 1].char) {
+                        val globalIdx = oppCounter + localOppIdx
+                        val kCount = if (globalIdx < countPerOpp.size) countPerOpp[globalIdx] else 0
                         if (kCount > 0) {
                             sb.append("ـ".repeat(kCount))
                         }
-                        oppCounter++
+                        localOppIdx++
                     }
                 }
             }
+            oppCounter += wordOpps.size
             resultWords.add(sb.toString())
         }
 

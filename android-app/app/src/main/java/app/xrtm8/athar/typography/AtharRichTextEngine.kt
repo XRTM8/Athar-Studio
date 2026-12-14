@@ -114,7 +114,7 @@ object AtharRichTextEngine {
                 tp.textSize = tp.textSize * scaleMultiplier
             }
             if (kotlin.math.abs(baselineShiftPx) > 0.01f) {
-                tp.baselineShift += baselineShiftPx.toInt()
+                tp.baselineShift += kotlin.math.round(baselineShiftPx).toInt()
             }
         }
     }
@@ -313,7 +313,9 @@ object AtharRichTextEngine {
             fontFeatures = fontFeatures,
             includeColorSpans = includeColorSpans
         )
-        richLayoutCache[key]?.let { return it }
+        synchronized(richLayoutCache) {
+            richLayoutCache[key]?.let { return it }
+        }
 
         val paint = buildTextPaintFromLayer(context, layer, canvasWidth, fontFeatures)
         val (layout, mappedSpans) = buildRichStaticLayout(context, layer, paint, canvasWidth, includeColorSpans)
@@ -357,7 +359,10 @@ object AtharRichTextEngine {
             maxLineRight = maxLineRight,
             layoutResult = result
         )
-        richLayoutCache[key] = entry
+        synchronized(richLayoutCache) {
+            richLayoutCache[key]?.let { return it }
+            richLayoutCache[key] = entry
+        }
         return entry
     }
 
@@ -433,16 +438,45 @@ object AtharRichTextEngine {
                     canvas.restore()
                 }
 
-                // 3. Draw Stroke Pass
+                // 3. Draw Stroke Pass (preserve per-word colors in hollow mode when spans have colors)
                 if (effectiveStroke > 0f) {
-                    mp.style = Paint.Style.STROKE
-                    mp.strokeJoin = Paint.Join.ROUND
-                    mp.strokeCap = Paint.Cap.ROUND
-                    mp.strokeWidth = (effectiveStroke / 380f) * canvasWidth
-                    mp.shader = null
-                    mp.maskFilter = null
-                    mp.color = layer.strokeColorLong.toInt()
-                    monoEntry.layout.draw(canvas)
+                    val useSpanColorsForStroke = layer.isHollowText && layer.textSpans.any { it.textColorLong != null }
+                    if (useSpanColorsForStroke) {
+                        synchronized(fillEntry) {
+                            val fp = fillEntry.paint
+                            val prevStyle = fp.style
+                            val prevStrokeW = fp.strokeWidth
+                            val prevJoin = fp.strokeJoin
+                            val prevCap = fp.strokeCap
+                            val prevColor = fp.color
+                            val prevShader = fp.shader
+                            val prevMask = fp.maskFilter
+                            fp.style = Paint.Style.STROKE
+                            fp.strokeJoin = Paint.Join.ROUND
+                            fp.strokeCap = Paint.Cap.ROUND
+                            fp.strokeWidth = (effectiveStroke / 380f) * canvasWidth
+                            fp.shader = null
+                            fp.maskFilter = null
+                            fp.color = layer.strokeColorLong.toInt()
+                            fillEntry.layout.draw(canvas)
+                            fp.style = prevStyle
+                            fp.strokeWidth = prevStrokeW
+                            fp.strokeJoin = prevJoin
+                            fp.strokeCap = prevCap
+                            fp.color = prevColor
+                            fp.shader = prevShader
+                            fp.maskFilter = prevMask
+                        }
+                    } else {
+                        mp.style = Paint.Style.STROKE
+                        mp.strokeJoin = Paint.Join.ROUND
+                        mp.strokeCap = Paint.Cap.ROUND
+                        mp.strokeWidth = (effectiveStroke / 380f) * canvasWidth
+                        mp.shader = null
+                        mp.maskFilter = null
+                        mp.color = layer.strokeColorLong.toInt()
+                        monoEntry.layout.draw(canvas)
+                    }
                 }
                 mp.style = Paint.Style.FILL
                 mp.maskFilter = null

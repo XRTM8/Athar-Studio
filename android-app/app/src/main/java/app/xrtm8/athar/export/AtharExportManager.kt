@@ -251,7 +251,8 @@ object AtharExportManager {
     private fun shareExportedBitmap(context: Context, bitmap: Bitmap, filename: String, exportFormat: ExportImageFormat, quality: Int) {
         val cacheDir = File(context.cacheDir, "exports").apply {
             mkdirs()
-            listFiles()?.forEach { it.delete() }
+            val cutoff = System.currentTimeMillis() - 3_600_000L
+            listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
         }
         val shareFile = File(cacheDir, filename)
         val format = resolveCompressFormat(exportFormat, quality)

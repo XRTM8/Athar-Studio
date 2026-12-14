@@ -646,8 +646,8 @@ object AtharOpticalLensEngine {
                 for (step in 1..rayLen) {
                     val fx = peak.x + dx * step
                     val fy = peak.y + dy * step
-                    val ix = fx.toInt()
-                    val iy = fy.toInt()
+                    val ix = kotlin.math.floor(fx).toInt()
+                    val iy = kotlin.math.floor(fy).toInt()
                     if (ix !in 0 until w - 1 || iy !in 0 until h - 1) break
 
                     val t = step.toFloat() / rayLen

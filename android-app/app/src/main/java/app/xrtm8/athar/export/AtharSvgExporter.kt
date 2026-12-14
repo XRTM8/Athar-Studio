@@ -109,20 +109,41 @@ object AtharSvgExporter {
 
         // Canvas Background
         if (!state.isTransparentBg) {
-            val bgHex = if (state.solidBgColorLong != null) colorToHex(state.solidBgColorLong) else "#000000"
-            sb.appendLine("""  <rect width="100%" height="100%" fill="$bgHex" />""")
-            if (state.gradientScrim.isEnabled) {
-                sb.appendLine("""  <rect width="100%" height="100%" fill="url(#bg_scrim)" />""")
-            }
-            if (state.patternState.isEnabled) {
-                val pBlend = when (state.patternState.blendMode) {
-                    app.xrtm8.athar.model.PatternBlend.OVERLAY -> "overlay"
-                    app.xrtm8.athar.model.PatternBlend.SOFT_LIGHT -> "soft-light"
-                    app.xrtm8.athar.model.PatternBlend.SCREEN -> "screen"
-                    app.xrtm8.athar.model.PatternBlend.MULTIPLY -> "multiply"
+            val needsRasterBg = context != null && (
+                state.backgroundImageUri != null ||
+                state.collageState.layout != app.xrtm8.athar.model.CollageLayoutType.NONE ||
+                state.maskState.isEnabled
+            )
+            if (needsRasterBg && context != null) {
+                runCatching {
+                    val bmp = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                    val bmpCanvas = android.graphics.Canvas(bmp)
+                    app.xrtm8.athar.core.AtharBackgroundPipeline.renderSoftwareBackground(context, bmpCanvas, state, width, height)
+                    val baos = java.io.ByteArrayOutputStream()
+                    bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 95, baos)
+                    bmp.recycle()
+                    val b64 = android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP)
+                    sb.appendLine("""  <image width="100%" height="100%" preserveAspectRatio="xMidYMid slice" href="data:image/png;base64,$b64" />""")
+                }.onFailure {
+                    val bgHex = if (state.solidBgColorLong != null) colorToHex(state.solidBgColorLong) else "#000000"
+                    sb.appendLine("""  <rect width="100%" height="100%" fill="$bgHex" />""")
                 }
-                val pOpacity = fmt(state.patternState.opacity.coerceIn(0f, 1f))
-                sb.appendLine("""  <rect width="100%" height="100%" fill="url(#bg_pattern)" opacity="$pOpacity" style="mix-blend-mode: $pBlend" />""")
+            } else {
+                val bgHex = if (state.solidBgColorLong != null) colorToHex(state.solidBgColorLong) else "#000000"
+                sb.appendLine("""  <rect width="100%" height="100%" fill="$bgHex" />""")
+                if (state.gradientScrim.isEnabled) {
+                    sb.appendLine("""  <rect width="100%" height="100%" fill="url(#bg_scrim)" />""")
+                }
+                if (state.patternState.isEnabled) {
+                    val pBlend = when (state.patternState.blendMode) {
+                        app.xrtm8.athar.model.PatternBlend.OVERLAY -> "overlay"
+                        app.xrtm8.athar.model.PatternBlend.SOFT_LIGHT -> "soft-light"
+                        app.xrtm8.athar.model.PatternBlend.SCREEN -> "screen"
+                        app.xrtm8.athar.model.PatternBlend.MULTIPLY -> "multiply"
+                    }
+                    val pOpacity = fmt(state.patternState.opacity.coerceIn(0f, 1f))
+                    sb.appendLine("""  <rect width="100%" height="100%" fill="url(#bg_pattern)" opacity="$pOpacity" style="mix-blend-mode: $pBlend" />""")
+                }
             }
         }
 
@@ -140,14 +161,18 @@ object AtharSvgExporter {
                 val geom = app.xrtm8.athar.core.ShapeGeometryResolver.resolve(sc, width.toFloat(), height.toFloat())
                 val shapeW = geom.widthPx
                 val shapeH = geom.heightPx
-                val fillAttr = if (geom.shouldFill) colorToHex(sc.fillColorLong) else "none"
+                val fillAttr = if (geom.shouldFill) {
+                    val fAlpha = ((sc.fillColorLong ushr 24) and 0xFF) / 255f
+                    """${colorToHex(sc.fillColorLong)}" fill-opacity="${fmt(fAlpha)}"""
+                } else "none"
                 val strokeAttrShape = if (geom.shouldStroke) {
                     val col = if (sc.isStroked || sc.type == app.xrtm8.athar.model.ShapeType.FRAME || sc.type == app.xrtm8.athar.model.ShapeType.CIRCLE) {
                         sc.strokeColorLong
                     } else {
                         sc.fillColorLong
                     }
-                    """stroke="${colorToHex(col)}" stroke-width="${fmt(geom.strokeWidthPx)}""""
+                    val sAlpha = ((col ushr 24) and 0xFF) / 255f
+                    """stroke="${colorToHex(col)}" stroke-opacity="${fmt(sAlpha)}" stroke-width="${fmt(geom.strokeWidthPx)}""""
                 } else ""
                 sb.appendLine("""  <g transform="translate(${fmt(cx)}, ${fmt(cy)}) rotate(${fmt(layer.rotationAngle)}) scale(${fmt(layer.scaleFactor)})" opacity="${fmt(layer.textOpacity)}"$filterAttr$blendStyleAttr>""")
                 when (sc.type) {
@@ -186,7 +211,7 @@ object AtharSvgExporter {
                 """stroke="$strokeHex" stroke-width="${effectiveStroke * density}" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill""""
             } else ""
 
-            sb.appendLine("""  <g transform="translate($cx, $cy) rotate(${layer.rotationAngle}) scale(${layer.scaleFactor})"$filterAttr$blendStyleAttr>""")
+            sb.appendLine("""  <g transform="translate($cx, $cy) rotate(${layer.rotationAngle}) scale(${layer.scaleFactor})" opacity="${fmt(layer.textOpacity)}"$filterAttr$blendStyleAttr>""")
 
             if (layer.enableGlassBackdrop) {
                 appendGlassBackdropSvg(
@@ -212,14 +237,14 @@ object AtharSvgExporter {
                 val oy = -rLayout.height / 2f
                 val highlights = AtharRichTextEngine.computeHighlightRects(rLayout, effectiveLayer.displayText, rMapped, width.toFloat())
                 highlights.forEach { hl ->
-                    val hex = String.format("#%06X", 0xFFFFFF and hl.color)
+                    val hex = String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and hl.color)
                     val alpha = (((hl.color ushr 24) and 0xFF) / 255f) * layer.textOpacity.coerceIn(0f, 1f)
                     val rx = ox + hl.rect.left
                     val ry = oy + hl.rect.top
                     val rw = hl.rect.width()
                     val rh = hl.rect.height()
                     val border = if (hl.borderColor != null && hl.borderWidthPx > 0.5f) {
-                        """ stroke="${String.format("#%06X", 0xFFFFFF and hl.borderColor)}" stroke-width="${hl.borderWidthPx}" stroke-opacity="${layer.textOpacity.coerceIn(0f, 1f)}""""
+                        """ stroke="${String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and hl.borderColor)}" stroke-width="${hl.borderWidthPx}" stroke-opacity="${layer.textOpacity.coerceIn(0f, 1f)}""""
                     } else ""
                     sb.appendLine("""    <rect x="$rx" y="$ry" width="$rw" height="$rh" rx="${hl.cornerRadiusPx}" ry="${hl.cornerRadiusPx}" fill="$hex" fill-opacity="$alpha"$border />""")
                 }
@@ -623,7 +648,12 @@ object AtharSvgExporter {
         return out.toString()
     }
 
-    private fun sanitizeId(id: String): String = id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+    private fun sanitizeId(id: String): String {
+        val clean = id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+        if (clean == id && clean.isNotEmpty()) return clean
+        val suffix = id.hashCode().toUInt().toString(16)
+        return "${clean}_$suffix"
+    }
 
     suspend fun exportSvg(
         context: Context,
@@ -637,7 +667,8 @@ object AtharSvgExporter {
 
             val cacheDir = File(context.cacheDir, "exports").apply {
                 mkdirs()
-                listFiles()?.forEach { it.delete() }
+                val cutoff = System.currentTimeMillis() - 3_600_000L
+                listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
             }
             val shareFile = File(cacheDir, filename)
             FileOutputStream(shareFile).use { out ->
@@ -654,6 +685,8 @@ object AtharSvgExporter {
                     mimeType = "image/svg+xml",
                     chooserTitle = "مشاركة ملف SVG من أثر"
                 )
+            } else {
+                shareFile.delete()
             }
 
             Result.success("تم تصدير النصوص متجهياً بنجاح (SVG)")

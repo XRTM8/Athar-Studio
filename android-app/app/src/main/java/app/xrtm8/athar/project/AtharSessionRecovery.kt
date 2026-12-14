@@ -81,8 +81,22 @@ object AtharSessionRecovery {
             val preservedMotion = if (root.has("preserved_motion_json") && !root.isNull("preserved_motion_json")) {
                 root.optString("preserved_motion_json", "").takeIf { it.isNotBlank() }
             } else null
-            val state = AtharProjectSerializer.deserializeCanvasState(canvasJson, bgUri)
+            val rawState = AtharProjectSerializer.deserializeCanvasState(canvasJson, bgUri)
                 .copy(preservedMotionJson = preservedMotion)
+            val validatedMaskUri = rawState.maskState.customMaskUri?.takeIf { uriStr ->
+                val parsed = runCatching { Uri.parse(uriStr) }.getOrNull()
+                if (parsed?.scheme == "file") parsed.path?.let { p -> File(p).exists() } == true else true
+            }
+            val validatedCells = rawState.collageState.cells.map { cell ->
+                val validCellUri = cell.imageUri?.takeIf { uri ->
+                    if (uri.scheme == "file") uri.path?.let { p -> File(p).exists() } == true else true
+                }
+                if (validCellUri == cell.imageUri) cell else cell.copy(imageUri = validCellUri)
+            }
+            val state = rawState.copy(
+                maskState = rawState.maskState.copy(customMaskUri = validatedMaskUri),
+                collageState = rawState.collageState.copy(cells = validatedCells)
+            )
             RecoveredSession(state = state, projectId = projectId, savedAtMs = savedAt)
         }.getOrNull()
     }
@@ -121,7 +135,10 @@ object AtharSessionRecovery {
             val cells = canvas.optJSONArray("collage_cells")
             if (cells != null) {
                 for (i in 0 until cells.length()) {
-                    addUriString(cells.optJSONObject(i)?.optString("image_uri", ""))
+                    val cellObj = cells.optJSONObject(i)
+                    val uri = cellObj?.optString("uri", "")?.takeIf { it.isNotBlank() }
+                        ?: cellObj?.optString("image_uri", "")
+                    addUriString(uri)
                 }
             }
         }

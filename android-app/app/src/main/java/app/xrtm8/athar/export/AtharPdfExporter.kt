@@ -20,10 +20,11 @@ object AtharPdfExporter {
         onShareRequested: Boolean = false
     ): Result<String> = withContext(Dispatchers.IO) {
         val document = PdfDocument()
+        var shareFile: File? = null
         try {
-            val ratio = state.aspectRatio.ratio ?: (9f / 16f)
+            val ratio = (state.aspectRatio.ratio ?: (9f / 16f)).coerceAtLeast(0.1f)
             val baseWidth = 1080
-            val baseHeight = (baseWidth / ratio).toInt()
+            val baseHeight = (baseWidth / ratio).toInt().coerceIn(64, 4096)
 
             val pageInfo = PdfDocument.PageInfo.Builder(baseWidth, baseHeight, 1).create()
             val page = document.startPage(pageInfo)
@@ -37,28 +38,37 @@ object AtharPdfExporter {
             val filename = "Athar_Vector_${System.currentTimeMillis()}.pdf"
             val cacheDir = File(context.cacheDir, "exports").apply {
                 mkdirs()
-                listFiles()?.forEach { it.delete() }
+                val cutoff = System.currentTimeMillis() - 3_600_000L
+                listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
             }
-            val shareFile = File(cacheDir, filename)
-            FileOutputStream(shareFile).use { out ->
+            val file = File(cacheDir, filename)
+            shareFile = file
+            FileOutputStream(file).use { out ->
                 document.writeTo(out)
             }
 
-            AtharDocumentFileHelper.saveDocumentToDownloads(context, shareFile, filename, "application/pdf")
+            AtharDocumentFileHelper.saveDocumentToDownloads(context, file, filename, "application/pdf")
 
             if (onShareRequested) {
                 AtharDocumentFileHelper.shareDocumentFile(
                     context = context,
-                    shareFile = shareFile,
+                    shareFile = file,
                     filename = filename,
                     mimeType = "application/pdf",
                     chooserTitle = "مشاركة ملف PDF من أثر"
                 )
+            } else {
+                file.delete()
             }
 
             Result.success("تم تصدير مستند PDF بنجاح إلى مجلد التنزيلات")
-        } catch (e: Exception) {
-            Result.failure(e)
+        } catch (t: Throwable) {
+            shareFile?.delete()
+            if (t is OutOfMemoryError) {
+                Result.failure(Exception("نفدت الذاكرة أثناء إنشاء ملف PDF", t))
+            } else {
+                Result.failure(t)
+            }
         } finally {
             document.close()
         }

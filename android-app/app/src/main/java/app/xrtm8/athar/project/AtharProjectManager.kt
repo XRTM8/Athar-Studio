@@ -480,7 +480,7 @@ object AtharProjectManager {
             if (photos.isEmpty()) {
                 sessionDir.deleteRecursively()
             } else {
-                activeSessionAssetDirs = activeSessionAssetDirs + sessionDir.absolutePath
+                activeSessionAssetDirs = setOf(sessionDir.absolutePath)
             }
             val preservedMotion = rootManifest.optJSONObject("motion")?.toString()
             AtharProjectSerializer.deserializeCanvasState(canvas, photos[BACKGROUND_ENTRY_NAME]?.let { Uri.fromFile(it) })
@@ -704,8 +704,10 @@ object AtharProjectManager {
             val assetsDir = getAssetsDir(context)
             val mergedActive = activeAssetPaths + activeSessionAssetDirs
             assetsDir.listFiles()?.forEach { entry ->
+                val entryPath = entry.absolutePath
+                val entryPrefix = entryPath + File.separator
                 val isReferenced = mergedActive.any { path ->
-                    path.startsWith(entry.absolutePath) || entry.absolutePath.startsWith(path)
+                    path == entryPath || path.startsWith(entryPrefix) || entryPath.startsWith(path + File.separator)
                 }
                 if (!isReferenced && (maxAgeMs <= 0L || (now - entry.lastModified() > maxAgeMs))) {
                     entry.deleteRecursively()

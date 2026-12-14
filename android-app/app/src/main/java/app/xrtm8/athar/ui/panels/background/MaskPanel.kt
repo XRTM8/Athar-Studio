@@ -49,6 +49,7 @@ fun MaskPanel(
     onWarmthChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalAtharColors.current
     val haptic = LocalHapticFeedback.current
 
     Column(
@@ -63,7 +64,7 @@ fun MaskPanel(
         ) {
             Text(
                 text = "نظام الأقنعة والتدرج الأسود (خلف النص)",
-                color = PureWhite,
+                color = colors.textPrimary,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -109,7 +110,7 @@ fun MaskPanel(
             onWarmthChange = onWarmthChange
         )
 
-        HorizontalDivider(color = GlassBorder, thickness = 0.5.dp)
+        HorizontalDivider(color = colors.border, thickness = 0.5.dp)
 
         // 4. Atmospheric Black Gradient
         BlackGradientSection(

@@ -189,8 +189,11 @@ fun ColorsMaterialsSection(
                                 .background(colors.surface)
                                 .border(0.75.dp, colors.accentFill, CircleShape)
                                 .clickable {
-                                    val nextStops = cg.stops + CustomGradientStop(0xFFFFFFFFL, 0.5f)
-                                    onCustomGradientChange(cg.copy(stops = nextStops.sortedBy { it.position }))
+                                    val nextIdx = cg.stops.size
+                                    val nextPos = if (nextIdx == 2) 0.5f else 0.75f
+                                    val nextStops = (cg.stops + CustomGradientStop(0xFFFFFFFFL, nextPos))
+                                        .sortedBy { it.position }
+                                    onCustomGradientChange(cg.copy(stops = nextStops))
                                     onSliderChangeFinished?.invoke()
                                 },
                             contentAlignment = Alignment.Center
@@ -212,6 +215,25 @@ fun ColorsMaterialsSection(
                                 .padding(horizontal = 6.dp, vertical = 4.dp)
                         )
                     }
+                }
+                val lastIdx = cg.stops.lastIndex.coerceAtLeast(0)
+                val activeStop = cg.stops.getOrNull(lastIdx)
+                if (activeStop != null && cg.stops.size >= 2) {
+                    StudioSlider(
+                        title = "موضع النقطة ${lastIdx + 1}",
+                        value = activeStop.position,
+                        onValueChange = { pos ->
+                            val updated = cg.stops.toMutableList().apply {
+                                set(lastIdx, activeStop.copy(position = pos.coerceIn(0f, 1f)))
+                            }.sortedBy { it.position }
+                            onCustomGradientChange(cg.copy(stops = updated))
+                        },
+                        onValueChangeFinished = onSliderChangeFinished,
+                        valueRange = 0f..1f,
+                        step = 0.02f,
+                        defaultValue = if (lastIdx == 0) 0f else 1f,
+                        valueDisplay = "${(activeStop.position * 100).toInt()}%"
+                    )
                 }
                 StudioSlider(
                     title = "زاوية التدرج الحر",

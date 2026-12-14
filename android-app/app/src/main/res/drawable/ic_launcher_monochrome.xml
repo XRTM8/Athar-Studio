@@ -5,24 +5,19 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Crown Diamond (Nuqta, Unified 5.2dp) -->
+    <!-- Monochrome Crown Diamond -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,24.8 L59.2,30 L54,35.2 L48.8,30 Z" />
+        android:pathData="M54,25 L59.5,30.5 L54,36 L48.5,30.5 Z" />
 
-    <!-- Calligraphic Alif Stroke -->
+    <!-- Monochrome Geometric Alif -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M51,42 C51,42 58,43 58,46 L57,75 C57,80 49,82 49,82 C49,82 53,78 53,74 L54,48 C54,45 51,42 51,42 Z" />
+        android:pathData="M50.5,41 L57.5,44 L57.5,73.5 C57.5,77.5 54,80.5 50.5,82 L50.5,74.5 L50.5,41 Z" />
 
-    <!-- Calligraphic Kashida Tail Ribbon -->
+    <!-- Monochrome Kashida Bar -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M36,68 C44,65 55,64 66,70 C74,74 78,71 78,71 C78,71 73,76 64,74 C54,71 45,72 36,68 Z" />
-
-    <!-- Tip Diamond (Nuqta) -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M70,64 L74,68 L70,72 L66,68 Z" />
+        android:pathData="M34,67.5 L74,67.5 L70.5,72.5 L37.5,72.5 Z" />
 
 </vector>

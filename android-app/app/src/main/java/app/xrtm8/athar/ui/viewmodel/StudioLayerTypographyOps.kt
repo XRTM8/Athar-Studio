@@ -164,18 +164,6 @@ internal object StudioLayerTypographyOps {
         }
     }
 
-    fun justifyLines(context: Context, active: TextLayer): String? {
-        if (!active.rawText.contains('\n')) return null
-        val justified = ArabicParagraphJustifier.justifyLines(active.rawText, buildTextMeasurePaint(context, active))
-        return justified.takeIf { it != active.displayText }
-    }
-
-    fun balanceBlock(context: Context?, active: TextLayer): String? {
-        if (!active.displayText.contains('\n')) return null
-        val paint = context?.let { buildTextMeasurePaint(it, active) }
-        return ArabicParagraphJustifier.balanceArabicBlock(active.displayText, paint)
-    }
-
     fun refitForAspectRatio(state: CanvasState, ratio: CanvasAspectRatio, autoRefit: Boolean): CanvasState {
         val oldRatio = state.aspectRatio
         if (!autoRefit || oldRatio.ratio == null || ratio.ratio == null) {
@@ -185,7 +173,7 @@ internal object StudioLayerTypographyOps {
         val refittedLayers = state.layers.map { layer ->
             val newNormY = (layer.normOffsetY * heightFactor).coerceIn(-0.42f, 0.42f)
             val newScale = if (heightFactor < 1.0f) {
-                (layer.scaleFactor * heightFactor.coerceAtLeast(0.70f)).coerceIn(0.2f, 3.0f)
+                (layer.scaleFactor * heightFactor.coerceAtLeast(0.70f)).coerceIn(0.25f, 4.0f)
             } else {
                 layer.scaleFactor
             }

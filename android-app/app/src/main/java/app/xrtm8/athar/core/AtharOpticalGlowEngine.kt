@@ -251,11 +251,37 @@ object AtharOpticalGlowEngine {
         if (radius <= 0 || w <= 0 || h <= 0) return pixels
         val perPassRadius = max(1, (radius / max(1, passes - 1)).coerceIn(1, 30))
         val intermediate = IntArray(w * h)
-        var current = pixels.copyOf()
+        val current = pixels.copyOf()
+
+        // Premultiply RGB by alpha so dark neighbors (a=0, rgb=0) don't cause weight^2 attenuation
+        for (i in current.indices) {
+            val c = current[i]
+            val a = (c ushr 24) and 0xFF
+            if (a == 0) {
+                current[i] = 0
+            } else if (a < 255) {
+                val r = (((c shr 16) and 0xFF) * a + 127) / 255
+                val g = (((c shr 8) and 0xFF) * a + 127) / 255
+                val b = ((c and 0xFF) * a + 127) / 255
+                current[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
 
         repeat(passes.coerceIn(1, 3)) {
             boxPassHorizontal(current, intermediate, w, h, perPassRadius)
             boxPassVertical(intermediate, current, w, h, perPassRadius)
+        }
+
+        // Unpremultiply RGB so Bitmap.setPixels premultiplies cleanly once
+        for (i in current.indices) {
+            val c = current[i]
+            val a = (c ushr 24) and 0xFF
+            if (a in 1..254) {
+                val r = ((((c shr 16) and 0xFF) * 255) / a).coerceIn(0, 255)
+                val g = ((((c shr 8) and 0xFF) * 255) / a).coerceIn(0, 255)
+                val b = (((c and 0xFF) * 255) / a).coerceIn(0, 255)
+                current[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+            }
         }
         return current
     }

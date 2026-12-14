@@ -84,8 +84,8 @@ fun StudioConsoleDrawer(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val isAmoledWhite = LocalAmoledWhite.current
-    val drawerBg = if (isAmoledWhite) GlassBackgroundWhite else GlassBackground
-    val drawerBorder = if (isAmoledWhite) WhiteBorder else GlassBorder
+    val drawerBg = if (isAmoledWhite) GlassBackgroundWhite else androidx.compose.ui.graphics.Color(0xFF0A0A0A)
+    val drawerBorder = if (isAmoledWhite) WhiteBorder else androidx.compose.ui.graphics.Color(0xFF222222)
     val titleColor = if (isAmoledWhite) DarkText else PureWhite
     val closeTint = if (isAmoledWhite) DarkTextSubtle else SubtleGray
     val extractedPalette by viewModel.extractedPalette.collectAsState()
@@ -102,8 +102,8 @@ fun StudioConsoleDrawer(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(drawerBg)
-                .border(width = 0.5.dp, color = drawerBorder, shape = RoundedCornerShape(22.dp))
+                .background(drawerBg.copy(alpha = 0.96f))
+                .border(width = 1.dp, color = drawerBorder, shape = RoundedCornerShape(22.dp))
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Column(

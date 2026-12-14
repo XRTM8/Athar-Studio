@@ -187,52 +187,73 @@ object AtharDetailEnhancerEngine {
     ) {
         val div = radius * 2 + 1
 
-        // Horizontal pass
+        // Horizontal pass (alpha-weighted so transparent edges don't bleed RGB=0 black halos)
         for (y in 0 until h) {
             val rowOff = y * w
+            var aSum = 0
             var rSum = 0
             var gSum = 0
             var bSum = 0
             for (k in -radius..radius) {
                 val x = k.coerceIn(0, w - 1)
                 val c = src[rowOff + x]
-                rSum += (c shr 16) and 0xFF
-                gSum += (c shr 8) and 0xFF
-                bSum += c and 0xFF
+                val a = (c ushr 24) and 0xFF
+                aSum += a
+                rSum += ((c shr 16) and 0xFF) * a
+                gSum += ((c shr 8) and 0xFF) * a
+                bSum += (c and 0xFF) * a
             }
             for (x in 0 until w) {
-                temp[rowOff + x] = ((rSum / div) shl 16) or ((gSum / div) shl 8) or (bSum / div)
+                val avgA = aSum / div
+                if (aSum > 0) {
+                    temp[rowOff + x] = (avgA shl 24) or ((rSum / aSum) shl 16) or ((gSum / aSum) shl 8) or (bSum / aSum)
+                } else {
+                    temp[rowOff + x] = 0
+                }
                 val xRemove = max(0, x - radius)
                 val xAdd = min(w - 1, x + radius + 1)
                 val cRem = src[rowOff + xRemove]
                 val cAdd = src[rowOff + xAdd]
-                rSum += ((cAdd shr 16) and 0xFF) - ((cRem shr 16) and 0xFF)
-                gSum += ((cAdd shr 8) and 0xFF) - ((cRem shr 8) and 0xFF)
-                bSum += (cAdd and 0xFF) - (cRem and 0xFF)
+                val aRem = (cRem ushr 24) and 0xFF
+                val aAdd = (cAdd ushr 24) and 0xFF
+                aSum += aAdd - aRem
+                rSum += ((cAdd shr 16) and 0xFF) * aAdd - ((cRem shr 16) and 0xFF) * aRem
+                gSum += ((cAdd shr 8) and 0xFF) * aAdd - ((cRem shr 8) and 0xFF) * aRem
+                bSum += (cAdd and 0xFF) * aAdd - (cRem and 0xFF) * aRem
             }
         }
 
-        // Vertical pass
+        // Vertical pass (alpha-weighted)
         for (x in 0 until w) {
+            var aSum = 0
             var rSum = 0
             var gSum = 0
             var bSum = 0
             for (k in -radius..radius) {
                 val y = k.coerceIn(0, h - 1)
                 val c = temp[y * w + x]
-                rSum += (c shr 16) and 0xFF
-                gSum += (c shr 8) and 0xFF
-                bSum += c and 0xFF
+                val a = (c ushr 24) and 0xFF
+                aSum += a
+                rSum += ((c shr 16) and 0xFF) * a
+                gSum += ((c shr 8) and 0xFF) * a
+                bSum += (c and 0xFF) * a
             }
             for (y in 0 until h) {
-                dst[y * w + x] = ((rSum / div) shl 16) or ((gSum / div) shl 8) or (bSum / div)
+                if (aSum > 0) {
+                    dst[y * w + x] = ((aSum / div) shl 24) or ((rSum / aSum) shl 16) or ((gSum / aSum) shl 8) or (bSum / aSum)
+                } else {
+                    dst[y * w + x] = 0
+                }
                 val yRemove = max(0, y - radius)
                 val yAdd = min(h - 1, y + radius + 1)
                 val cRem = temp[yRemove * w + x]
                 val cAdd = temp[yAdd * w + x]
-                rSum += ((cAdd shr 16) and 0xFF) - ((cRem shr 16) and 0xFF)
-                gSum += ((cAdd shr 8) and 0xFF) - ((cRem shr 8) and 0xFF)
-                bSum += (cAdd and 0xFF) - (cRem and 0xFF)
+                val aRem = (cRem ushr 24) and 0xFF
+                val aAdd = (cAdd ushr 24) and 0xFF
+                aSum += aAdd - aRem
+                rSum += ((cAdd shr 16) and 0xFF) * aAdd - ((cRem shr 16) and 0xFF) * aRem
+                gSum += ((cAdd shr 8) and 0xFF) * aAdd - ((cRem shr 8) and 0xFF) * aRem
+                bSum += (cAdd and 0xFF) * aAdd - (cRem and 0xFF) * aRem
             }
         }
     }

@@ -90,15 +90,24 @@ object AtharToneCurveEngine {
     }
 
     fun buildToneLut(state: ToneCurveState): IntArray {
-        val y0 = (0f + state.blacks * 0.5f).coerceIn(0f, 1f)
+        val blackLift = if (state.blacks >= 0f) (state.blacks * 0.35f).coerceIn(0f, 0.5f) else 0f
+        val blackCrush = if (state.blacks < 0f) (-state.blacks * 0.25f).coerceIn(0f, 0.4f) else 0f
+        val whiteDrop = if (state.whites < 0f) (1f + state.whites * 0.35f).coerceIn(0.5f, 1f) else 1f
+        val whiteBoost = if (state.whites > 0f) (1f - state.whites * 0.25f).coerceIn(0.6f, 1f) else 1f
+
+        val y0 = blackLift
         val y1 = (0.333f + state.shadows * 0.45f).coerceIn(0f, 1f)
         val y2 = (0.667f + state.highlights * 0.45f).coerceIn(0f, 1f)
-        val y3 = (1f + state.whites * 0.5f).coerceIn(0f, 1f)
+        val y3 = whiteDrop
 
         val lut = IntArray(256)
+        val span = (whiteBoost - blackCrush).coerceAtLeast(0.05f)
         for (i in 0..255) {
-            val x = i / 255f
+            val rawX = i / 255f
+            val x = ((rawX - blackCrush) / span).coerceIn(0f, 1f)
             val y = when {
+                rawX <= blackCrush && blackCrush > 0f -> 0f
+                rawX >= whiteBoost && whiteBoost < 1f -> 1f
                 x < 0.333f -> smoothLerp(y0, y1, x / 0.333f)
                 x < 0.667f -> smoothLerp(y1, y2, (x - 0.333f) / 0.334f)
                 else -> smoothLerp(y2, y3, (x - 0.667f) / 0.333f)

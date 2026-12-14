@@ -123,8 +123,8 @@ internal object AtharLayerJsonCodec {
                 }
                 put("text_spans", spansArr)
             }
-            if (layer.customGradient.isEnabled) {
-                put("custom_grad_enabled", true)
+            if (layer.customGradient.isEnabled || layer.customGradient.stops.size != 2 || layer.customGradient.angle != 45f || layer.customGradient.isRadial) {
+                put("custom_grad_enabled", layer.customGradient.isEnabled)
                 put("custom_grad_angle", layer.customGradient.angle.toDouble())
                 put("custom_grad_radial", layer.customGradient.isRadial)
                 val stopsArr = JSONArray()
@@ -136,12 +136,17 @@ internal object AtharLayerJsonCodec {
                 }
                 put("custom_grad_stops", stopsArr)
             }
-            if (layer.outerGlowRadius > 0f) {
+            if (layer.outerGlowRadius > 0f || layer.outerGlowColorLong != 0xFFE5C07BL) {
                 put("outer_glow_radius", layer.outerGlowRadius.toDouble())
                 put("outer_glow_color", layer.outerGlowColorLong)
             }
-            if (layer.glassBackdropPaddingV != null) {
-                put("glass_backdrop_padding_v", layer.glassBackdropPaddingV.toDouble())
+            if (layer.textColor != androidx.compose.ui.graphics.Color.White) {
+                put("text_color_argb", android.graphics.Color.argb(
+                    (layer.textColor.alpha * 255f).toInt().coerceIn(0, 255),
+                    (layer.textColor.red * 255f).toInt().coerceIn(0, 255),
+                    (layer.textColor.green * 255f).toInt().coerceIn(0, 255),
+                    (layer.textColor.blue * 255f).toInt().coerceIn(0, 255)
+                ).toLong() and 0xFFFFFFFFL)
             }
             if (layer.shapeConfig.isShape) {
                 put("shape_type", layer.shapeConfig.type.name)
@@ -181,6 +186,7 @@ internal object AtharLayerJsonCodec {
             selectedFont = font,
             fontWeight = obj.optInt("font_weight", 400).coerceIn(100, 900),
             fontSize = obj.optDouble("font_size", 52.0).toFloat(),
+            textColor = if (obj.has("text_color_argb")) androidx.compose.ui.graphics.Color(obj.getLong("text_color_argb").toInt()) else androidx.compose.ui.graphics.Color.White,
             customTextColorLong = if (customColor != 0L) customColor else null,
             strokeWidth = obj.optDouble("stroke_width", 0.0).toFloat(),
             strokeColorLong = obj.optLong("stroke_color", 0xFF000000),
@@ -196,7 +202,7 @@ internal object AtharLayerJsonCodec {
             isItalic = obj.optBoolean("is_italic", false),
             isUnderline = obj.optBoolean("is_underline", false),
             isLocked = obj.optBoolean("is_locked", false),
-            isVisible = if (isLegacyRoot) true else obj.optBoolean("is_visible", true),
+            isVisible = if (isLegacyRoot && !obj.has("is_visible")) true else obj.optBoolean("is_visible", true),
             rotationAngle = obj.optDouble("rotation_angle", 0.0).toFloat(),
             scaleFactor = obj.optDouble("scale_factor", 1.0).toFloat(),
             normOffsetX = obj.optDouble("norm_offset_x", 0.0).toFloat(),
@@ -209,13 +215,13 @@ internal object AtharLayerJsonCodec {
             glassBackdropBorderOpacity = obj.optDouble("glass_backdrop_border_opacity", 1.0).toFloat().coerceIn(0f, 1f),
             glassBackdropCornerRadius = obj.optDouble("glass_backdrop_corner_radius", 22.0).toFloat(),
             glassBackdropPadding = obj.optDouble("glass_backdrop_padding", 22.0).toFloat(),
-            blendMode = if (isLegacyRoot) LayerBlendMode.NORMAL else enumOrDefault(obj.optString("blend_mode", LayerBlendMode.NORMAL.name), LayerBlendMode.NORMAL),
-            isCurved = if (isLegacyRoot) false else obj.optBoolean("is_curved", false),
-            curveAngle = if (isLegacyRoot) 0f else obj.optDouble("curve_angle", 0.0).toFloat(),
-            gradientPreset = if (isLegacyRoot) LuxuryGradientPreset.NONE else enumOrDefault(obj.optString("gradient_preset", LuxuryGradientPreset.NONE.name), LuxuryGradientPreset.NONE),
-            gradientAngle = if (isLegacyRoot) 90f else obj.optDouble("gradient_angle", 90.0).toFloat(),
-            isRadialGradient = if (isLegacyRoot) false else obj.optBoolean("is_radial_gradient", false),
-            isHollowText = if (isLegacyRoot) false else obj.optBoolean("is_hollow_text", false),
+            blendMode = if (isLegacyRoot && !obj.has("blend_mode")) LayerBlendMode.NORMAL else enumOrDefault(obj.optString("blend_mode", LayerBlendMode.NORMAL.name), LayerBlendMode.NORMAL),
+            isCurved = if (isLegacyRoot && !obj.has("is_curved")) false else obj.optBoolean("is_curved", false),
+            curveAngle = if (isLegacyRoot && !obj.has("curve_angle")) 0f else obj.optDouble("curve_angle", 0.0).toFloat(),
+            gradientPreset = if (isLegacyRoot && !obj.has("gradient_preset")) LuxuryGradientPreset.NONE else enumOrDefault(obj.optString("gradient_preset", LuxuryGradientPreset.NONE.name), LuxuryGradientPreset.NONE),
+            gradientAngle = if (isLegacyRoot && !obj.has("gradient_angle")) 90f else obj.optDouble("gradient_angle", 90.0).toFloat(),
+            isRadialGradient = if (isLegacyRoot && !obj.has("is_radial_gradient")) false else obj.optBoolean("is_radial_gradient", false),
+            isHollowText = if (isLegacyRoot && !obj.has("is_hollow_text")) false else obj.optBoolean("is_hollow_text", false),
             boxWidthRatio = obj.optDouble("box_width_ratio", 0.85).toFloat(),
             customFontPath = obj.optString("custom_font_path", "").ifBlank { null },
             customFontName = obj.optString("custom_font_name", "").ifBlank { null },

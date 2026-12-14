@@ -107,7 +107,7 @@ internal object AtharEffectsJsonCodec {
                 put("tc_hi_sat", tc.splitHighlightSat.toDouble())
             }
             val de = state.detailEnhancerState
-            if (de.isEnabled) {
+            if (de.preset != DetailEnhancerPreset.NONE || de.intensity > 0.01f) {
                 put("detail_preset", de.preset.name)
                 put("detail_intensity", de.intensity.toDouble())
             }
@@ -117,6 +117,7 @@ internal object AtharEffectsJsonCodec {
             put("collage_spacing", col.spacingDp.toDouble())
             put("collage_radius", col.cornerRadiusDp.toDouble())
             put("collage_frame_color", col.frameColorLong)
+            if (!col.activeCellId.isNullOrBlank()) put("collage_active_cell_id", col.activeCellId)
             val cellsArr = JSONArray()
             col.cells.forEach { cell ->
                 cellsArr.put(JSONObject().apply {
@@ -223,7 +224,8 @@ internal object AtharEffectsJsonCodec {
             cells = if (cells.isNotEmpty()) cells else CollageLayoutCalculator.generateCellsForLayout(colLayout),
             spacingDp = c.optDouble("collage_spacing", 6.0).toFloat(),
             cornerRadiusDp = c.optDouble("collage_radius", 8.0).toFloat(),
-            frameColorLong = c.optLong("collage_frame_color", 0xFF0D0F14)
+            frameColorLong = c.optLong("collage_frame_color", 0xFF0D0F14),
+            activeCellId = c.optString("collage_active_cell_id", "").takeIf { it.isNotBlank() }
         )
     }
 

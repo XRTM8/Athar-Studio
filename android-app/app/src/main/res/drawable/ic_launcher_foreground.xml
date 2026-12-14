@@ -5,39 +5,19 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Subtle Crimson Under-glow Behind Calligraphy -->
-    <path
-        android:fillColor="#1CE02447"
-        android:pathData="M54,52m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0" />
-
-    <!-- Pure Platinum Crown Diamond (Nuqta, Unified 5.2dp) -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,24.8 L59.2,30 L54,35.2 L48.8,30 Z" />
-    <path
-        android:fillColor="#FFB3C1"
-        android:pathData="M54,27.2 L56.8,30 L54,32.8 L51.2,30 Z" />
-
-    <!-- Alif Calligraphic Nib Stroke in Velvet Crimson -->
+    <!-- Precision Crimson Crown Diamond (Nuqta) -->
     <path
         android:fillColor="#E02447"
-        android:pathData="M51,42 C51,42 58,43 58,46 L57,75 C57,80 49,82 49,82 C49,82 53,78 53,74 L54,48 C54,45 51,42 51,42 Z" />
-    <!-- Crisp Platinum Nib Edge Highlight for AMOLED Luminance Balance -->
-    <path
-        android:fillColor="#F5F6F8"
-        android:pathData="M55.8,44.5 C57.2,45.2 57.6,46 57.5,47.5 L56.8,73.5 C56.6,76.5 54,79 52.5,80 C54,77.8 54.8,75.5 55,73 L55.8,47.2 C55.9,46 55.8,44.5 55.8,44.5 Z" />
+        android:pathData="M54,25 L59.5,30.5 L54,36 L48.5,30.5 Z" />
 
-    <!-- Flowing Kashida & Calligraphic Tail Ribbon -->
-    <path
-        android:fillColor="#E02447"
-        android:pathData="M36,68 C44,65 55,64 66,70 C74,74 78,71 78,71 C78,71 73,76 64,74 C54,71 45,72 36,68 Z" />
-    <path
-        android:fillColor="#9C1030"
-        android:pathData="M38,69 C45,66 54,66 63,71 C68,73 72,72 72,72 C72,72 68,74 62,73 C53,71 45,72 38,69 Z" />
-
-    <!-- Tip Diamond (Nuqta) -->
+    <!-- Geometric Calligraphic Alif Monolith in Pure White -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M70,64 L74,68 L70,72 L66,68 Z" />
+        android:pathData="M50.5,41 L57.5,44 L57.5,73.5 C57.5,77.5 54,80.5 50.5,82 L50.5,74.5 L50.5,41 Z" />
+
+    <!-- Minimalist Horizontal Kashida Baseline Bar -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,67.5 L74,67.5 L70.5,72.5 L37.5,72.5 Z" />
 
 </vector>

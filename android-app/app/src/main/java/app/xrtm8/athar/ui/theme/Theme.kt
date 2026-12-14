@@ -13,12 +13,12 @@ import androidx.compose.ui.graphics.Color
 // 1. XRTM8 OBSIDIAN STUDIO SURFACES
 // ==========================================
 
-// AMOLED Dark Palette
+// AMOLED Dark Palette (ZOETX-inspired Pure OLED Minimalism)
 val AmoledBlack = Color(0xFF000000)
-val StudioBackground = Color(0xFF0A0B0E)
-val StudioSurface = Color(0xFF14151B)
-val StudioSurfaceElevated = Color(0xFF1E2028)
-val StudioSurfaceActive = Color(0xFF282A36)
+val StudioBackground = Color(0xFF0A0A0A)
+val StudioSurface = Color(0xFF0A0A0A)
+val StudioSurfaceElevated = Color(0xFF161616)
+val StudioSurfaceActive = Color(0xFF222222)
 
 // AMOLED White Palette
 val AmoledWhite = Color(0xFFFFFFFF)
@@ -31,9 +31,9 @@ val WhiteSurfaceActive = Color(0xFFDFE2E8)
 // ==========================================
 
 // Dark mode text
-val PureWhite = Color(0xFFF5F6F8)
-val MutedWhite = Color(0xFFA1A3AF)
-val SubtleGray = Color(0xFF858999)
+val PureWhite = Color(0xFFF5F5F5)
+val MutedWhite = Color(0xFF8E8E93)
+val SubtleGray = Color(0xFF6E6E73)
 
 // Light mode text
 val DarkText = Color(0xFF0F1014)
@@ -76,8 +76,8 @@ val GoldMuted = BurgundyMuted
 // 4. BORDERS & SURFACE TOKENS
 // ==========================================
 
-val StudioBorder = Color(0x14FFFFFF)
-val StudioBorderSubtle = Color(0x24FFFFFF)
+val StudioBorder = Color(0xFF222222)
+val StudioBorderSubtle = Color(0xFF1A1A1A)
 val StudioBorderActive = BurgundyBorderActive
 
 val WhiteBorder = Color(0x1A000000)

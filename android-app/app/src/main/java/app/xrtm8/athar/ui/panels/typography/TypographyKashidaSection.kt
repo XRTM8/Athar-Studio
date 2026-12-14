@@ -158,7 +158,7 @@ fun TypographyKashidaSection(
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = "تمديد حرف محدد:",
-                color = MutedWhite,
+                color = colors.textSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium
             )

@@ -115,10 +115,12 @@ fun CanvasView(
                     canvasW = sz.width.toFloat()
                     canvasH = sz.height.toFloat()
                 }
-                .pointerInput(state.isLocked && !effectiveFramingMode, effectiveFramingMode) {
+                .pointerInput(effectiveFramingMode) {
+                    var notifiedLocked = false
                     detectCanvasGestures(
                         isLocked = currentState.isLocked && !effectiveFramingMode,
                         onTransformStart = { startPos ->
+                            notifiedLocked = false
                             val st = currentState
                             if (effectiveFramingMode && st.collageState.isEnabled) {
                                 val hitId = CanvasHitTester.findHitCollageCell(startPos.x, startPos.y, canvasW, canvasH, st)
@@ -154,7 +156,13 @@ fun CanvasView(
                                     localPhotoX = step.offsetX; localPhotoY = step.offsetY; localPhotoScale = step.scale
                                 }
                             } else {
-                                if (st.activeLayer.isLocked) return@detectCanvasGestures
+                                if (st.activeLayer.isLocked) {
+                                    if (!notifiedLocked) {
+                                        notifiedLocked = true
+                                        onLockedInteraction?.invoke()
+                                    }
+                                    return@detectCanvasGestures
+                                }
                                 val r = CanvasTransformHelper.applyTransform(pan, zoom, rotate, canvasW, canvasH, localNormX, localNormY, localScale, localRotation) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
@@ -170,7 +178,7 @@ fun CanvasView(
                                 if (cid != null) onCollageCellFramingFinished?.invoke(cid, localCellX, localCellY, localCellScale)
                             } else if (effectiveFramingMode) {
                                 onPhotoFramingFinished?.invoke(localPhotoX, localPhotoY, localPhotoScale)
-                            } else {
+                            } else if (!st.activeLayer.isLocked) {
                                 onTransformFinished?.invoke(localNormX, localNormY, localScale, localRotation)
                             }
                         },

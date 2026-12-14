@@ -81,7 +81,7 @@ class AtharStudioViewModel : ViewModel() {
                     val recovered = app.xrtm8.athar.project.AtharSessionRecovery.loadDraft(appContext)
                     if (recovered != null) {
                         currentProjectId = recovered.projectId
-                        _extractedPalette.value = null
+                        fontController.clearPalette()
                         history.resetSession(recovered.state)
                         if (recovered.state.backgroundImageUri != null) loadExtractedPalette(appContext)
                         withContext(Dispatchers.IO) {
@@ -113,19 +113,16 @@ class AtharStudioViewModel : ViewModel() {
     private val _projectsList = MutableStateFlow<List<AtharProjectMeta>>(emptyList())
     val projectsList: StateFlow<List<AtharProjectMeta>> = _projectsList.asStateFlow()
 
-    private val _extractedPalette = MutableStateFlow<AtharPaletteExtractor.ExtractedPalette?>(null)
-    val extractedPalette: StateFlow<AtharPaletteExtractor.ExtractedPalette?> = _extractedPalette.asStateFlow()
+    private val preferencesController = app.xrtm8.athar.ui.viewmodel.StudioPreferencesController()
+    private val fontController = app.xrtm8.athar.ui.viewmodel.StudioFontController(viewModelScope)
 
-    private val _isAmoledWhite = MutableStateFlow(false)
-    val isAmoledWhite: StateFlow<Boolean> = _isAmoledWhite.asStateFlow()
-
-    private val _appPrefs = MutableStateFlow(AtharAppPreferences())
-    val appPrefs: StateFlow<AtharAppPreferences> = _appPrefs.asStateFlow()
+    val extractedPalette: StateFlow<AtharPaletteExtractor.ExtractedPalette?> = fontController.extractedPalette
+    val isAmoledWhite: StateFlow<Boolean> = preferencesController.isAmoledWhite
+    val appPrefs: StateFlow<AtharAppPreferences> = preferencesController.appPrefs
 
     private val projectIoMutex = Mutex()
 
-    private val _customFonts = MutableStateFlow<List<CustomFont>>(emptyList())
-    val customFonts: StateFlow<List<CustomFont>> = _customFonts.asStateFlow()
+    val customFonts: StateFlow<List<CustomFont>> = fontController.customFonts
 
     private var copiedLayerStyle: TextLayer? = null
     private val _hasCopiedStyle = MutableStateFlow(false)
@@ -142,30 +139,22 @@ class AtharStudioViewModel : ViewModel() {
 
     fun hasUnsavedChanges(): Boolean = history.isDirty
 
-    fun initTheme(context: Context) {
-        runCatching {
-            val sp = context.getSharedPreferences("athar_prefs", Context.MODE_PRIVATE)
-            _isAmoledWhite.value = sp.getBoolean("pref_amoled_white", false)
-            _appPrefs.value = AtharAppSettings.load(context)
-        }
-    }
+    fun initTheme(context: Context) = preferencesController.init(context)
+    fun refreshPreferences(context: Context) = preferencesController.refresh(context)
+    fun toggleAmoledWhite(context: Context) = preferencesController.toggleAmoledWhite(context)
 
-    fun refreshPreferences(context: Context) {
-        runCatching { _appPrefs.value = AtharAppSettings.load(context) }
+    fun commitHistoryCheckpoint() {
+        kashidaRefreshJob?.cancel()
+        history.commitCheckpoint()
     }
-
-    fun toggleAmoledWhite(context: Context) {
-        val next = !_isAmoledWhite.value
-        _isAmoledWhite.value = next
-        runCatching {
-            context.getSharedPreferences("athar_prefs", Context.MODE_PRIVATE)
-                .edit().putBoolean("pref_amoled_white", next).apply()
-        }
+    fun undo() {
+        kashidaRefreshJob?.cancel()
+        history.undo()
     }
-
-    fun commitHistoryCheckpoint() = history.commitCheckpoint()
-    fun undo() = history.undo()
-    fun redo() = history.redo()
+    fun redo() {
+        kashidaRefreshJob?.cancel()
+        history.redo()
+    }
 
     // ==========================================
     // Layers & Typography
@@ -188,6 +177,8 @@ class AtharStudioViewModel : ViewModel() {
 
     fun selectLayer(layerId: String) {
         if (history.current().activeLayerId != layerId) {
+            kashidaRefreshJob?.cancel()
+            history.commitCheckpoint()
             history.updateState(markDirty = false) { it.copy(activeLayerId = layerId) }
         }
     }
@@ -457,7 +448,7 @@ class AtharStudioViewModel : ViewModel() {
             customGradient = it.customGradient.copy(isEnabled = false)
         )
     }
-    fun setGradientAngle(angle: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(gradientAngle = angle % 360f) } }
+    fun setGradientAngle(angle: Float) { history.markSliderChange(); history.updateActiveLayer { it.copy(gradientAngle = angle.coerceIn(0f, 360f)) } }
     fun setGradientRadial(isRadial: Boolean) = history.pushActiveLayerHistory { it.copy(isRadialGradient = isRadial) }
     fun setHollowText(isHollow: Boolean) = history.pushActiveLayerHistory { it.copy(isHollowText = isHollow) }
 
@@ -793,44 +784,30 @@ class AtharStudioViewModel : ViewModel() {
     // Project Lifecycle, Fonts, Palette & Export
     // ==========================================
 
-    private var paletteExtractionJob: kotlinx.coroutines.Job? = null
-
     fun loadExtractedPalette(context: Context) {
-        val appContext = context.applicationContext
         val uri = history.current().backgroundImageUri ?: return
-        paletteExtractionJob?.cancel()
-        paletteExtractionJob = viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                val opts = BitmapFactory.Options().apply { inSampleSize = 8 }
-                val bmp = appContext.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return@launch
-                val palette = AtharPaletteExtractor.extractPalette(bmp)
-                bmp.recycle()
-                withContext(Dispatchers.Main) {
-                    if (history.current().backgroundImageUri == uri) {
-                        _extractedPalette.value = palette
-                    }
-                }
-            }
+        fontController.loadExtractedPalette(context, uri) {
+            history.current().backgroundImageUri == uri
         }
     }
 
     fun createNewProject(aspectRatio: CanvasAspectRatio = CanvasAspectRatio.STORY_9_16, initialText: String = "") {
         currentProjectId = null
-        _extractedPalette.value = null
+        fontController.clearPalette()
         val newLayer = TextLayer(id = "layer_primary", name = "نص 1", rawText = initialText).withKashida()
         history.resetSession(
             CanvasState(
                 layers = listOf(newLayer),
                 activeLayerId = "layer_primary",
                 aspectRatio = aspectRatio,
-                showGridGuides = _appPrefs.value.autoGridGuides
+                showGridGuides = appPrefs.value.autoGridGuides
             )
         )
     }
 
     fun createNewProjectWithImage(context: Context, imageUri: Uri, aspectRatio: CanvasAspectRatio = CanvasAspectRatio.STORY_9_16) {
         currentProjectId = null
-        _extractedPalette.value = null
+        fontController.clearPalette()
         val newLayer = TextLayer(id = "layer_primary", name = "نص 1", rawText = "").withKashida()
         history.resetSession(
             CanvasState(
@@ -838,7 +815,7 @@ class AtharStudioViewModel : ViewModel() {
                 activeLayerId = "layer_primary",
                 aspectRatio = aspectRatio,
                 backgroundImageUri = imageUri,
-                showGridGuides = _appPrefs.value.autoGridGuides
+                showGridGuides = appPrefs.value.autoGridGuides
             )
         )
         loadExtractedPalette(context)
@@ -859,7 +836,7 @@ class AtharStudioViewModel : ViewModel() {
         layout: CollageLayoutType = CollageLayoutType.QUAD_GRID
     ) {
         currentProjectId = null
-        _extractedPalette.value = null
+        fontController.clearPalette()
         val cells = app.xrtm8.athar.core.CollageLayoutCalculator.generateCellsForLayout(layout)
         val newLayer = TextLayer(id = "layer_primary", name = "نص 1", rawText = "").withKashida()
         history.resetSession(
@@ -867,7 +844,7 @@ class AtharStudioViewModel : ViewModel() {
                 layers = listOf(newLayer),
                 activeLayerId = "layer_primary",
                 aspectRatio = aspectRatio,
-                showGridGuides = _appPrefs.value.autoGridGuides,
+                showGridGuides = appPrefs.value.autoGridGuides,
                 collageState = CollageState(
                     layout = layout,
                     cells = cells,
@@ -954,7 +931,7 @@ class AtharStudioViewModel : ViewModel() {
                 projectIoMutex.withLock {
                     val state = AtharProjectManager.loadProjectById(context, projectId)
                     currentProjectId = projectId
-                    _extractedPalette.value = null
+                    fontController.clearPalette()
                     history.resetSession(state)
                     if (state.backgroundImageUri != null) loadExtractedPalette(context)
                     _exportMessage.value = "تم فتح المشروع بنجاح"
@@ -1000,7 +977,7 @@ class AtharStudioViewModel : ViewModel() {
                         stream.use { AtharProjectManager.loadProjectFromStream(appContext, it) }
                     }
                     currentProjectId = null
-                    _extractedPalette.value = null
+                    fontController.clearPalette()
                     history.resetSession(state)
                     if (state.backgroundImageUri != null) loadExtractedPalette(appContext)
                     _exportMessage.value = "تم استيراد المشروع بنجاح"
@@ -1047,47 +1024,39 @@ class AtharStudioViewModel : ViewModel() {
         }
     }
 
-    fun loadCustomFonts(context: Context) {
-        viewModelScope.launch(Dispatchers.IO) { _customFonts.value = AtharFontManager.listCustomFonts(context) }
-    }
+    fun loadCustomFonts(context: Context) = fontController.loadCustomFonts(context)
 
     fun importCustomFont(context: Context, uri: Uri) {
-        val layer = history.current().activeLayer
-        viewModelScope.launch {
-            val font = withContext(Dispatchers.IO) { AtharFontManager.importFontFromUri(context, uri) }
-            if (font != null) {
-                _customFonts.value = withContext(Dispatchers.IO) { AtharFontManager.listCustomFonts(context) }
-                if (history.current().activeLayer.id == layer.id) setCustomFont(font, context)
+        val layerId = history.current().activeLayer.id
+        fontController.importCustomFont(
+            context = context,
+            uri = uri,
+            onImported = { font ->
+                if (history.current().activeLayer.id == layerId) setCustomFont(font, context)
                 _exportMessage.value = "تم استيراد الخط: ${font.name}"
-            } else {
-                _exportMessage.value = "تعذر استيراد الخط، تأكد من صحة الملف (.ttf / .otf)"
-            }
-        }
+            },
+            onError = { err -> _exportMessage.value = err }
+        )
     }
 
     fun deleteCustomFont(context: Context, fontId: String) {
-        val appContext = context.applicationContext
-        viewModelScope.launch {
-            val success = withContext(Dispatchers.IO) { AtharFontManager.deleteCustomFont(appContext, fontId) }
-            if (success) {
-                _customFonts.value = withContext(Dispatchers.IO) { AtharFontManager.listCustomFonts(appContext) }
-                val current = history.current()
-                val updatedLayers = current.layers.map { layer ->
-                    val updatedLayerFont = if (layer.customFontPath?.substringAfterLast('/') == fontId) {
-                        layer.copy(customFontPath = null, customFontName = null)
-                    } else layer
-                    val updatedSpans = updatedLayerFont.textSpans.map { span ->
-                        if (span.customFontPath?.substringAfterLast('/') == fontId) {
-                            span.copy(customFontPath = null, customFontName = null)
-                        } else span
-                    }
-                    if (updatedSpans != updatedLayerFont.textSpans) {
-                        updatedLayerFont.copy(textSpans = updatedSpans)
-                    } else updatedLayerFont
+        fontController.deleteCustomFont(context, fontId) {
+            val current = history.current()
+            val updatedLayers = current.layers.map { layer ->
+                val updatedLayerFont = if (layer.customFontPath?.substringAfterLast('/') == fontId) {
+                    layer.copy(customFontPath = null, customFontName = null)
+                } else layer
+                val updatedSpans = updatedLayerFont.textSpans.map { span ->
+                    if (span.customFontPath?.substringAfterLast('/') == fontId) {
+                        span.copy(customFontPath = null, customFontName = null)
+                    } else span
                 }
-                history.pushHistory(current.copy(layers = updatedLayers))
-                _exportMessage.value = "تم حذف الخط المخصص"
+                if (updatedSpans != updatedLayerFont.textSpans) {
+                    updatedLayerFont.copy(textSpans = updatedSpans)
+                } else updatedLayerFont
             }
+            history.pushHistory(current.copy(layers = updatedLayers))
+            _exportMessage.value = "تم حذف الخط المخصص"
         }
     }
 

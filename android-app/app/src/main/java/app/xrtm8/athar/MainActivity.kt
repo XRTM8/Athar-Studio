@@ -46,6 +46,18 @@ class MainActivity : ComponentActivity() {
     private lateinit var updateManager: AtharUpdateManager
     private val studioViewModel: AtharStudioViewModel by viewModels()
 
+    private val deepLinkProjectUri = androidx.compose.runtime.mutableStateOf<android.net.Uri?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val uri = if (intent.action == Intent.ACTION_VIEW) intent.data else null
+        if (uri != null) {
+            deepLinkProjectUri.value = uri
+            studioViewModel.openInitialProject(this, uri)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -82,6 +94,7 @@ class MainActivity : ComponentActivity() {
         val initialProjectUri = if (intent?.action == Intent.ACTION_VIEW) intent.data else null
 
         if (initialProjectUri != null) {
+            deepLinkProjectUri.value = initialProjectUri
             studioViewModel.openInitialProject(this, initialProjectUri)
         } else {
             studioViewModel.checkRecoveryDraft(this)
@@ -158,7 +171,6 @@ class MainActivity : ComponentActivity() {
             if (!view.isInEditMode) {
                 SideEffect {
                     val window = (view.context as? Activity)?.window ?: return@SideEffect
-                    WindowCompat.setDecorFitsSystemWindows(window, false)
                     val insetsController = WindowCompat.getInsetsController(window, view)
                     insetsController.isAppearanceLightStatusBars = isAmoledWhite
                     insetsController.isAppearanceLightNavigationBars = isAmoledWhite
@@ -178,6 +190,12 @@ class MainActivity : ComponentActivity() {
                             mutableStateOf(
                                 if (initialProjectUri != null) AtharScreen.STUDIO else AtharScreen.HOME
                             )
+                        }
+                        val pendingUri = deepLinkProjectUri.value
+                        LaunchedEffect(pendingUri) {
+                            if (pendingUri != null) {
+                                currentScreen = AtharScreen.STUDIO
+                            }
                         }
 
                         Crossfade(

@@ -286,6 +286,26 @@ object AtharImageProcessor {
         val h = src.height
         if (w <= 0 || h <= 0) return src
 
+        // Cap working buffer to <= 1080px on the long edge to prevent ~200 MB 4K OOM spikes
+        val maxWorkingDim = 1080f
+        val longEdge = max(w, h).toFloat()
+        if (longEdge > maxWorkingDim) {
+            val scale = maxWorkingDim / longEdge
+            val sw = (w * scale).toInt().coerceAtLeast(16)
+            val sh = (h * scale).toInt().coerceAtLeast(16)
+            val scaledRadius = (radius * scale).toInt().coerceIn(1, 40)
+            val downscaled = Bitmap.createScaledBitmap(src, sw, sh, true)
+            val pix = IntArray(sw * sh)
+            downscaled.getPixels(pix, 0, sw, 0, 0, sw, sh)
+            if (downscaled !== src && !downscaled.isRecycled) downscaled.recycle()
+            stackBlurPixels(pix, sw, sh, scaledRadius)
+            val blurredSmall = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888)
+            blurredSmall.setPixels(pix, 0, sw, 0, 0, sw, sh)
+            val outBitmap = Bitmap.createScaledBitmap(blurredSmall, w, h, true)
+            if (outBitmap !== blurredSmall && !blurredSmall.isRecycled) blurredSmall.recycle()
+            return outBitmap
+        }
+
         val pix = IntArray(w * h)
         src.getPixels(pix, 0, w, 0, 0, w, h)
         stackBlurPixels(pix, w, h, radius)
