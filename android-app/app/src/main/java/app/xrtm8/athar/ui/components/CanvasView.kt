@@ -74,7 +74,15 @@ fun CanvasView(
         }
     }
     LaunchedEffect(state.bgPhotoOffsetX, state.bgPhotoOffsetY, state.bgPhotoScale) {
-        localPhotoX = state.bgPhotoOffsetX; localPhotoY = state.bgPhotoOffsetY; localPhotoScale = state.bgPhotoScale.coerceIn(1f, 4f)
+        if (!isInteracting) {
+            localPhotoX = state.bgPhotoOffsetX; localPhotoY = state.bgPhotoOffsetY; localPhotoScale = state.bgPhotoScale.coerceIn(1f, 4f)
+        }
+    }
+    DisposableEffect(effectiveFramingMode) {
+        onDispose {
+            isInteracting = false
+            draggingCellId = null
+        }
     }
     LaunchedEffect(activeCollageCell?.id, activeCollageCell?.photoOffsetX, activeCollageCell?.photoOffsetY, activeCollageCell?.photoScale) {
         if (!isInteracting) {

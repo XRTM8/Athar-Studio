@@ -37,6 +37,8 @@ object AtharMediaStaging {
 
     suspend fun persistUriIfNeeded(context: Context, uri: Uri): Uri = withContext(Dispatchers.IO) {
         if (isInternalPersistentUri(context, uri)) return@withContext uri
+        // Reject untrusted file:// URIs pointing outside our managed media/assets directories
+        if (uri.scheme == "file") return@withContext uri
         runCatching {
             val dir = getMediaDir(context)
             val tmp = File.createTempFile("stage-", ".part", dir)

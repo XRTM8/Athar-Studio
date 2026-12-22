@@ -85,7 +85,7 @@ fun HomeHeader(
                 Icon(
                     imageVector = if (isAmoledWhite) Icons.Default.DarkMode else Icons.Default.LightMode,
                     contentDescription = "تبديل الثيم",
-                    tint = if (isAmoledWhite) DarkText else CherryAccent,
+                    tint = if (isAmoledWhite) DarkText else LocalAtharColors.current.accentInk,
                     modifier = Modifier.size(20.dp)
                 )
             }

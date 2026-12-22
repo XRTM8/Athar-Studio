@@ -131,13 +131,16 @@ fun AtharStudioScreen(
 
     var pendingCollageCellId by remember { mutableStateOf<String?>(null) }
     var isPickingCustomMask by remember { mutableStateOf(false) }
+    var isPickingOverlayImage by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             val cellId = pendingCollageCellId
-            if (isPickingCustomMask) {
+            if (isPickingOverlayImage) {
+                viewModel.addImageOverlayLayer(uri, context)
+            } else if (isPickingCustomMask) {
                 viewModel.setCustomMaskUri(uri, context)
             } else if (cellId != null) {
                 viewModel.setCollageCellPhoto(cellId, uri, context)
@@ -147,6 +150,7 @@ fun AtharStudioScreen(
         }
         pendingCollageCellId = null
         isPickingCustomMask = false
+        isPickingOverlayImage = false
     }
 
     val launchImagePicker: (String?, Boolean) -> Unit = { cellId, customMask ->
@@ -237,13 +241,18 @@ fun AtharStudioScreen(
                     )
                 }
 
-                // 1. Sleek Top Studio Bar
+                // 1. Fixed, Clean Top Studio Bar (zero horizontal scroll)
                 AnimatedVisibility(visible = !isPreviewMode, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                     TopStudioBar(
                         canUndo = canUndo,
                         canRedo = canRedo,
                         isLocked = canvasState.isLocked,
                         showGrid = canvasState.showGridGuides,
+                        layerCount = canvasState.layers.size,
+                        onOpenLayersManager = { showLayersManager = true },
+                        onSaveProject = if (hasSaveableContent()) {
+                            { viewModel.saveCurrentProject(context, silent = false) }
+                        } else null,
                         onOpenProjects = { viewModel.loadProjectsList(context); showProjectsSheet = true },
                         onUndo = { viewModel.undo() },
                         onRedo = { viewModel.redo() },
@@ -257,40 +266,12 @@ fun AtharStudioScreen(
                     )
                 }
 
-                // 2. Floating Multi-Text Layer Selector Strip
-                AnimatedVisibility(visible = !isPreviewMode, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
-                        TextLayerStrip(
-                            state = canvasState,
-                            hasCopiedStyle = hasCopiedStyle,
-                            onAddLayer = { viewModel.addTextLayer() },
-                            onDuplicateLayer = { viewModel.duplicateActiveLayer() },
-                            onCopyStyle = { viewModel.copyActiveLayerStyle() },
-                            onPasteStyle = { viewModel.pasteStyleToActiveLayer(context) },
-                            onDeleteLayer = { viewModel.removeActiveLayer() },
-                            onSelectLayer = { viewModel.selectLayer(it) },
-                            onMoveLayerUp = { viewModel.moveActiveLayerUp() },
-                            onMoveLayerDown = { viewModel.moveActiveLayerDown() },
-                            onToggleVisibility = { viewModel.toggleLayerVisibility(it) },
-                            onEditActiveLayer = {
-                                if (canvasState.activeLayer.shapeConfig.isShape) {
-                                    selectedTab = 0
-                                    isPanelExpanded = true
-                                } else {
-                                    showTextDialog = true
-                                }
-                            },
-                            onOpenLayersManager = { showLayersManager = true }
-                        )
-                    }
-                }
-
-                // 3. Interactive Typography Canvas Viewport
+                // 2. Interactive Canvas Viewport (maximized vertical space)
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(horizontal = if (isPreviewMode) 4.dp else 14.dp, vertical = 2.dp)
+                        .padding(horizontal = if (isPreviewMode) 4.dp else 12.dp, vertical = 2.dp)
                         .clipToBounds()
                 ) {
                     CanvasView(
@@ -307,12 +288,34 @@ fun AtharStudioScreen(
                             val now = System.currentTimeMillis()
                             if (now - lastLockToastTime > 1800L) {
                                 lastLockToastTime = now
-                                Toast.makeText(context, "الطبقة مقفلة — افتح القفل من الشريط العلوي", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "الطبقة مقفلة — افتح القفل من قائمة المزيد", Toast.LENGTH_SHORT).show()
                             }
                         },
                         onPickCollageCellPhoto = pickCollagePhoto,
                         onToggleFramingMode = { viewModel.toggleFramingMode(it) },
                         onResetCollageCellFraming = { viewModel.resetCollageCellFraming(it) }
+                    )
+
+                    // Floating contextual action pill (replaces permanent full-width TextLayerStrip)
+                    FloatingLayerActionPill(
+                        visible = !isPreviewMode && !isPanelExpanded && !canvasState.isFramingMode,
+                        state = canvasState,
+                        hasCopiedStyle = hasCopiedStyle,
+                        onAddTextLayer = { viewModel.addTextLayer() },
+                        onEditActiveLayer = {
+                            if (canvasState.activeLayer.shapeConfig.isShape) {
+                                selectedTab = 0
+                                isPanelExpanded = true
+                            } else {
+                                showTextDialog = true
+                            }
+                        },
+                        onDuplicateLayer = { viewModel.duplicateActiveLayer() },
+                        onDeleteLayer = { viewModel.removeActiveLayer() },
+                        onPasteStyle = { viewModel.pasteStyleToActiveLayer(context) },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 12.dp)
                     )
                 }
 
@@ -335,9 +338,34 @@ fun AtharStudioScreen(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
+                        val hasActivePhotoEffects = remember(canvasState) {
+                            canvasState.filmPreset != app.xrtm8.athar.model.FilmPreset.NONE ||
+                                canvasState.opticalLensState.isEnabled ||
+                                canvasState.colorGradingEnabled ||
+                                canvasState.toneCurveState.isEnabled ||
+                                canvasState.cinematicGlowState.isEnabled ||
+                                canvasState.filmGrainState.isEnabled ||
+                                canvasState.glitchEffectState.isEnabled ||
+                                canvasState.backgroundBlur > 0.5f ||
+                                canvasState.flutedGlassState.isEnabled ||
+                                canvasState.detailEnhancerState.isEnabled ||
+                                kotlin.math.abs(canvasState.backgroundBrightness) > 0.01f ||
+                                kotlin.math.abs(canvasState.backgroundContrast - 1f) > 0.01f ||
+                                kotlin.math.abs(canvasState.backgroundSaturation - 1f) > 0.01f
+                        }
+                        val hasActiveLayerEffects = remember(canvasState.activeLayer) {
+                            val l = canvasState.activeLayer
+                            l.strokeWidth > 0.1f || l.outerGlowRadius > 0.1f || l.enableGlassBackdrop ||
+                                l.gradientPreset != app.xrtm8.athar.model.LuxuryGradientPreset.NONE ||
+                                l.customGradient.isEnabled || l.isHollowText
+                        }
+
                         StudioDock(
                             selectedTab = selectedTab,
                             isPanelExpanded = isPanelExpanded,
+                            isShapeSelected = canvasState.activeLayer.shapeConfig.isShape,
+                            hasActivePhotoEffects = hasActivePhotoEffects,
+                            hasActiveLayerEffects = hasActiveLayerEffects,
                             onTabSelected = { index ->
                                 if (selectedTab == index) isPanelExpanded = !isPanelExpanded else { selectedTab = index; isPanelExpanded = true }
                             }
@@ -395,6 +423,12 @@ fun AtharStudioScreen(
                 onDismiss = { showLayersManager = false },
                 onSelectLayer = { viewModel.selectLayer(it) },
                 onAddLayer = { viewModel.addTextLayer() },
+                onAddImageLayer = {
+                    isPickingOverlayImage = true
+                    isPickingCustomMask = false
+                    pendingCollageCellId = null
+                    photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
                 onAddShape = { viewModel.addShapeLayer(it) },
                 onDuplicateLayer = { viewModel.duplicateActiveLayer() },
                 onDeleteLayer = { viewModel.removeActiveLayer() },

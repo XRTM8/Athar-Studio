@@ -131,10 +131,11 @@ fun MaskTransformControls(
         }
 
         // Blend Modes
+        val themeColors = LocalAtharColors.current
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = "نمط دمج القناع (Blend Mode)",
-                color = PureWhite,
+                text = "نمط دمج القناع",
+                color = themeColors.textPrimary,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -149,17 +150,17 @@ fun MaskTransformControls(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) BurgundyAccent else StudioSurface)
-                            .border(0.5.dp, if (isSelected) CherryAccent else GlassBorder, RoundedCornerShape(8.dp))
+                            .background(if (isSelected) themeColors.accentFill else themeColors.surface)
+                            .border(0.5.dp, if (isSelected) themeColors.accentFill else themeColors.border, RoundedCornerShape(8.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onBlendModeChange(mode)
                             }
-                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = mode.label,
-                            color = if (isSelected) PureWhite else MutedWhite,
+                            color = if (isSelected) themeColors.onAccent else themeColors.textSecondary,
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                         )
@@ -178,14 +179,15 @@ internal fun MaskActionToggleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val themeColors = LocalAtharColors.current
     Button(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = if (active) BurgundyAccent else StudioSurface),
+        colors = ButtonDefaults.buttonColors(containerColor = if (active) themeColors.accentFill else themeColors.surface),
         shape = RoundedCornerShape(10.dp),
-        modifier = modifier.border(0.5.dp, if (active) CherryAccent else GlassBorder, RoundedCornerShape(10.dp))
+        modifier = modifier.border(0.5.dp, if (active) themeColors.accentFill else themeColors.border, RoundedCornerShape(10.dp))
     ) {
-        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (active) PureWhite else MutedWhite)
+        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (active) themeColors.onAccent else themeColors.textSecondary)
         Spacer(modifier = Modifier.width(4.dp))
-        Text(text = label, fontSize = 11.sp, color = if (active) PureWhite else MutedWhite, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+        Text(text = label, fontSize = 11.sp, color = if (active) themeColors.onAccent else themeColors.textSecondary, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
     }
 }

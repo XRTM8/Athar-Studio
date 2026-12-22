@@ -301,21 +301,29 @@ fun StrokeShadowSection(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val themeColors = LocalAtharColors.current
                     listOf(0xFFE5C07BL to "ذهبي", 0xFF9E1B32L to "عنابي", 0xFF38BDF8L to "سماوي", 0xFFFFFFFFL to "أبيض").forEach { (cLong, label) ->
                         val isSel = outerGlowColorLong == cLong
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (isSel) CherryAccent else GlassSurface)
-                                .border(0.5.dp, if (isSel) CherryAccent else GlassBorder, RoundedCornerShape(8.dp))
+                                .background(if (isSel) themeColors.accentFill else themeColors.surface)
+                                .border(0.5.dp, if (isSel) themeColors.accentFill else themeColors.border, RoundedCornerShape(8.dp))
                                 .clickable { onOuterGlowColorChange(cLong) }
-                                .padding(vertical = 5.dp),
+                                .padding(vertical = 7.dp),
                             contentAlignment = Alignment.Center
-                        ) { Text(label, color = PureWhite, fontSize = 10.sp) }
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (isSel) themeColors.onAccent else themeColors.textPrimary,
+                                fontSize = 10.5.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
                     }
-                    IconButton(onClick = { showCustomGlowColorDialog = true }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Add, contentDescription = "لون مخصص", tint = CherryAccent, modifier = Modifier.size(16.dp))
+                    IconButton(onClick = { showCustomGlowColorDialog = true }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Add, contentDescription = "لون مخصص", tint = themeColors.accentInk, modifier = Modifier.size(18.dp))
                     }
                 }
             }

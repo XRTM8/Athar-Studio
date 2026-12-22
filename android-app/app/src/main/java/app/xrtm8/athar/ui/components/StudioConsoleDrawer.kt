@@ -85,18 +85,19 @@ fun StudioConsoleDrawer(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val isAmoledWhite = LocalAmoledWhite.current
-    val drawerBg = if (isAmoledWhite) GlassBackgroundWhite else androidx.compose.ui.graphics.Color(0xFF0A0A0A)
-    val drawerBorder = if (isAmoledWhite) WhiteBorder else androidx.compose.ui.graphics.Color(0xFF222222)
-    val titleColor = if (isAmoledWhite) DarkText else PureWhite
-    val closeTint = if (isAmoledWhite) DarkTextSubtle else SubtleGray
+    val colors = app.xrtm8.athar.ui.theme.LocalAtharColors.current
+    val drawerBg = if (isAmoledWhite) GlassBackgroundWhite else colors.surface
+    val drawerBorder = colors.border
+    val titleColor = colors.textPrimary
+    val closeTint = colors.textMuted
     val extractedPalette by viewModel.extractedPalette.collectAsState()
     val customFonts by viewModel.customFonts.collectAsState()
     var isTallDrawer by remember { mutableStateOf(false) }
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val drawerMaxHeight = if (isTallDrawer) {
-        minOf(410f, screenHeightDp * 0.52f).dp
+        minOf(395f, screenHeightDp * 0.50f).dp
     } else {
-        minOf(295f, screenHeightDp * 0.38f).dp
+        minOf(275f, screenHeightDp * 0.34f).dp
     }
 
     AnimatedVisibility(

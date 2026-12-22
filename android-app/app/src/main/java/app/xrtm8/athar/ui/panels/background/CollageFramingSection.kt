@@ -205,21 +205,56 @@ fun CollageCanvasActionPills(
             }
         }
         AnimatedVisibility(visible = !isComparingBefore && isFramingMode, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-            Surface(shape = CircleShape, color = AmoledBlack.copy(alpha = 0.88f), border = BorderStroke(1.dp, CherryAccent.copy(alpha = 0.8f))) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) {
+            Surface(shape = CircleShape, color = AmoledBlack.copy(alpha = 0.88f), border = BorderStroke(1.dp, BurgundyInkDark.copy(alpha = 0.8f))) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)) {
                     Text("اسحب لتحريك الصورة • نقرتان للتوسيط", color = MutedWhite, fontSize = 10.5.sp)
-                    Text("تم", color = CherryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onExitFraming))
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 34.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onExitFraming)
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("تم", color = BurgundyInkDark, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
         AnimatedVisibility(visible = !isComparingBefore && !isFramingMode && hasCollageEnabled && tappedCellId != null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
             Surface(shape = CircleShape, color = AmoledBlack.copy(alpha = 0.88f), border = BorderStroke(1.dp, GlassBorder)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) {
-                    Text("تأطير", color = CherryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onEnterFraming))
-                    if (onPickPhoto != null && tappedCellId != null) {
-                        Text("تغيير الصورة", color = PureWhite, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable { onPickPhoto(tappedCellId) })
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 34.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onEnterFraming)
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("تأطير", color = BurgundyInkDark, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
-                    Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = SubtleGray, modifier = Modifier.size(14.dp).clickable(onClick = onDismissPill))
+                    if (onPickPhoto != null && tappedCellId != null) {
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 34.dp)
+                                .clip(CircleShape)
+                                .clickable { onPickPhoto(tappedCellId) }
+                                .padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("تغيير الصورة", color = PureWhite, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onDismissPill),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = MutedWhite, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }

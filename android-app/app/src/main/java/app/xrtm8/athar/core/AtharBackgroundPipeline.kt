@@ -402,14 +402,18 @@ object AtharBackgroundPipeline {
         isEmptyPredicate: (CollageCell) -> Boolean
     ): Bitmap {
         val copy = mixedPhotoLayer.copy(Bitmap.Config.ARGB_8888, true)
-        val photoDone = applyPhotoPassesInPlaceOrReplace(
-            copy, state, copy.width, copy.height, applyColorMix = false
-        )
-        val composite = buildFinalCollageCompositeBitmap(
-            photoDone.width, photoDone.height, state, photoDone, isEmptyPredicate
-        )
-        if (!photoDone.isRecycled) photoDone.recycle()
-        return composite
+        var photoDone: Bitmap? = null
+        return try {
+            photoDone = applyPhotoPassesInPlaceOrReplace(
+                copy, state, copy.width, copy.height, applyColorMix = false
+            )
+            buildFinalCollageCompositeBitmap(
+                photoDone.width, photoDone.height, state, photoDone, isEmptyPredicate
+            )
+        } finally {
+            if (photoDone != null && !photoDone.isRecycled) photoDone.recycle()
+            else if (!copy.isRecycled) copy.recycle()
+        }
     }
 
     internal fun drawHighlightOverlaysScreen(

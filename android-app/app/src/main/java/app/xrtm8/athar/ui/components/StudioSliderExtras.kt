@@ -50,7 +50,7 @@ internal fun MicroStepButton(
 
     Box(
         modifier = Modifier
-            .size(26.dp)
+            .size(34.dp)
             .clip(CircleShape)
             .pointerInput(Unit) {
                 awaitEachGesture {

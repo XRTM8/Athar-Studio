@@ -43,8 +43,11 @@ class StudioFontController(private val scope: CoroutineScope) {
                 val bmp = appContext.contentResolver.openInputStream(uri)?.use {
                     android.graphics.BitmapFactory.decodeStream(it, null, opts)
                 } ?: return@launch
-                val palette = AtharPaletteExtractor.extractPalette(bmp)
-                bmp.recycle()
+                val palette = try {
+                    AtharPaletteExtractor.extractPalette(bmp)
+                } finally {
+                    if (!bmp.isRecycled) bmp.recycle()
+                }
                 withContext(Dispatchers.Main) {
                     if (isStillCurrent()) {
                         _extractedPalette.value = palette

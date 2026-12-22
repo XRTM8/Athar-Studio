@@ -190,19 +190,28 @@ fun FilmPresetSwatchStrip(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .padding(3.dp)
+                                    .size(32.dp)
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         AtharFavoritesManager.toggleFilterFavorite(context, preset.id)
                                         favoriteFilters = AtharFavoritesManager.getFavoriteFilters(context)
-                                    }
+                                    },
+                                contentAlignment = Alignment.TopEnd
                             ) {
-                                Icon(
-                                    imageVector = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                    contentDescription = "مفضلة",
-                                    tint = if (isFav) Color(0xFFFF4081) else PureWhite.copy(alpha = 0.78f),
-                                    modifier = Modifier.size(13.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .padding(4.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(AmoledBlack.copy(alpha = 0.45f))
+                                        .padding(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        contentDescription = "مفضلة",
+                                        tint = if (isFav) Color(0xFFFF4081) else PureWhite.copy(alpha = 0.88f),
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -211,7 +220,7 @@ fun FilmPresetSwatchStrip(
 
                     Text(
                         text = preset.titleAr,
-                        color = if (isSelected) PureWhite else MutedWhite,
+                        color = if (isSelected) colors.textPrimary else colors.textSecondary,
                         fontSize = 10.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,

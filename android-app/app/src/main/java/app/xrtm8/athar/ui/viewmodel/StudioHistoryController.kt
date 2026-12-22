@@ -151,10 +151,40 @@ internal class StudioHistoryController {
                 val next = redoStack.removeLast()
                 undoStack.addLast(_canvasState.value)
                 _canvasState.value = next
-                _canUndo.value = true
+                _canUndo.value = undoStack.isNotEmpty()
                 _canRedo.value = redoStack.isNotEmpty()
                 isDirty = true
             }
+        }
+    }
+
+    /**
+     * Replaces a transient picker URI with its staged persistent URI across undo/redo history
+     * so Undo never reverts to an expired temporary content:// URI.
+     */
+    fun replaceUriAcrossHistory(oldUri: android.net.Uri, newUri: android.net.Uri) {
+        if (oldUri == newUri) return
+        val oldStr = oldUri.toString()
+        val newStr = newUri.toString()
+        fun rewrite(s: CanvasState): CanvasState {
+            var changed = false
+            val bg = if (s.backgroundImageUri == oldUri) { changed = true; newUri } else s.backgroundImageUri
+            val mask = if (s.maskState.customMaskUri == oldStr) {
+                changed = true
+                s.maskState.copy(customMaskUri = newStr)
+            } else s.maskState
+            val cells = s.collageState.cells.map { c ->
+                if (c.imageUri == oldUri) { changed = true; c.copy(imageUri = newUri) } else c
+            }
+            val collage = if (changed && cells != s.collageState.cells) s.collageState.copy(cells = cells) else s.collageState
+            return if (changed) s.copy(backgroundImageUri = bg, maskState = mask, collageState = collage) else s
+        }
+        synchronized(lock) {
+            val undoList = undoStack.map(::rewrite)
+            undoStack.clear(); undoStack.addAll(undoList)
+            val redoList = redoStack.map(::rewrite)
+            redoStack.clear(); redoStack.addAll(redoList)
+            sliderDragInitialState = sliderDragInitialState?.let(::rewrite)
         }
     }
 }

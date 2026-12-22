@@ -208,10 +208,11 @@ fun ProjectsBottomSheet(
                                             modifier = Modifier.fillMaxSize()
                                         )
                                     } else {
-                                        Text("أَثَــر", color = CherryAccent, fontWeight = FontWeight.Bold)
+                                        Text("أَثَــر", color = LocalAtharColors.current.accentInk, fontWeight = FontWeight.Bold)
                                     }
                                 }
 
+                                val sheetColors = LocalAtharColors.current
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -220,7 +221,14 @@ fun ProjectsBottomSheet(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(text = proj.title, color = primaryTextColor, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                                        Text(
+                                            text = proj.title,
+                                            color = primaryTextColor,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
                                         Text(text = SimpleDateFormat("yyyy/MM/dd", Locale.getDefault()).format(Date(proj.lastModified)), color = subtleTextColor, fontSize = 9.5.sp)
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -229,9 +237,9 @@ fun ProjectsBottomSheet(
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 onShareProject(proj.id)
                                             },
-                                            modifier = Modifier.size(28.dp)
+                                            modifier = Modifier.size(34.dp)
                                         ) {
-                                            Icon(Icons.Default.IosShare, contentDescription = "مشاركة المشروع (.athar)", tint = CherryAccent, modifier = Modifier.size(15.dp))
+                                            Icon(Icons.Default.IosShare, contentDescription = "مشاركة المشروع", tint = sheetColors.accentInk, modifier = Modifier.size(16.dp))
                                         }
 
                                         var confirmDelete by remember { mutableStateOf(false) }
@@ -240,9 +248,9 @@ fun ProjectsBottomSheet(
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 confirmDelete = true
                                             },
-                                            modifier = Modifier.size(28.dp)
+                                            modifier = Modifier.size(34.dp)
                                         ) {
-                                            Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFFF6B6B), modifier = Modifier.size(15.dp))
+                                            Icon(Icons.Default.Delete, contentDescription = "حذف", tint = sheetColors.danger, modifier = Modifier.size(16.dp))
                                         }
                                         if (confirmDelete) {
                                             AlertDialog(
@@ -253,7 +261,7 @@ fun ProjectsBottomSheet(
                                                     TextButton(onClick = {
                                                         confirmDelete = false
                                                         onDeleteProject(proj.id)
-                                                    }) { Text("حذف", color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold) }
+                                                    }) { Text("حذف", color = sheetColors.danger, fontWeight = FontWeight.Bold) }
                                                 },
                                                 dismissButton = {
                                                     TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") }

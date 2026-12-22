@@ -35,6 +35,24 @@ object CanvasLayerTextRenderer {
         paints: CanvasPaintPool
     ) {
         if (!layer.isVisible) return
+        if (layer.isImageOverlay) {
+            renderImageOverlayLayer(
+                nativeCanvas = nativeCanvas,
+                context = context,
+                layer = layer,
+                isCurrentActive = isCurrentActive,
+                isFramingMode = isFramingMode,
+                layerNormX = layerNormX,
+                layerNormY = layerNormY,
+                layerScale = layerScale,
+                layerRotation = layerRotation,
+                canvasWidth = canvasWidth,
+                canvasHeight = canvasHeight,
+                density = density,
+                paints = paints
+            )
+            return
+        }
         if (layer.shapeConfig.isShape) {
             renderShapeLayer(
                 nativeCanvas = nativeCanvas,
@@ -498,57 +516,158 @@ object CanvasLayerTextRenderer {
         nativeCanvas.rotate(layerRotation)
         nativeCanvas.scale(layerScale, layerScale)
 
+        val needsLayer = layer.blendMode != LayerBlendMode.NORMAL || alphaInt < 255
+        if (needsLayer) {
+            paints.compositePaint.alpha = alphaInt
+            paints.compositePaint.xfermode = if (layer.blendMode == LayerBlendMode.NORMAL) null else
+                paints.blendModeXfermode.getOrPut(layer.blendMode) { PorterDuffXfermode(layer.blendMode.porterDuffMode) }
+            nativeCanvas.saveLayer(
+                -halfW - canvasWidth * 0.25f,
+                -halfH - canvasWidth * 0.25f,
+                halfW + canvasWidth * 0.25f,
+                halfH + canvasWidth * 0.25f,
+                paints.compositePaint
+            )
+        }
+
         val rect = paints.shapeRect.apply { set(-halfW, -halfH, halfW, halfH) }
         val paint = paints.shapeFillPaint
         paint.clearShadowLayer()
-        if (layer.outerGlowRadius > 0f) {
+        val hasGlow = layer.outerGlowRadius > 0f
+        val hasShadow = layer.shadowRadius > 0f
+        if (hasGlow) {
             val gr = ((layer.outerGlowRadius / 380f) * canvasWidth).coerceAtLeast(1f)
             paint.setShadowLayer(gr, 0f, 0f, layer.outerGlowColorLong.toInt())
-        } else if (layer.shadowRadius > 0f) {
+        } else if (hasShadow) {
             val sr = ((layer.shadowRadius / 380f) * canvasWidth).coerceAtLeast(1f)
             paint.setShadowLayer(sr, (layer.shadowDx / 380f) * canvasWidth, (layer.shadowDy / 380f) * canvasWidth, layer.shadowColorLong.toInt())
         }
 
-        if (sc.type == app.xrtm8.athar.model.ShapeType.CIRCLE) {
-            if (geom.shouldFill) {
-                paint.style = Paint.Style.FILL
-                paint.color = sc.fillColorLong.toInt()
-                paint.alpha = alphaInt
-                nativeCanvas.drawCircle(0f, 0f, halfW, paint)
-            }
-            if (geom.shouldStroke) {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = geom.strokeWidthPx
-                paint.color = sc.strokeColorLong.toInt()
-                paint.alpha = alphaInt
-                nativeCanvas.drawCircle(0f, 0f, halfW, paint)
-            }
-        } else if (sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_H || sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_V) {
-            paint.style = Paint.Style.STROKE
-            paint.strokeCap = Paint.Cap.ROUND
-            paint.strokeWidth = geom.strokeWidthPx
-            paint.color = (if (sc.isStroked) sc.strokeColorLong else sc.fillColorLong).toInt()
-            paint.alpha = alphaInt
-            if (sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_H) {
-                nativeCanvas.drawLine(-halfW, 0f, halfW, 0f, paint)
+        fun drawShapeGeometry(targetPaint: Paint) {
+            if (sc.type == app.xrtm8.athar.model.ShapeType.CIRCLE) {
+                if (geom.shouldFill) {
+                    targetPaint.style = Paint.Style.FILL
+                    targetPaint.color = sc.fillColorLong.toInt()
+                    nativeCanvas.drawCircle(0f, 0f, halfW, targetPaint)
+                }
+                if (geom.shouldStroke) {
+                    targetPaint.style = Paint.Style.STROKE
+                    targetPaint.strokeWidth = geom.strokeWidthPx
+                    targetPaint.color = sc.strokeColorLong.toInt()
+                    nativeCanvas.drawCircle(0f, 0f, halfW, targetPaint)
+                }
+            } else if (sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_H || sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_V) {
+                targetPaint.style = Paint.Style.STROKE
+                targetPaint.strokeCap = Paint.Cap.ROUND
+                targetPaint.strokeWidth = geom.strokeWidthPx
+                targetPaint.color = (if (sc.isStroked) sc.strokeColorLong else sc.fillColorLong).toInt()
+                if (sc.type == app.xrtm8.athar.model.ShapeType.DIVIDER_H) {
+                    nativeCanvas.drawLine(-halfW, 0f, halfW, 0f, targetPaint)
+                } else {
+                    nativeCanvas.drawLine(0f, -halfH, 0f, halfH, targetPaint)
+                }
             } else {
-                nativeCanvas.drawLine(0f, -halfH, 0f, halfH, paint)
-            }
-        } else {
-            if (geom.shouldFill) {
-                paint.style = Paint.Style.FILL
-                paint.color = sc.fillColorLong.toInt()
-                paint.alpha = alphaInt
-                nativeCanvas.drawRoundRect(rect, cornerPx, cornerPx, paint)
-            }
-            if (geom.shouldStroke) {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = geom.strokeWidthPx
-                paint.color = sc.strokeColorLong.toInt()
-                paint.alpha = alphaInt
-                nativeCanvas.drawRoundRect(rect, cornerPx, cornerPx, paint)
+                if (geom.shouldFill) {
+                    targetPaint.style = Paint.Style.FILL
+                    targetPaint.color = sc.fillColorLong.toInt()
+                    nativeCanvas.drawRoundRect(rect, cornerPx, cornerPx, targetPaint)
+                }
+                if (geom.shouldStroke) {
+                    targetPaint.style = Paint.Style.STROKE
+                    targetPaint.strokeWidth = geom.strokeWidthPx
+                    targetPaint.color = sc.strokeColorLong.toInt()
+                    nativeCanvas.drawRoundRect(rect, cornerPx, cornerPx, targetPaint)
+                }
             }
         }
+
+        drawShapeGeometry(paint)
+        if (hasGlow && hasShadow) {
+            val sr = ((layer.shadowRadius / 380f) * canvasWidth).coerceAtLeast(1f)
+            paint.setShadowLayer(sr, (layer.shadowDx / 380f) * canvasWidth, (layer.shadowDy / 380f) * canvasWidth, layer.shadowColorLong.toInt())
+            drawShapeGeometry(paint)
+        }
+        paint.clearShadowLayer()
+
+        if (needsLayer) {
+            nativeCanvas.restore()
+        }
+
+        if (isCurrentActive && !isFramingMode) {
+            val pad = 8f * density
+            nativeCanvas.drawRect(-halfW - pad, -halfH - pad, halfW + pad, halfH + pad, paints.selectBoxPaint)
+        }
+        nativeCanvas.restore()
+    }
+
+    private val overlayBitmapCache = object : android.util.LruCache<String, android.graphics.Bitmap>(12) {}
+
+    private fun loadOverlayBitmap(context: Context, uriStr: String): android.graphics.Bitmap? {
+        overlayBitmapCache.get(uriStr)?.let { if (!it.isRecycled) return it }
+        val decoded = runCatching {
+            val uri = android.net.Uri.parse(uriStr)
+            app.xrtm8.athar.core.AtharImageProcessor.decodeSampledBitmap(context, uri, 1024, 1024)
+        }.getOrNull() ?: return null
+        overlayBitmapCache.put(uriStr, decoded)
+        return decoded
+    }
+
+    private fun renderImageOverlayLayer(
+        nativeCanvas: Canvas,
+        context: Context,
+        layer: TextLayer,
+        isCurrentActive: Boolean,
+        isFramingMode: Boolean,
+        layerNormX: Float,
+        layerNormY: Float,
+        layerScale: Float,
+        layerRotation: Float,
+        canvasWidth: Float,
+        canvasHeight: Float,
+        density: Float,
+        paints: CanvasPaintPool
+    ) {
+        val uriStr = layer.imageOverlayUri ?: return
+        val bmp = loadOverlayBitmap(context, uriStr) ?: return
+        val maxBaseDim = canvasWidth * 0.55f
+        val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
+        val drawW: Float
+        val drawH: Float
+        if (aspect >= 1f) {
+            drawW = maxBaseDim
+            drawH = maxBaseDim / aspect
+        } else {
+            drawH = maxBaseDim
+            drawW = maxBaseDim * aspect
+        }
+        val halfW = drawW / 2f
+        val halfH = drawH / 2f
+        val alphaInt = (layer.textOpacity.coerceIn(0f, 1f) * 255).toInt()
+        val cornerPx = (layer.imageOverlayCornerRadius / 380f) * canvasWidth
+
+        nativeCanvas.save()
+        nativeCanvas.translate(canvasWidth / 2f + canvasWidth * layerNormX, canvasHeight / 2f + canvasHeight * layerNormY)
+        nativeCanvas.rotate(layerRotation)
+        nativeCanvas.scale(layerScale, layerScale)
+
+        val dstRect = paints.shapeRect.apply { set(-halfW, -halfH, halfW, halfH) }
+        val imgPaint = paints.compositePaint.apply {
+            alpha = alphaInt
+            xfermode = if (layer.blendMode == LayerBlendMode.NORMAL) null else
+                paints.blendModeXfermode.getOrPut(layer.blendMode) { PorterDuffXfermode(layer.blendMode.porterDuffMode) }
+        }
+
+        if (cornerPx > 0.5f) {
+            val clipPath = Path().apply { addRoundRect(dstRect, cornerPx, cornerPx, Path.Direction.CW) }
+            nativeCanvas.save()
+            nativeCanvas.clipPath(clipPath)
+            nativeCanvas.drawBitmap(bmp, null, dstRect, imgPaint)
+            nativeCanvas.restore()
+        } else {
+            nativeCanvas.drawBitmap(bmp, null, dstRect, imgPaint)
+        }
+        imgPaint.xfermode = null
+        imgPaint.alpha = 255
 
         if (isCurrentActive && !isFramingMode) {
             val pad = 8f * density

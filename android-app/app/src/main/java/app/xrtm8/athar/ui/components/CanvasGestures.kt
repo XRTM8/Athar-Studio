@@ -110,7 +110,7 @@ suspend fun PointerInputScope.detectCanvasGestures(
                         transformAfterHold = true
                         break
                     }
-                } while (currentEvent.changes.any { it.pressed })
+                } while (holdEvent.changes.any { it.pressed })
             } finally {
                 onHoldBeforeAfter?.invoke(false)
             }

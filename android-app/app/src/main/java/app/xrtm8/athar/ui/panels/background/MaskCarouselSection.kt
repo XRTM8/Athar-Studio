@@ -177,10 +177,10 @@ fun MaskCarouselSection(
                     modifier = Modifier
                         .width(76.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (isSelected) BurgundyAccent.copy(alpha = 0.45f) else StudioSurface)
+                        .background(if (isSelected) colors.accentSoft else colors.surface)
                         .border(
                             width = if (isSelected) 1.5.dp else 0.5.dp,
-                            color = if (isSelected) CherryAccent else GlassBorder,
+                            color = if (isSelected) colors.accentFill else colors.border,
                             shape = RoundedCornerShape(12.dp)
                         )
                         .clickable {
@@ -195,14 +195,14 @@ fun MaskCarouselSection(
                             .size(44.dp)
                             .border(
                                 width = if (isSelected) 1.dp else 0.dp,
-                                color = if (isSelected) CherryAccent else Color.Transparent,
+                                color = if (isSelected) colors.accentFill else Color.Transparent,
                                 shape = RoundedCornerShape(8.dp)
                             )
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = maskDef.title,
-                        color = if (isSelected) PureWhite else MutedWhite,
+                        color = if (isSelected) colors.textPrimary else colors.textSecondary,
                         fontSize = 10.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,

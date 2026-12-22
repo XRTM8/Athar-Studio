@@ -32,10 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.xrtm8.athar.core.PureArabicKashidaEngine
 import app.xrtm8.athar.model.KashidaMode
-import app.xrtm8.athar.ui.theme.CherryAccent
-import app.xrtm8.athar.ui.theme.GlassSurface
-import app.xrtm8.athar.ui.theme.MutedWhite
-import app.xrtm8.athar.ui.theme.PureWhite
+import app.xrtm8.athar.ui.theme.LocalAtharColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -50,6 +47,7 @@ fun KashidaOpportunityChips(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
     var kashidaOpps by remember { mutableStateOf<List<PureArabicKashidaEngine.KashidaOpportunity>>(emptyList()) }
 
     LaunchedEffect(rawText) {
@@ -78,7 +76,7 @@ fun KashidaOpportunityChips(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = "مواضع المد:", color = MutedWhite, fontSize = 10.5.sp)
+            Text(text = "مواضع المد:", color = colors.textSecondary, fontSize = 10.5.sp)
             LazyRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -89,21 +87,21 @@ fun KashidaOpportunityChips(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) CherryAccent else GlassSurface)
+                            .background(if (isSelected) colors.accentFill else colors.surface)
                             .border(
                                 width = 1.dp,
-                                color = if (isSelected) CherryAccent else if (opp.isRecommended) CherryAccent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.1f),
+                                color = if (isSelected) colors.accentFill else if (opp.isRecommended) colors.accentInk.copy(alpha = 0.6f) else colors.border,
                                 shape = RoundedCornerShape(8.dp)
                             )
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSelectOpportunity(opp.globalIndex)
                             }
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = opp.displayLabel,
-                            color = PureWhite,
+                            color = if (isSelected) colors.onAccent else colors.textPrimary,
                             fontSize = 10.5.sp,
                             fontWeight = if (isSelected || opp.isRecommended) FontWeight.Bold else FontWeight.Normal
                         )
@@ -115,7 +113,7 @@ fun KashidaOpportunityChips(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "يتم عرض أول $MAX_VISIBLE_OPPORTUNITY_CHIPS موضع من أصل ${kashidaOpps.size} للحفاظ على السلاسة",
-                color = MutedWhite,
+                color = colors.textMuted,
                 fontSize = 9.5.sp
             )
         }

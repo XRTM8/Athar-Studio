@@ -112,37 +112,38 @@ fun HomeProjectCard(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val cardColors = app.xrtm8.athar.ui.theme.LocalAtharColors.current
                     IconButton(
                         onClick = onRename,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Icon(
                             Icons.Default.Edit,
                             contentDescription = "إعادة تسمية",
                             tint = subtleTextColor,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                     IconButton(
                         onClick = onShare,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Icon(
                             Icons.Default.IosShare,
                             contentDescription = "مشاركة",
-                            tint = CherryAccent,
-                            modifier = Modifier.size(16.dp)
+                            tint = cardColors.accentInk,
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                     IconButton(
                         onClick = onDelete,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Icon(
                             Icons.Default.DeleteOutline,
                             contentDescription = "حذف",
-                            tint = SubtleGray,
-                            modifier = Modifier.size(16.dp)
+                            tint = cardColors.danger.copy(alpha = 0.85f),
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }

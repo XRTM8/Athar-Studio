@@ -200,9 +200,11 @@ class AtharUpdateManager(rawContext: Context) {
                     setRequestProperty("User-Agent", "Athar-App-Android")
                 }
                 try {
-                    val location = redirectConn.getHeaderField("Location").orEmpty()
+                    val code = redirectConn.responseCode
+                    val location = if (code in 300..399) redirectConn.getHeaderField("Location").orEmpty() else ""
                     val tagName = location.substringAfterLast("/tag/", "").trim()
-                    if (tagName.isNotEmpty() && isNewerVersion(tagName, currentVersionName)) {
+                    val isValidTag = Regex("^[vV]?[0-9]+(\\.[0-9]+)*(-[a-zA-Z0-9._-]+)?$").matches(tagName)
+                    if (isValidTag && isNewerVersion(tagName, currentVersionName)) {
                         val cleanTag = tagName.removePrefix("v")
                         val updateInfo = UpdateInfo(
                             hasUpdate = true,
@@ -282,18 +284,30 @@ class AtharUpdateManager(rawContext: Context) {
             withContext(Dispatchers.IO) {
             var activeConn: HttpURLConnection? = null
             val updatesDir = File(context.cacheDir, "updates").apply { if (!exists()) mkdirs() }
-            val tempPartFile = File(updatesDir, "athar-latest.apk.part")
-            val apkFile = File(updatesDir, "athar-latest.apk")
+            val uniqueName = "athar-update-${System.currentTimeMillis()}"
+            val tempPartFile = File(updatesDir, "$uniqueName.apk.part")
+            val apkFile = File(updatesDir, "$uniqueName.apk")
+
+            fun isAllowedGitHubHttps(rawUrl: String): Boolean {
+                val parsed = runCatching { URL(rawUrl) }.getOrNull() ?: return false
+                if (!parsed.protocol.equals("https", ignoreCase = true)) return false
+                val host = parsed.host.lowercase()
+                return host == "github.com" ||
+                    host == "api.github.com" ||
+                    host == "objects.githubusercontent.com" ||
+                    host == "release-assets.githubusercontent.com" ||
+                    host.endsWith(".githubusercontent.com")
+            }
 
             try {
                 _updateError.value = null
-                require(downloadUrl.startsWith("https://")) { "يُرفض تنزيل التحديث عبر رابط غير آمن" }
+                require(isAllowedGitHubHttps(downloadUrl)) { "يُرفض تنزيل التحديث من مصدر غير موثوق" }
                 _downloadProgress.value = 0.05f
 
                 var currentUrl = downloadUrl
                 var redirects = 0
                 while (true) {
-                    require(currentUrl.startsWith("https://")) { "تم رفض إعادة توجيه غير آمنة (HTTP)" }
+                    require(isAllowedGitHubHttps(currentUrl)) { "تم رفض إعادة توجيه إلى مصدر غير موثوق" }
                     val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                         instanceFollowRedirects = false
                         connectTimeout = 15000
@@ -411,7 +425,13 @@ class AtharUpdateManager(rawContext: Context) {
         val installedDigests = extractSigningSha256Digests(installedInfo)
         val archiveDigests = extractSigningSha256Digests(archiveInfo)
         if (installedDigests.isEmpty() || archiveDigests.isEmpty()) return false
-        return archiveDigests.any { it in installedDigests }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            (installedInfo.signingInfo?.hasMultipleSigners() == true || archiveInfo.signingInfo?.hasMultipleSigners() == true)
+        ) {
+            archiveDigests == installedDigests
+        } else {
+            archiveDigests.any { it in installedDigests }
+        }
     }
 
     @Suppress("DEPRECATION")

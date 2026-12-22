@@ -222,23 +222,23 @@ fun AtharSettingsDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.CleaningServices, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.CleaningServices, contentDescription = null, tint = LocalAtharColors.current.accentInk, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(text = "الذاكرة المؤقتة", color = primaryText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                         val mb = cacheSizeBytes / (1024f * 1024f)
-                        Text(text = "\u202A${String.format(Locale.US, "%.1f MB", mb)}\u202C", color = CherryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(text = "\u202A${String.format(Locale.US, "%.1f MB", mb)}\u202C", color = LocalAtharColors.current.accentInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "تنظيف الملفات المؤقتة الناتجة عن عمليات التصدير والمشاركات السابقة لتوفير مساحة التخزين.",
+                        text = "تنظيف الملفات المؤقتة لتوفير مساحة التخزين.",
                         color = subtleText, fontSize = 11.5.sp, lineHeight = 16.sp
                     )
 
                     if (cacheMessage != null) {
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(text = cacheMessage ?: "", color = Color(0xFF10B981), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = cacheMessage ?: "", color = LocalAtharColors.current.success, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))

@@ -103,11 +103,27 @@ object AtharImageProcessor {
                 this.inSampleSize = inSampleSize
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
-            val decoded = context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, finalOptions)
+            val decoded = try {
+                context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, finalOptions)
+                }
+            } catch (_: OutOfMemoryError) {
+                val retryOptions = BitmapFactory.Options().apply {
+                    this.inSampleSize = (inSampleSize * 2).coerceAtLeast(2)
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                try {
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, retryOptions)
+                    }
+                } catch (_: OutOfMemoryError) {
+                    null
+                }
             } ?: return null
             applyExifOrientation(decoded, orientation)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
             null
         }
     }
@@ -133,10 +149,22 @@ object AtharImageProcessor {
                 this.inSampleSize = inSampleSize
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
-            context.assets.open(assetPath).use {
-                BitmapFactory.decodeStream(it, null, finalOptions)
+            try {
+                context.assets.open(assetPath).use {
+                    BitmapFactory.decodeStream(it, null, finalOptions)
+                }
+            } catch (_: OutOfMemoryError) {
+                val retryOptions = BitmapFactory.Options().apply {
+                    this.inSampleSize = (inSampleSize * 2).coerceAtLeast(2)
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                context.assets.open(assetPath).use {
+                    BitmapFactory.decodeStream(it, null, retryOptions)
+                }
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
             null
         }
     }
