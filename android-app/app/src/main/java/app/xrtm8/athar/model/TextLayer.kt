@@ -65,5 +65,9 @@ data class TextLayer(
     val outerGlowColorLong: Long = 0xFFE5C07BL,
     val glassBackdropPaddingV: Float? = null,
     val glassBackdropIsSolid: Boolean = false,
-    val shapeConfig: ShapeLayerConfig = ShapeLayerConfig()
-)
+    val shapeConfig: ShapeLayerConfig = ShapeLayerConfig(),
+    val imageOverlayUri: String? = null,
+    val imageOverlayCornerRadius: Float = 0f
+) {
+    val isImageOverlay: Boolean get() = !imageOverlayUri.isNullOrBlank()
+}

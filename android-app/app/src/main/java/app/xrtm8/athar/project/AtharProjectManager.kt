@@ -77,9 +77,11 @@ object AtharProjectManager {
     private fun getAssetsDir(context: Context): File =
         File(context.filesDir, ASSETS_DIR_NAME).apply { if (!exists()) mkdirs() }
 
+    private val SAFE_PROJECT_ID_REGEX = Regex("^[a-zA-Z0-9._-]+$")
+
     private fun sanitizeProjectId(id: String?): String? {
         val clean = id?.trim() ?: return null
-        if (clean.isEmpty() || clean.contains('/') || clean.contains('\\') || clean.contains("..")) return null
+        if (clean.isEmpty() || clean.contains("..") || !SAFE_PROJECT_ID_REGEX.matches(clean)) return null
         return clean
     }
 
@@ -207,11 +209,23 @@ object AtharProjectManager {
                     archive.write(bytes)
                     archive.closeEntry()
                 }
+                var remainingWriteBytes = MAX_TOTAL_UNCOMPRESSED_BYTES
                 fun writePhoto(name: String, uri: Uri, errorMessage: String) {
                     val stream = checkNotNull(context.contentResolver.openInputStream(uri)) { errorMessage }
-                    stream.use {
+                    stream.use { input ->
                         archive.putNextEntry(ZipEntry(name))
-                        it.copyTo(archive, bufferSize = 64 * 1024)
+                        val buffer = ByteArray(64 * 1024)
+                        var entryBytes = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            entryBytes += read
+                            remainingWriteBytes -= read
+                            require(entryBytes <= MAX_ENTRY_BYTES && remainingWriteBytes >= 0L) {
+                                "حجم الصور داخل المشروع يتجاوز الحد المسموح"
+                            }
+                            archive.write(buffer, 0, read)
+                        }
                         archive.closeEntry()
                     }
                 }
@@ -679,10 +693,11 @@ object AtharProjectManager {
         val safeId = sanitizeProjectId(projectId) ?: throw IllegalArgumentException("معرف المشروع غير صالح")
         val projectsDir = getProjectsDir(context)
         val srcFile = File(projectsDir, "$safeId.athar")
+        require(srcFile.exists()) { "ملف المشروع غير موجود" }
         val exportDir = File(context.getExternalFilesDir(null), "exported_projects")
         if (!exportDir.exists()) exportDir.mkdirs()
 
-        val cleanTitle = title.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().let {
+        val cleanTitle = title.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(60).let {
             if (it.isBlank() || it == "." || it == "..") "athar_project" else it
         }
         val dstFile = File(exportDir, "$cleanTitle.athar")

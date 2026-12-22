@@ -3,9 +3,8 @@ package app.xrtm8.athar.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -31,65 +30,85 @@ data class DockTabItem(
 )
 
 val STUDIO_DOCK_TABS = listOf(
-    DockTabItem(0, "الخط والنص", Icons.Default.TextFields),
+    DockTabItem(0, "النص", Icons.Default.TextFields),
     DockTabItem(1, "المظهر", Icons.Default.AutoAwesome),
-    DockTabItem(2, "الخلفية", Icons.Default.AspectRatio),
+    DockTabItem(2, "الصورة", Icons.Default.Tune),
     DockTabItem(3, "الموضع", Icons.Default.OpenWith)
 )
 
 /**
- * 4-Tool Ergonomic Studio Dock with haptic micro-interactions and gold highlight indicators.
+ * Contextual Studio Dock with active-effect indicators and generous touch targets.
+ * Adapts the first tab automatically when a Shape layer is selected.
  */
 @Composable
 fun StudioDock(
     selectedTab: Int,
     isPanelExpanded: Boolean,
     onTabSelected: (Int) -> Unit,
+    isShapeSelected: Boolean = false,
+    hasActivePhotoEffects: Boolean = false,
+    hasActiveLayerEffects: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val isAmoledWhite = LocalAmoledWhite.current
-    val dockBg = if (isAmoledWhite) GlassBackgroundWhite else GlassBackground
-    val dockBorder = if (isAmoledWhite) WhiteBorder else GlassBorder
-    val unselectedIconTint = if (isAmoledWhite) DarkTextSubtle else SubtleGray
-    val unselectedLabelColor = if (isAmoledWhite) DarkTextMuted else MutedWhite
+    val colors = LocalAtharColors.current
+    val dockBg = if (colors.isLight) GlassBackgroundWhite else GlassBackground
+    val dockBorder = if (colors.isLight) WhiteBorder else GlassBorder
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(dockBg)
-            .border(width = 0.5.dp, color = dockBorder, shape = RoundedCornerShape(20.dp))
+            .border(width = 0.75.dp, color = dockBorder, shape = RoundedCornerShape(20.dp))
             .padding(horizontal = 6.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
         STUDIO_DOCK_TABS.forEach { tab ->
             val isSelected = selectedTab == tab.index && isPanelExpanded
+            val displayTitle = if (tab.index == 0 && isShapeSelected) "الشكل" else tab.title
+            val displayIcon = if (tab.index == 0 && isShapeSelected) Icons.Default.CropSquare else tab.icon
+            val showActiveDot = (tab.index == 2 && hasActivePhotoEffects) || (tab.index == 1 && hasActiveLayerEffects)
+
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (isSelected) CherryAccent.copy(alpha = 0.18f) else Color.Transparent)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (isSelected) CherryAccent.copy(alpha = 0.16f) else Color.Transparent)
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onTabSelected(tab.index)
                     }
-                    .padding(vertical = 5.dp)
+                    .padding(vertical = 6.dp),
+                verticalArrangement = Arrangement.Center
             ) {
-                Icon(
-                    imageVector = tab.icon,
-                    contentDescription = tab.title,
-                    tint = if (isSelected) CherryAccent else unselectedIconTint,
-                    modifier = Modifier.size(19.dp)
-                )
+                Box(contentAlignment = Alignment.TopEnd) {
+                    Icon(
+                        imageVector = displayIcon,
+                        contentDescription = displayTitle,
+                        tint = if (isSelected) CherryAccent else colors.textMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    if (showActiveDot) {
+                        Box(
+                            modifier = Modifier
+                                .offset(x = 4.dp, y = (-2).dp)
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(colors.accentInk)
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = tab.title,
-                    color = if (isSelected) CherryAccent else unselectedLabelColor,
+                    text = displayTitle,
+                    color = if (isSelected) CherryAccent else colors.textSecondary,
                     fontSize = 10.5.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1
                 )
             }
         }

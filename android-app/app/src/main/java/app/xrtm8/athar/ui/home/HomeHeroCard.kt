@@ -40,8 +40,8 @@ fun HomeHeroCard(
 ) {
     val haptic = LocalHapticFeedback.current
 
-    val heroBg = if (isAmoledWhite) WhiteSurface else Color(0xFF0A0A0A)
-    val heroBorderColor = if (isAmoledWhite) WhiteBorder else Color(0xFF222222)
+    val heroBg = if (isAmoledWhite) WhiteSurface else StudioSurface
+    val heroBorderColor = cardBorder
     val ctaContainer = if (isAmoledWhite) DarkText else PureWhite
     val ctaContent = if (isAmoledWhite) PureWhite else AmoledBlack
 

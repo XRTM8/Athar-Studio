@@ -72,8 +72,7 @@ object AtharSessionRecovery {
                 runCatching {
                     val parsed = Uri.parse(str)
                     if (parsed.scheme == "file") {
-                        val p = parsed.path
-                        if (p != null && File(p).exists()) parsed else null
+                        if (AtharMediaStaging.isInternalPersistentUri(context, parsed) && parsed.path?.let { File(it).exists() } == true) parsed else null
                     } else parsed
                 }.getOrNull()
             }
@@ -85,11 +84,11 @@ object AtharSessionRecovery {
                 .copy(preservedMotionJson = preservedMotion)
             val validatedMaskUri = rawState.maskState.customMaskUri?.takeIf { uriStr ->
                 val parsed = runCatching { Uri.parse(uriStr) }.getOrNull()
-                if (parsed?.scheme == "file") parsed.path?.let { p -> File(p).exists() } == true else true
+                if (parsed?.scheme == "file") AtharMediaStaging.isInternalPersistentUri(context, parsed) && parsed.path?.let { File(it).exists() } == true else true
             }
             val validatedCells = rawState.collageState.cells.map { cell ->
                 val validCellUri = cell.imageUri?.takeIf { uri ->
-                    if (uri.scheme == "file") uri.path?.let { p -> File(p).exists() } == true else true
+                    if (uri.scheme == "file") AtharMediaStaging.isInternalPersistentUri(context, uri) && uri.path?.let { File(it).exists() } == true else true
                 }
                 if (validCellUri == cell.imageUri) cell else cell.copy(imageUri = validCellUri)
             }

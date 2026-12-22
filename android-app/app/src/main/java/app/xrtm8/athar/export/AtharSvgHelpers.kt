@@ -57,7 +57,7 @@ internal object AtharSvgHelpers {
         val shadowColor = colorToHex(layer.shadowColorLong)
         val shadowAlpha = ((layer.shadowColorLong ushr 24) and 0xFF) / 255f
         if (hasShadow && !hasGlow) {
-            sb.appendLine("""    <filter id="shadow_$safeId" x="-30%" y="-30%" width="160%" height="160%">""")
+            sb.appendLine("""    <filter id="shadow_$safeId" x="-100%" y="-100%" width="300%" height="300%">""")
             sb.appendLine("""      <feDropShadow dx="${layer.shadowDx * density}" dy="${layer.shadowDy * density}" stdDeviation="${(layer.shadowRadius * density) / 2f}" flood-color="$shadowColor" flood-opacity="$shadowAlpha" />""")
             sb.appendLine("""    </filter>""")
             return
@@ -68,7 +68,7 @@ internal object AtharSvgHelpers {
         val glowAlpha = if (rawGlowAlpha <= 0f) 0.85f else rawGlowAlpha
         val glowStd = ((layer.outerGlowRadius * density) / 2f).coerceAtLeast(0.5f)
 
-        sb.appendLine("""    <filter id="shadow_$safeId" x="-40%" y="-40%" width="180%" height="180%">""")
+        sb.appendLine("""    <filter id="shadow_$safeId" x="-100%" y="-100%" width="300%" height="300%">""")
         sb.appendLine("""      <feGaussianBlur in="SourceAlpha" stdDeviation="${fmt(glowStd)}" result="glowBlur" />""")
         sb.appendLine("""      <feFlood flood-color="$glowColor" flood-opacity="${fmt(glowAlpha)}" result="glowFlood" />""")
         sb.appendLine("""      <feComposite in="glowFlood" in2="glowBlur" operator="in" result="glowOut" />""")
@@ -205,7 +205,7 @@ internal object AtharSvgHelpers {
                     if (segEnd <= segStart) continue
                     val posAttrs = if (multiLine && isFirstInLine) """ x="$xPos" dy="$dy"""" else ""
                     isFirstInLine = false
-                    val mergedAttrs = buildMergedSpanAttrs(lineSpans, segStart, segEnd, fontSize)
+                    val mergedAttrs = buildMergedSpanAttrs(lineSpans, segStart, segEnd, fontSize, layer.isHollowText)
                     val segText = textToRender.substring(segStart, segEnd)
                     sb.appendLine("""      <tspan$posAttrs$mergedAttrs>${escapeXml(segText)}</tspan>""")
                 }
@@ -222,7 +222,8 @@ internal object AtharSvgHelpers {
         spans: List<TextSpanStyle>,
         segStart: Int,
         segEnd: Int,
-        baseFontSize: Float
+        baseFontSize: Float,
+        isHollowText: Boolean = false
     ): String {
         val active = spans.filter { it.start <= segStart && it.end >= segEnd }
         if (active.isEmpty()) return ""
@@ -249,7 +250,16 @@ internal object AtharSvgHelpers {
         }
 
         return buildString {
-            colorLong?.let { append(""" fill="${colorToHex(it)}"""") }
+            colorLong?.let {
+                val cAlpha = ((it ushr 24) and 0xFF) / 255f
+                if (isHollowText) {
+                    append(""" stroke="${colorToHex(it)}"""")
+                    if (cAlpha < 0.999f) append(""" stroke-opacity="${fmt(cAlpha)}"""")
+                } else {
+                    append(""" fill="${colorToHex(it)}"""")
+                    if (cAlpha < 0.999f) append(""" fill-opacity="${fmt(cAlpha)}"""")
+                }
+            }
             fontFamilyCss?.let { append(""" font-family="${escapeXml(it)}, sans-serif"""") }
             weight?.let { append(""" font-weight="$it"""") }
             italic?.let { append(""" font-style="${if (it) "italic" else "normal"}"""") }

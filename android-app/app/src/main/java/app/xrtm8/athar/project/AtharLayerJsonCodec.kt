@@ -159,6 +159,10 @@ internal object AtharLayerJsonCodec {
                 put("shape_filled", layer.shapeConfig.isFilled)
                 put("shape_stroked", layer.shapeConfig.isStroked)
             }
+            if (!layer.imageOverlayUri.isNullOrBlank()) {
+                put("image_overlay_uri", layer.imageOverlayUri)
+                put("image_overlay_cr", layer.imageOverlayCornerRadius.toDouble())
+            }
         }
     }
 
@@ -249,7 +253,9 @@ internal object AtharLayerJsonCodec {
                 strokeColorLong = obj.optLong("shape_sc", 0xFFFFFFFFL),
                 isFilled = obj.optBoolean("shape_filled", true),
                 isStroked = obj.optBoolean("shape_stroked", false)
-            )
+            ),
+            imageOverlayUri = obj.optString("image_overlay_uri", "").ifBlank { null },
+            imageOverlayCornerRadius = obj.optDouble("image_overlay_cr", 0.0).toFloat().let { if (it.isFinite()) it.coerceIn(0f, 200f) else 0f }
         )
     }
 

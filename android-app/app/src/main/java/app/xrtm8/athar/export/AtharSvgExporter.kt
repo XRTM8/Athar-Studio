@@ -42,9 +42,9 @@ object AtharSvgExporter {
     fun generateSvgString(state: CanvasState): String = generateSvgString(state, context = null)
 
     fun generateSvgString(state: CanvasState, context: Context?): String {
-        val ratio = state.aspectRatio.ratio ?: (9f / 16f)
+        val ratio = (state.aspectRatio.ratio ?: (9f / 16f)).coerceIn(0.25f, 4.0f)
         val width = 1080
-        val height = (width / ratio).toInt()
+        val height = (width / ratio).toInt().coerceIn(270, 4320)
         val density = width / 380f
 
         val sb = StringBuilder()
@@ -111,8 +111,9 @@ object AtharSvgExporter {
         if (!state.isTransparentBg) {
             val needsRasterBg = context != null && (
                 state.backgroundImageUri != null ||
-                state.collageState.layout != app.xrtm8.athar.model.CollageLayoutType.NONE ||
-                state.maskState.isEnabled
+                state.collageState.isEnabled ||
+                state.maskState.isEffectActive ||
+                state.backgroundVignette > 0.01f
             )
             if (needsRasterBg && context != null) {
                 runCatching {
@@ -211,9 +212,10 @@ object AtharSvgExporter {
                 """stroke="$strokeHex" stroke-width="${effectiveStroke * density}" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill""""
             } else ""
 
-            sb.appendLine("""  <g transform="translate($cx, $cy) rotate(${layer.rotationAngle}) scale(${layer.scaleFactor})" opacity="${fmt(layer.textOpacity)}"$filterAttr$blendStyleAttr>""")
-
+            val isCurvedActive = layer.isCurved && abs(layer.curveAngle) >= 1f
+            // Emit glass backdrop in its own transform-only group so it never inherits text opacity, blendMode, or filter
             if (layer.enableGlassBackdrop) {
+                sb.appendLine("""  <g transform="translate($cx, $cy) rotate(${layer.rotationAngle}) scale(${layer.scaleFactor})">""")
                 appendGlassBackdropSvg(
                     sb = sb,
                     context = context,
@@ -225,9 +227,12 @@ object AtharSvgExporter {
                     density = density,
                     fontFeatures = buildFontFeatureString(layer)
                 )
+                sb.appendLine("  </g>")
             }
 
-            if (context != null && layer.textSpans.any { it.hasHighlight }) {
+            sb.appendLine("""  <g transform="translate($cx, $cy) rotate(${layer.rotationAngle}) scale(${layer.scaleFactor})" opacity="${fmt(layer.textOpacity)}"$filterAttr$blendStyleAttr>""")
+
+            if (!isCurvedActive && context != null && layer.textSpans.any { it.hasHighlight }) {
                 val effectiveLayer = if (layer.displayText.isNotEmpty()) layer else layer.copy(displayText = textToRender)
                 val rPaint = AtharRichTextEngine.buildTextPaintFromLayer(context, effectiveLayer, width.toFloat(), buildFontFeatureString(effectiveLayer))
                 val (rLayout, rMapped) = AtharRichTextEngine.buildRichStaticLayout(context, effectiveLayer, rPaint, width.toFloat(), includeColorSpans = false)
@@ -238,19 +243,19 @@ object AtharSvgExporter {
                 val highlights = AtharRichTextEngine.computeHighlightRects(rLayout, effectiveLayer.displayText, rMapped, width.toFloat())
                 highlights.forEach { hl ->
                     val hex = String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and hl.color)
-                    val alpha = (((hl.color ushr 24) and 0xFF) / 255f) * layer.textOpacity.coerceIn(0f, 1f)
+                    val alpha = ((hl.color ushr 24) and 0xFF) / 255f
                     val rx = ox + hl.rect.left
                     val ry = oy + hl.rect.top
                     val rw = hl.rect.width()
                     val rh = hl.rect.height()
                     val border = if (hl.borderColor != null && hl.borderWidthPx > 0.5f) {
-                        """ stroke="${String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and hl.borderColor)}" stroke-width="${hl.borderWidthPx}" stroke-opacity="${layer.textOpacity.coerceIn(0f, 1f)}""""
+                        val bAlpha = ((hl.borderColor ushr 24) and 0xFF) / 255f
+                        """ stroke="${String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and hl.borderColor)}" stroke-width="${hl.borderWidthPx}" stroke-opacity="${fmt(bAlpha)}""""
                     } else ""
-                    sb.appendLine("""    <rect x="$rx" y="$ry" width="$rw" height="$rh" rx="${hl.cornerRadiusPx}" ry="${hl.cornerRadiusPx}" fill="$hex" fill-opacity="$alpha"$border />""")
+                    sb.appendLine("""    <rect x="$rx" y="$ry" width="$rw" height="$rh" rx="${hl.cornerRadiusPx}" ry="${hl.cornerRadiusPx}" fill="$hex" fill-opacity="${fmt(alpha)}"$border />""")
                 }
             }
 
-            val isCurvedActive = layer.isCurved && abs(layer.curveAngle) >= 1f
             val shouldOutline = context != null && (isCurvedActive || (!layer.customFontPath.isNullOrBlank() && layer.textSpans.isEmpty()))
             var outlined = false
             if (shouldOutline && context != null) {
@@ -348,7 +353,7 @@ object AtharSvgExporter {
         val d = pathToSvgData(combinedPath)
         if (d.isEmpty()) return false
         val fillRule = if (combinedPath.fillType == Path.FillType.EVEN_ODD) "evenodd" else "nonzero"
-        sb.appendLine("""    <path d="$d" fill="$fillValue" fill-rule="$fillRule" opacity="${layer.textOpacity}" $strokeAttr aria-label="${escapeXml(textToRender)}" />""")
+        sb.appendLine("""    <path d="$d" fill="$fillValue" fill-rule="$fillRule" $strokeAttr aria-label="${escapeXml(textToRender)}" />""")
         return true
     }
 
@@ -373,7 +378,7 @@ object AtharSvgExporter {
         val features = buildFontFeatureString(layer)
         val extraAttrs = buildString {
             if (!features.isNullOrBlank()) append(""" font-feature-settings="${escapeXml(features)}"""")
-            if (layer.wordSpacing != 0f) append(""" word-spacing="${layer.wordSpacing * density}px"""")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && layer.wordSpacing != 0f) append(""" word-spacing="${layer.wordSpacing * density}px"""")
             if (layer.isUnderline) append(""" text-decoration="underline"""")
         }
 
@@ -408,7 +413,7 @@ object AtharSvgExporter {
         val lineHeight = resolvedLayout?.lineHeight ?: (fontSize * layer.lineSpacingMultiplier)
         val startY = resolvedLayout?.startY ?: if (lines.size <= 1) 0f else -((lines.size - 1) * lineHeight) / 2f + (fontSize * 0.35f)
         val textX = resolvedLayout?.lineX ?: 0f
-        val openTag = """    <text x="$textX" y="$startY" font-family="${escapeXml(cssFamily)}, sans-serif" font-size="$fontSize" font-weight="$effectiveWeight" font-style="${if (layer.isItalic) "italic" else "normal"}" fill="$fillValue" text-anchor="$textAnchor" direction="rtl" letter-spacing="${layer.letterSpacing}em" opacity="${layer.textOpacity}"$extraAttrs $strokeAttr"""
+        val openTag = """    <text x="$textX" y="$startY" font-family="${escapeXml(cssFamily)}, sans-serif" font-size="$fontSize" font-weight="$effectiveWeight" font-style="${if (layer.isItalic) "italic" else "normal"}" fill="$fillValue" text-anchor="$textAnchor" direction="rtl" letter-spacing="${layer.letterSpacing}em"$extraAttrs $strokeAttr"""
 
         if (lines.size <= 1 && !hasRichSpans) {
             sb.appendLine("""$openTag>${escapeXml(lines.firstOrNull() ?: textToRender)}</text>""")
@@ -561,12 +566,16 @@ object AtharSvgExporter {
         radiusPx: Float = 180f
     ) {
         if (colors.isEmpty()) return
+        val paired = colors.mapIndexed { idx, col ->
+            val pos = (stops.getOrElse(idx) { idx.toFloat() / (colors.size - 1).coerceAtLeast(1) }).coerceIn(0f, 1f)
+            pos to col
+        }.sortedBy { it.first }
         if (isRadial) {
-            sb.appendLine("""    <radialGradient id="grad_$safeId" cx="50%" cy="50%" r="55%">""")
-            colors.forEachIndexed { idx, col ->
-                val offset = ((stops.getOrElse(idx) { idx.toFloat() / (colors.size - 1).coerceAtLeast(1) }) * 100f).toInt()
+            sb.appendLine("""    <radialGradient id="grad_$safeId" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="${fmt(radiusPx.coerceAtLeast(1f))}">""")
+            paired.forEach { (pos, col) ->
+                val offset = fmt(pos * 100f)
                 val alpha = ((col ushr 24) and 0xFF) / 255f
-                sb.appendLine("""      <stop offset="$offset%" stop-color="${colorToHex(col)}" stop-opacity="$alpha" />""")
+                sb.appendLine("""      <stop offset="$offset%" stop-color="${colorToHex(col)}" stop-opacity="${fmt(alpha)}" />""")
             }
             sb.appendLine("    </radialGradient>")
         } else {
@@ -574,10 +583,10 @@ object AtharSvgExporter {
             val dx = cos(rad).toFloat() * radiusPx
             val dy = sin(rad).toFloat() * radiusPx
             sb.appendLine("""    <linearGradient id="grad_$safeId" gradientUnits="userSpaceOnUse" x1="${fmt(-dx)}" y1="${fmt(-dy)}" x2="${fmt(dx)}" y2="${fmt(dy)}">""")
-            colors.forEachIndexed { idx, col ->
-                val offset = ((stops.getOrElse(idx) { idx.toFloat() / (colors.size - 1).coerceAtLeast(1) }) * 100f).toInt()
+            paired.forEach { (pos, col) ->
+                val offset = fmt(pos * 100f)
                 val alpha = ((col ushr 24) and 0xFF) / 255f
-                sb.appendLine("""      <stop offset="$offset%" stop-color="${colorToHex(col)}" stop-opacity="$alpha" />""")
+                sb.appendLine("""      <stop offset="$offset%" stop-color="${colorToHex(col)}" stop-opacity="${fmt(alpha)}" />""")
             }
             sb.appendLine("    </linearGradient>")
         }

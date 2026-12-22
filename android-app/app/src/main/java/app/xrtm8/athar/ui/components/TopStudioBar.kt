@@ -3,9 +3,7 @@ package app.xrtm8.athar.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -14,11 +12,11 @@ import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -26,6 +24,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.xrtm8.athar.ui.theme.*
 
+/**
+ * Clean, fixed-layout Studio Top Bar (zero horizontal scrolling, >= 40dp touch targets).
+ * Primary always-visible actions: Back | Undo/Redo | Layers (with count) | More (menu) | Export.
+ */
 @Composable
 fun TopStudioBar(
     canUndo: Boolean,
@@ -42,166 +44,246 @@ fun TopStudioBar(
     onTogglePreview: () -> Unit,
     onBackToHome: (() -> Unit)? = null,
     onToggleTheme: (() -> Unit)? = null,
+    layerCount: Int = 1,
+    onOpenLayersManager: (() -> Unit)? = null,
+    onSaveProject: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val isAmoledWhite = LocalAmoledWhite.current
+    val colors = LocalAtharColors.current
+    var showOverflowMenu by remember { mutableStateOf(false) }
 
-    val barBackground = if (isAmoledWhite) AmoledWhite else Color(0xFF0A0A0A)
-    val barBorder = if (isAmoledWhite) WhiteBorder else Color(0xFF222222)
-    val primaryText = if (isAmoledWhite) DarkText else PureWhite
-    val secondaryText = if (isAmoledWhite) DarkTextMuted else Color(0xFF8E8E93)
-    val subtleIcon = if (isAmoledWhite) DarkTextSubtle else Color(0xFF6E6E73)
-    val pillBackground = if (isAmoledWhite) WhiteSurface else Color(0xFF161616)
-    val pillBorder = if (isAmoledWhite) WhiteBorder else Color(0xFF222222)
-    val ctaContainer = if (isAmoledWhite) DarkText else PureWhite
-    val ctaContent = if (isAmoledWhite) PureWhite else AmoledBlack
+    val ctaContainer = if (colors.isLight) DarkText else PureWhite
+    val ctaContent = if (colors.isLight) PureWhite else AmoledBlack
 
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(barBackground.copy(alpha = 0.96f))
-            .border(width = 1.dp, color = barBorder, shape = RoundedCornerShape(24.dp))
-            .padding(horizontal = 8.dp, vertical = 5.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        // 1. Back
+        if (onBackToHome != null) {
+            TopBarIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "العودة للرئيسية",
+                tint = colors.textPrimary,
+                bg = colors.surface,
+                border = colors.border,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onBackToHome()
+                }
+            )
+        }
+
+        // 2. Undo / Redo Pill (always visible, never scrolled off-screen)
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .height(40.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(colors.surface)
+                .border(1.dp, colors.border, RoundedCornerShape(20.dp))
+                .padding(horizontal = 2.dp)
         ) {
-            // Start: Back to Home & Project Switcher
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (onBackToHome != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(pillBackground)
-                            .border(1.dp, pillBorder, CircleShape)
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onBackToHome()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "العودة للرئيسية",
-                            tint = primaryText,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                }
+            IconButton(
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onUndo() },
+                enabled = canUndo,
+                modifier = Modifier.size(38.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Undo,
+                    contentDescription = "تراجع",
+                    tint = if (canUndo) colors.textPrimary else colors.textMuted.copy(alpha = 0.35f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .width(0.5.dp)
+                    .height(18.dp)
+                    .background(colors.border)
+            )
+            IconButton(
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onRedo() },
+                enabled = canRedo,
+                modifier = Modifier.size(38.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Redo,
+                    contentDescription = "إعادة",
+                    tint = if (canRedo) colors.textPrimary else colors.textMuted.copy(alpha = 0.35f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
 
-                IconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onOpenProjects()
-                    },
-                    modifier = Modifier.size(34.dp)
+        Spacer(modifier = Modifier.weight(1f))
+
+        // 3. Layers Button with Count Badge
+        if (onOpenLayersManager != null) {
+            Box(
+                modifier = Modifier
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(colors.surface)
+                    .border(1.dp, colors.border, RoundedCornerShape(20.dp))
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenLayersManager()
+                    }
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.FolderOpen,
-                        contentDescription = "مشاريعي",
-                        tint = primaryText,
-                        modifier = Modifier.size(18.dp)
+                        imageVector = Icons.Default.Layers,
+                        contentDescription = "الطبقات",
+                        tint = colors.accentInk,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text(
+                        text = "$layerCount",
+                        color = colors.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
+        }
 
-            // Center: Horizontally scrollable quick-controls pill so 360dp screens never squish
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(pillBackground)
-                    .border(1.dp, pillBorder, RoundedCornerShape(16.dp))
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
-            ) {
-                IconButton(
-                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onUndo() },
-                    enabled = canUndo,
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "تراجع", tint = if (canUndo) primaryText else subtleIcon.copy(alpha = 0.35f), modifier = Modifier.size(16.dp))
-                }
-
-                IconButton(
-                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onRedo() },
-                    enabled = canRedo,
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "إعادة", tint = if (canRedo) primaryText else subtleIcon.copy(alpha = 0.35f), modifier = Modifier.size(16.dp))
-                }
-
-                IconButton(
-                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onTogglePreview() },
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Icon(Icons.Default.Fullscreen, contentDescription = "معاينة التصميم", tint = primaryText, modifier = Modifier.size(17.dp))
-                }
-
-                IconButton(
-                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onToggleGrid() },
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Icon(if (showGrid) Icons.Default.GridOn else Icons.Default.GridOff, contentDescription = "الشبكة", tint = if (showGrid) BurgundyInkDark else subtleIcon, modifier = Modifier.size(16.dp))
-                }
-
-                IconButton(
-                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onToggleLock() },
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Icon(if (isLocked) Icons.Default.Lock else Icons.Default.LockOpen, contentDescription = "قفل", tint = if (isLocked) BurgundyInkDark else subtleIcon, modifier = Modifier.size(16.dp))
-                }
-
-                IconButton(
-                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onResetTransform() },
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Icon(Icons.Default.FilterCenterFocus, contentDescription = "توسيط", tint = secondaryText, modifier = Modifier.size(16.dp))
-                }
-
-                if (onToggleTheme != null) {
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onToggleTheme()
-                        },
-                        modifier = Modifier.size(30.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isAmoledWhite) Icons.Default.DarkMode else Icons.Default.LightMode,
-                            contentDescription = "تبديل الثيم",
-                            tint = secondaryText,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-
-            // End: High-contrast ZOETX-style monochrome Export CTA
-            Button(
+        // 4. Overflow Menu (Secondary tools neatly organized)
+        Box {
+            TopBarIconButton(
+                icon = Icons.Default.MoreVert,
+                contentDescription = "المزيد",
+                tint = if (showGrid || isLocked) colors.accentInk else colors.textPrimary,
+                bg = colors.surface,
+                border = if (showGrid || isLocked) colors.borderActive else colors.border,
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onExportClick()
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = ctaContainer, contentColor = ctaContent),
-                shape = RoundedCornerShape(18.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.height(34.dp)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    showOverflowMenu = true
+                }
+            )
+
+            DropdownMenu(
+                expanded = showOverflowMenu,
+                onDismissRequest = { showOverflowMenu = false },
+                modifier = Modifier
+                    .background(colors.elevated)
+                    .border(0.75.dp, colors.border, RoundedCornerShape(12.dp))
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.IosShare, contentDescription = null, tint = ctaContent, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "تصدير", color = ctaContent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (onSaveProject != null) {
+                    DropdownMenuItem(
+                        text = { Text("حفظ المشروع", color = colors.textPrimary, fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Default.Save, null, tint = colors.accentInk, modifier = Modifier.size(18.dp)) },
+                        onClick = { showOverflowMenu = false; onSaveProject() }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("مشاريعي", color = colors.textPrimary, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Default.FolderOpen, null, tint = colors.textSecondary, modifier = Modifier.size(18.dp)) },
+                    onClick = { showOverflowMenu = false; onOpenProjects() }
+                )
+                HorizontalDivider(color = colors.border, thickness = 0.5.dp)
+                DropdownMenuItem(
+                    text = { Text("معاينة كاملة", color = colors.textPrimary, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Default.Fullscreen, null, tint = colors.textSecondary, modifier = Modifier.size(18.dp)) },
+                    onClick = { showOverflowMenu = false; onTogglePreview() }
+                )
+                DropdownMenuItem(
+                    text = { Text(if (showGrid) "إخفاء الشبكة" else "إظهار الشبكة", color = colors.textPrimary, fontSize = 13.sp) },
+                    leadingIcon = {
+                        Icon(
+                            if (showGrid) Icons.Default.GridOn else Icons.Default.GridOff,
+                            null,
+                            tint = if (showGrid) colors.accentInk else colors.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = { showOverflowMenu = false; onToggleGrid() }
+                )
+                DropdownMenuItem(
+                    text = { Text(if (isLocked) "فتح قفل الطبقة" else "قفل الطبقة", color = colors.textPrimary, fontSize = 13.sp) },
+                    leadingIcon = {
+                        Icon(
+                            if (isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
+                            null,
+                            tint = if (isLocked) colors.accentInk else colors.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = { showOverflowMenu = false; onToggleLock() }
+                )
+                DropdownMenuItem(
+                    text = { Text("توسيط العنصر", color = colors.textPrimary, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Default.FilterCenterFocus, null, tint = colors.textSecondary, modifier = Modifier.size(18.dp)) },
+                    onClick = { showOverflowMenu = false; onResetTransform() }
+                )
+                if (onToggleTheme != null) {
+                    HorizontalDivider(color = colors.border, thickness = 0.5.dp)
+                    DropdownMenuItem(
+                        text = { Text(if (colors.isLight) "الوضع الداكن" else "الوضع الفاتح", color = colors.textPrimary, fontSize = 13.sp) },
+                        leadingIcon = {
+                            Icon(
+                                if (colors.isLight) Icons.Default.DarkMode else Icons.Default.LightMode,
+                                null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = { showOverflowMenu = false; onToggleTheme() }
+                    )
                 }
             }
         }
+
+        // 5. Primary Export CTA
+        Button(
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onExportClick()
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = ctaContainer, contentColor = ctaContent),
+            shape = RoundedCornerShape(20.dp),
+            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 0.dp),
+            modifier = Modifier.height(40.dp)
+        ) {
+            Icon(Icons.Default.IosShare, contentDescription = null, tint = ctaContent, modifier = Modifier.size(15.dp))
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(text = "تصدير", color = ctaContent, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun TopBarIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: androidx.compose.ui.graphics.Color,
+    bg: androidx.compose.ui.graphics.Color,
+    border: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .border(1.dp, border, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(19.dp)
+        )
     }
 }

@@ -31,6 +31,7 @@ fun LayersManagerBottomSheet(
     onDismiss: () -> Unit,
     onSelectLayer: (String) -> Unit,
     onAddLayer: () -> Unit,
+    onAddImageLayer: (() -> Unit)? = null,
     onAddShape: ((app.xrtm8.athar.model.ShapeType) -> Unit)? = null,
     onDuplicateLayer: () -> Unit,
     onDeleteLayer: () -> Unit,
@@ -90,6 +91,18 @@ fun LayersManagerBottomSheet(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                if (onAddImageLayer != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(CherryAccent.copy(alpha = 0.14f))
+                            .border(0.75.dp, CherryAccent.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            .clickable { onAddImageLayer() }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text("+ صورة / شعار", color = LocalAtharColors.current.accentInk, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 app.xrtm8.athar.model.ShapeType.entries.filter { it != app.xrtm8.athar.model.ShapeType.NONE }.forEach { st ->
                     Box(
                         modifier = Modifier
@@ -113,71 +126,87 @@ fun LayersManagerBottomSheet(
                 itemsIndexed(state.layers.reversed(), key = { _, l -> l.id }) { revIdx, layer ->
                     val realIdx = state.layers.lastIndex - revIdx
                     val isActive = layer.id == state.activeLayer.id
-                    Row(
+                    val layerColors = LocalAtharColors.current
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isActive) CherryAccent.copy(alpha = 0.16f) else cardBg)
-                            .border(if (isActive) 1.dp else 0.5.dp, if (isActive) CherryAccent else cardBorder, RoundedCornerShape(12.dp))
+                            .background(if (isActive) layerColors.accentSoft else cardBg)
+                            .border(if (isActive) 1.dp else 0.5.dp, if (isActive) layerColors.accentFill else cardBorder, RoundedCornerShape(12.dp))
                             .clickable { onSelectLayer(layer.id) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = layer.name.ifBlank { "نص ${realIdx + 1}" },
-                                color = if (isActive) CherryAccent else primaryText,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = if (layer.shapeConfig.isShape) layer.shapeConfig.type.labelAr else layer.rawText.ifBlank { "(طبقة فارغة)" },
-                                color = secondaryText,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (layer.shapeConfig.isShape) "شكل هندسي" else layer.selectedFont.fontName,
-                                color = secondaryText.copy(alpha = 0.7f),
-                                fontSize = 9.5.sp
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = layer.name.ifBlank { "نص ${realIdx + 1}" },
+                                    color = if (isActive) layerColors.accentInk else primaryText,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (layer.isImageOverlay) "صورة / شعار" else if (layer.shapeConfig.isShape) layer.shapeConfig.type.labelAr else layer.rawText.ifBlank { "(طبقة فارغة)" },
+                                    color = secondaryText,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (layer.isImageOverlay) "طبقة صورة" else if (layer.shapeConfig.isShape) "شكل هندسي" else layer.selectedFont.fontName,
+                                    color = secondaryText.copy(alpha = 0.7f),
+                                    fontSize = 9.5.sp,
+                                    maxLines = 1
+                                )
+                            }
+
+                            IconButton(onClick = { onToggleVisibility(layer.id) }, modifier = Modifier.size(38.dp)) {
+                                Icon(
+                                    if (layer.isVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                    contentDescription = "رؤية",
+                                    tint = if (layer.isVisible) layerColors.accentInk else secondaryText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    renamingLayerId = layer.id
+                                    renameInput = layer.name
+                                },
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(Icons.Default.DriveFileRenameOutline, contentDescription = "تسمية", tint = secondaryText, modifier = Modifier.size(18.dp))
+                            }
                         }
 
-                        IconButton(onClick = { onToggleVisibility(layer.id) }, modifier = Modifier.size(30.dp)) {
-                            Icon(
-                                if (layer.isVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = "رؤية",
-                                tint = if (layer.isVisible) CherryAccent else secondaryText,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                renamingLayerId = layer.id
-                                renameInput = layer.name
-                            },
-                            modifier = Modifier.size(30.dp)
-                        ) {
-                            Icon(Icons.Default.DriveFileRenameOutline, contentDescription = "تسمية", tint = secondaryText, modifier = Modifier.size(16.dp))
-                        }
                         if (isActive) {
-                            if (state.layers.size > 1 && realIdx < state.layers.lastIndex) {
-                                IconButton(onClick = onMoveLayerUp, modifier = Modifier.size(28.dp)) {
-                                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = "أعلى", tint = primaryText, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (state.layers.size > 1 && realIdx < state.layers.lastIndex) {
+                                    IconButton(onClick = onMoveLayerUp, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = "للأمام", tint = primaryText, modifier = Modifier.size(18.dp))
+                                    }
                                 }
-                            }
-                            if (state.layers.size > 1 && realIdx > 0) {
-                                IconButton(onClick = onMoveLayerDown, modifier = Modifier.size(28.dp)) {
-                                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = "أسفل", tint = primaryText, modifier = Modifier.size(16.dp))
+                                if (state.layers.size > 1 && realIdx > 0) {
+                                    IconButton(onClick = onMoveLayerDown, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "للخلف", tint = primaryText, modifier = Modifier.size(18.dp))
+                                    }
                                 }
-                            }
-                            IconButton(onClick = onDuplicateLayer, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = "تكرار", tint = CherryAccent, modifier = Modifier.size(15.dp))
-                            }
-                            if (state.layers.size > 1) {
-                                IconButton(onClick = onDeleteLayer, modifier = Modifier.size(28.dp)) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "حذف", tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
+                                IconButton(onClick = onDuplicateLayer, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = "تكرار", tint = layerColors.accentInk, modifier = Modifier.size(17.dp))
+                                }
+                                if (state.layers.size > 1) {
+                                    IconButton(onClick = onDeleteLayer, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = "حذف", tint = layerColors.danger, modifier = Modifier.size(18.dp))
+                                    }
                                 }
                             }
                         }

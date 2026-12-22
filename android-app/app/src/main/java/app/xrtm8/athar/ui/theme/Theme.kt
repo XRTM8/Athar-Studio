@@ -13,18 +13,18 @@ import androidx.compose.ui.graphics.Color
 // 1. XRTM8 OBSIDIAN STUDIO SURFACES
 // ==========================================
 
-// AMOLED Dark Palette (ZOETX-inspired Pure OLED Minimalism)
-val AmoledBlack = Color(0xFF000000)
-val StudioBackground = Color(0xFF0A0A0A)
-val StudioSurface = Color(0xFF0A0A0A)
-val StudioSurfaceElevated = Color(0xFF161616)
-val StudioSurfaceActive = Color(0xFF222222)
+// Neutral Editorial Charcoal Dark Palette (quiet UI so photo colors read accurately)
+val AmoledBlack = Color(0xFF121212)
+val StudioBackground = Color(0xFF121212)
+val StudioSurface = Color(0xFF1A1A1C)
+val StudioSurfaceElevated = Color(0xFF232326)
+val StudioSurfaceActive = Color(0xFF2E2E32)
 
-// AMOLED White Palette
-val AmoledWhite = Color(0xFFFFFFFF)
-val WhiteSurface = Color(0xFFF6F7F9)
-val WhiteSurfaceElevated = Color(0xFFECEEF2)
-val WhiteSurfaceActive = Color(0xFFDFE2E8)
+// Calm Paper White Palette
+val AmoledWhite = Color(0xFFFAF9F7)
+val WhiteSurface = Color(0xFFFFFFFF)
+val WhiteSurfaceElevated = Color(0xFFF1F0ED)
+val WhiteSurfaceActive = Color(0xFFE5E3DE)
 
 // ==========================================
 // 2. TYPOGRAPHY HIERARCHY
@@ -76,16 +76,16 @@ val GoldMuted = BurgundyMuted
 // 4. BORDERS & SURFACE TOKENS
 // ==========================================
 
-val StudioBorder = Color(0xFF222222)
-val StudioBorderSubtle = Color(0xFF1A1A1A)
+val StudioBorder = Color(0xFF2C2C30)
+val StudioBorderSubtle = Color(0xFF222226)
 val StudioBorderActive = BurgundyBorderActive
 
-val WhiteBorder = Color(0x1A000000)
-val WhiteBorderSubtle = Color(0x14000000)
+val WhiteBorder = Color(0x14000000)
+val WhiteBorderSubtle = Color(0x0D000000)
 val WhiteBorderActive = BurgundyBorderActiveLight
 
-val GlassBackground = Color(0xD90A0B0E)
-val GlassBackgroundWhite = Color(0xF4FFFFFF)
+val GlassBackground = Color(0xE618181B)
+val GlassBackgroundWhite = Color(0xF5FFFFFF)
 val GlassSurface = StudioSurface
 val GlassCard = StudioSurface
 val GlassSurfaceHover = StudioSurfaceElevated

@@ -46,23 +46,26 @@ fun TypographyEditorTrigger(
                 Icon(
                     imageVector = Icons.Default.Edit,
                     contentDescription = null,
-                    tint = CherryAccent,
+                    tint = colors.accentInk,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "تعديل النص والتشكيل",
+                    text = "تعديل النص",
                     color = colors.textPrimary,
                     fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
                 )
             }
             Text(
-                text = rawText.take(18).ifBlank { "اكتب نصك هنا..." },
-                color = CherryAccent,
-                fontSize = 13.sp,
+                text = rawText.take(24).ifBlank { "اكتب نصك هنا..." },
+                color = colors.accentInk,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp)
             )
         }
     }

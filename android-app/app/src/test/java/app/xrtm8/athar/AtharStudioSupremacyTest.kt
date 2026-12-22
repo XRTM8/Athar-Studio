@@ -14,9 +14,9 @@ class AtharStudioSupremacyTest {
     @Test
     fun testStudioDockFourCoreTabs() {
         assertEquals("Studio Dock must be streamlined to exactly 4 tools", 4, STUDIO_DOCK_TABS.size)
-        assertEquals("الخط والنص", STUDIO_DOCK_TABS[0].title)
+        assertEquals("النص", STUDIO_DOCK_TABS[0].title)
         assertEquals("المظهر", STUDIO_DOCK_TABS[1].title)
-        assertEquals("الخلفية", STUDIO_DOCK_TABS[2].title)
+        assertEquals("الصورة", STUDIO_DOCK_TABS[2].title)
         assertEquals("الموضع", STUDIO_DOCK_TABS[3].title)
     }
 

@@ -84,6 +84,27 @@ fun StyleEffectsPanel(
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (!isShape) {
+            app.xrtm8.athar.ui.panels.effects.QuickTextStylesStrip(
+                onApplyStyle = { combo ->
+                    onSelectCustomColor(combo.textColorLong)
+                    onStrokeWidthChange(combo.strokeWidth)
+                    onStrokeColorChange(combo.strokeColorLong)
+                    onShadowRadiusChange(combo.shadowRadius)
+                    onShadowColorChange(combo.shadowColorLong)
+                    onToggleHollowText?.invoke(combo.isHollow)
+                    onOuterGlowRadiusChange?.invoke(combo.outerGlowRadius)
+                    onOuterGlowColorChange?.invoke(combo.outerGlowColorLong)
+                    onToggleGlassBackdrop(combo.enableGlass)
+                    if (combo.enableGlass) {
+                        onGlassSolidModeChange(combo.glassSolid)
+                        onGlassColorChange(combo.glassColorLong)
+                        onGlassOpacityChange(combo.glassOpacity)
+                    }
+                    onSliderChangeFinished?.invoke()
+                }
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
             // Sub-segmented Tab Switcher
             Row(
                 modifier = Modifier

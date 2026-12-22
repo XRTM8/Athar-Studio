@@ -13,13 +13,16 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.xrtm8.athar.model.TextAlignOption
@@ -60,12 +63,14 @@ fun TextPlacementMatrix(
                 fontWeight = FontWeight.Bold
             )
 
-            Text(
-                text = "X: ${(normOffsetX * 100).toInt()}%  Y: ${(normOffsetY * 100).toInt()}%",
-                color = colors.accentInk,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = "X: ${(normOffsetX * 100).toInt()}%  Y: ${(normOffsetY * 100).toInt()}%",
+                    color = colors.accentInk,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -145,34 +150,36 @@ fun TextPlacementMatrix(
                     onNudgeOffset(0f, -0.015f)
                 }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 2.dp)
-                ) {
-                    NudgeArrowButton(Icons.Default.KeyboardArrowRight, "يمين") {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onNudgeOffset(0.015f, 0f)
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(colors.recessed)
-                            .border(0.5.dp, colors.borderActive, RoundedCornerShape(6.dp))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSnapPosition(0f, 0f, TextAlignOption.CENTER)
-                            },
-                        contentAlignment = Alignment.Center
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(vertical = 2.dp)
                     ) {
-                        Text("✦", color = colors.accentInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
+                        NudgeArrowButton(Icons.Default.KeyboardArrowLeft, "يسار") {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onNudgeOffset(-0.015f, 0f)
+                        }
 
-                    NudgeArrowButton(Icons.Default.KeyboardArrowLeft, "يسار") {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onNudgeOffset(-0.015f, 0f)
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.recessed)
+                                .border(0.5.dp, colors.borderActive, RoundedCornerShape(8.dp))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSnapPosition(0f, 0f, TextAlignOption.CENTER)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("✦", color = colors.accentInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        NudgeArrowButton(Icons.Default.KeyboardArrowRight, "يمين") {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onNudgeOffset(0.015f, 0f)
+                        }
                     }
                 }
 
@@ -194,10 +201,10 @@ private fun NudgeArrowButton(
     val colors = LocalAtharColors.current
     Box(
         modifier = Modifier
-            .size(28.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .size(34.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(colors.recessed)
-            .border(0.5.dp, colors.border, RoundedCornerShape(6.dp))
+            .border(0.5.dp, colors.border, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

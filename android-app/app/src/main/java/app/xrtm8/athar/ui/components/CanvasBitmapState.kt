@@ -63,13 +63,10 @@ fun rememberCanvasBackgroundBitmap(
     }
     var cellBitmaps by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
     LaunchedEffect(cellPhotos) {
-        val oldMap = cellBitmaps
         val newMap = withContext(Dispatchers.IO) {
             cellPhotos.mapNotNull { (id, uri) -> AtharImageProcessor.decodeSampledBitmap(context, uri, 1080, 1920)?.let { id to it } }.toMap()
         }
         cellBitmaps = newMap
-        @Suppress("UNUSED_VARIABLE")
-        val previous = oldMap
     }
 
     var singleStageBlur by remember { mutableStateOf<Bitmap?>(null) }
@@ -93,24 +90,23 @@ fun rememberCanvasBackgroundBitmap(
         recycleIfUnused(prev, next, rawBgBitmap, singleStageMix, processedBgBitmap)
     }
 
-    val singleBlurProxy = remember(singleStageBlur) { createPreviewProxy(singleStageBlur, 540) }
-    LaunchedEffect(singleStageBlur, singleBlurProxy, state.colorMixState, state.collageState.isEnabled) {
+    LaunchedEffect(singleStageBlur, state.colorMixState, state.collageState.isEnabled) {
         val base = singleStageBlur
-        val proxyBase = singleBlurProxy
         fun setMix(next: Bitmap?) {
             val prev = singleStageMix; singleStageMix = next
             recycleIfUnused(prev, next, rawBgBitmap, singleStageBlur, processedBgBitmap)
         }
         if (base == null || base.isRecycled || state.collageState.isEnabled) { setMix(null); return@LaunchedEffect }
         if (!AtharBackgroundPipeline.hasColorMix(state)) { setMix(base); return@LaunchedEffect }
-        val fastInput = proxyBase ?: base
-        setMix(withContext(Dispatchers.Default) { AtharColorMixEngine.processBitmap(fastInput, state.colorMixState) })
+        setMix(withContext(Dispatchers.Default) {
+            val fastInput = createPreviewProxy(base, 540) ?: base
+            AtharColorMixEngine.processBitmap(fastInput, state.colorMixState)
+        })
         if (max(base.width, base.height) > 540) { delay(140L); setMix(withContext(Dispatchers.Default) { AtharColorMixEngine.processBitmap(base, state.colorMixState) }) }
     }
 
     // 4-Stage independent cache for single-photo mode so tweaking Grain/Glow/Glitch skips earlier heavy stages.
     val singleNeedsHeavy = AtharBackgroundPipeline.hasSinglePhotoRasterEffects(state)
-    val singleMixProxy = remember(singleStageMix) { createPreviewProxy(singleStageMix, 540) }
     var singleStageGeo by remember { mutableStateOf<Bitmap?>(null) }
     var singleStageColor by remember { mutableStateOf<Bitmap?>(null) }
     var singleStageTexture by remember { mutableStateOf<Bitmap?>(null) }
@@ -118,11 +114,10 @@ fun rememberCanvasBackgroundBitmap(
     val activePresetForStages = AtharPipelineStages.activeFilmPreset(state)
 
     LaunchedEffect(
-        singleStageMix, singleMixProxy, singleNeedsHeavy,
+        singleStageMix, singleNeedsHeavy,
         state.flutedGlassState, state.opticalLensState, activePresetForStages, state.collageState.isEnabled
     ) {
         val base = singleStageMix
-        val proxyBase = singleMixProxy
         if (base == null || base.isRecycled || state.collageState.isEnabled || !singleNeedsHeavy) {
             singleStageGeo = null
             return@LaunchedEffect
@@ -131,8 +126,8 @@ fun rememberCanvasBackgroundBitmap(
             singleStageGeo = base
             return@LaunchedEffect
         }
-        val fastInput = proxyBase ?: base
         singleStageGeo = withContext(Dispatchers.Default) {
+            val fastInput = createPreviewProxy(base, 540) ?: base
             AtharPipelineStages.applyGeometryStage(fastInput, state, activePresetForStages, fastInput.width, canMutateInput = false)
         }
         if (max(base.width, base.height) > 540) {
@@ -143,9 +138,8 @@ fun rememberCanvasBackgroundBitmap(
         }
     }
 
-    val singleGeoProxy = remember(singleStageGeo) { createPreviewProxy(singleStageGeo, 540) }
     LaunchedEffect(
-        singleStageGeo, singleGeoProxy, singleNeedsHeavy,
+        singleStageGeo, singleNeedsHeavy,
         state.filmPreset, state.filmPresetIntensity, state.toneCurveState,
         state.backgroundHighlights, state.backgroundShadows, state.backgroundTemperature,
         state.colorGradingEnabled, state.liftRed, state.liftGreen, state.liftBlue,
@@ -154,7 +148,6 @@ fun rememberCanvasBackgroundBitmap(
         state.backgroundSaturation, state.backgroundGrayscale, state.collageState.isEnabled
     ) {
         val base = singleStageGeo
-        val proxyBase = singleGeoProxy
         if (base == null || base.isRecycled || state.collageState.isEnabled || !singleNeedsHeavy) {
             singleStageColor = null
             return@LaunchedEffect
@@ -163,8 +156,8 @@ fun rememberCanvasBackgroundBitmap(
             singleStageColor = base
             return@LaunchedEffect
         }
-        val fastInput = proxyBase ?: base
         singleStageColor = withContext(Dispatchers.Default) {
+            val fastInput = createPreviewProxy(base, 540) ?: base
             AtharPipelineStages.applyColorStage(fastInput, state, canMutateInput = false)
         }
         if (max(base.width, base.height) > 540) {
@@ -175,13 +168,11 @@ fun rememberCanvasBackgroundBitmap(
         }
     }
 
-    val singleColorProxy = remember(singleStageColor) { createPreviewProxy(singleStageColor, 540) }
     LaunchedEffect(
-        singleStageColor, singleColorProxy, singleNeedsHeavy,
+        singleStageColor, singleNeedsHeavy,
         state.detailEnhancerState, state.filmGrainState, activePresetForStages, state.collageState.isEnabled
     ) {
         val base = singleStageColor
-        val proxyBase = singleColorProxy
         if (base == null || base.isRecycled || state.collageState.isEnabled || !singleNeedsHeavy) {
             singleStageTexture = null
             return@LaunchedEffect
@@ -190,8 +181,8 @@ fun rememberCanvasBackgroundBitmap(
             singleStageTexture = base
             return@LaunchedEffect
         }
-        val fastInput = proxyBase ?: base
         singleStageTexture = withContext(Dispatchers.Default) {
+            val fastInput = createPreviewProxy(base, 540) ?: base
             AtharPipelineStages.applyTextureStage(fastInput, state, activePresetForStages, fastInput.width, canMutateInput = false)
         }
         if (max(base.width, base.height) > 540) {
@@ -202,14 +193,12 @@ fun rememberCanvasBackgroundBitmap(
         }
     }
 
-    val singleTextureProxy = remember(singleStageTexture) { createPreviewProxy(singleStageTexture, 540) }
     LaunchedEffect(
-        singleStageTexture, singleTextureProxy, singleNeedsHeavy,
+        singleStageTexture, singleNeedsHeavy,
         state.cinematicGlowState, state.opticalLensState, state.glitchEffectState,
         activePresetForStages, state.collageState.isEnabled
     ) {
         val base = singleStageTexture
-        val proxyBase = singleTextureProxy
         if (base == null || base.isRecycled || state.collageState.isEnabled) {
             processedBgBitmap = null
             return@LaunchedEffect
@@ -222,8 +211,8 @@ fun rememberCanvasBackgroundBitmap(
             processedBgBitmap = base
             return@LaunchedEffect
         }
-        val fastInput = proxyBase ?: base
         processedBgBitmap = withContext(Dispatchers.Default) {
+            val fastInput = createPreviewProxy(base, 540) ?: base
             AtharPipelineStages.applyPostStage(
                 fastInput, state, activePresetForStages, fastInput.width, canMutateInput = false,
                 drawHighlightOverlays = AtharBackgroundPipeline::drawHighlightOverlaysScreen
@@ -279,25 +268,24 @@ fun rememberCanvasBackgroundBitmap(
         setBase(withContext(Dispatchers.Default) { AtharBackgroundPipeline.assembleCollagePhotoLayer(fw, fh, state, true, { cell, _, _ -> cellBitmaps[cell.id] }, false) })
     }
 
-    val collageBaseProxy = remember(collageStageBase) { createPreviewProxy(collageStageBase, 540) }
-    LaunchedEffect(collageStageBase, collageBaseProxy, state.colorMixState, collageNeedsHeavy) {
+    LaunchedEffect(collageStageBase, state.colorMixState, collageNeedsHeavy) {
         val base = collageStageBase
-        val proxyBase = collageBaseProxy
         fun setMix(next: Bitmap?) {
             val prev = collageStageMix; collageStageMix = next
             recycleIfUnused(prev, next, collageStageBase, processedCollagePhotoLayer, processedCollageBitmap)
         }
         if (base == null || base.isRecycled || !collageNeedsHeavy) { setMix(null); return@LaunchedEffect }
         if (!AtharBackgroundPipeline.hasColorMix(state)) { setMix(base); return@LaunchedEffect }
-        val fastInput = proxyBase ?: base
-        setMix(withContext(Dispatchers.Default) { AtharColorMixEngine.processBitmap(fastInput, state.colorMixState) })
+        setMix(withContext(Dispatchers.Default) {
+            val fastInput = createPreviewProxy(base, 540) ?: base
+            AtharColorMixEngine.processBitmap(fastInput, state.colorMixState)
+        })
         if (max(base.width, base.height) > 540) { delay(140L); setMix(withContext(Dispatchers.Default) { AtharColorMixEngine.processBitmap(base, state.colorMixState) }) }
     }
 
-    val collageMixProxy = remember(collageStageMix) { createPreviewProxy(collageStageMix, 540) }
     val needsRasterFinal = singleNeedsHeavy
     LaunchedEffect(
-        collageStageMix, collageMixProxy, needsRasterFinal, collageNeedsHeavy,
+        collageStageMix, needsRasterFinal, collageNeedsHeavy,
         state.collageState.frameColorLong, state.collageState.cells, state.collageState.spacingDp, state.collageState.cornerRadiusDp,
         state.filmPreset, state.filmPresetIntensity, state.opticalLensState, state.colorGradingEnabled,
         state.liftRed, state.liftGreen, state.liftBlue, state.gammaRed, state.gammaGreen, state.gammaBlue, state.gainRed, state.gainGreen, state.gainBlue,
@@ -307,7 +295,6 @@ fun rememberCanvasBackgroundBitmap(
         state.detailEnhancerState
     ) {
         val mixed = collageStageMix
-        val proxyMixed = collageMixProxy
         fun setFinal(photoLayer: Bitmap?, composite: Bitmap?) {
             val prevLayer = processedCollagePhotoLayer; val prevComp = processedCollageBitmap
             processedCollagePhotoLayer = photoLayer; processedCollageBitmap = composite
@@ -316,8 +303,8 @@ fun rememberCanvasBackgroundBitmap(
         }
         if (mixed == null || mixed.isRecycled || !collageNeedsHeavy) { setFinal(null, null); return@LaunchedEffect }
         if (!needsRasterFinal) { setFinal(mixed, null); return@LaunchedEffect }
-        val fastInput = proxyMixed ?: mixed
         val proxy = withContext(Dispatchers.Default) {
+            val fastInput = createPreviewProxy(mixed, 540) ?: mixed
             AtharBackgroundPipeline.renderCollageCompositeFromMixedLayer(fastInput, state) { cell -> cellBitmaps[cell.id] == null }
         }
         setFinal(null, proxy)

@@ -40,7 +40,7 @@ fun LazyListScope.homeRecentProjectsSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "المشاريع والمسودات الأخيرة",
+                text = "المشاريع الأخيرة",
                 color = primaryTextColor,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
@@ -48,7 +48,7 @@ fun LazyListScope.homeRecentProjectsSection(
             if (projectsList.isNotEmpty()) {
                 Text(
                     text = "${projectsList.size} مشروع",
-                    color = CherryAccent,
+                    color = app.xrtm8.athar.ui.theme.LocalAtharColors.current.accentInk,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )

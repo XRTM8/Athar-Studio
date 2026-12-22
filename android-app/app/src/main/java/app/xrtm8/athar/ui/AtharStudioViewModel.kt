@@ -891,14 +891,46 @@ class AtharStudioViewModel : ViewModel() {
         }
     }
 
+    fun applyUserPhotoPreset(preset: app.xrtm8.athar.model.UserPhotoPreset) {
+        history.pushHistory(preset.applyTo(history.current()))
+    }
+
+    fun addImageOverlayLayer(uri: Uri, context: Context) {
+        val appContext = context.applicationContext
+        val current = history.current()
+        val id = "img_${System.currentTimeMillis()}"
+        val newLayer = TextLayer(
+            id = id,
+            name = "صورة / شعار",
+            rawText = "",
+            displayText = "",
+            imageOverlayUri = uri.toString(),
+            imageOverlayCornerRadius = 0f,
+            scaleFactor = 0.65f,
+            shadowRadius = 0f,
+            textOpacity = 1f
+        )
+        history.pushHistory(current.copy(layers = current.layers + newLayer, activeLayerId = id))
+        viewModelScope.launch {
+            val persisted = app.xrtm8.athar.project.AtharMediaStaging.persistUriIfNeeded(appContext, uri)
+            if (persisted != uri) {
+                history.replaceUriAcrossHistory(uri, persisted)
+                history.updateState(markDirty = false) { st ->
+                    st.copy(layers = st.layers.map { if (it.id == id) it.copy(imageOverlayUri = persisted.toString()) else it })
+                }
+            }
+        }
+    }
+
     fun exportProjectAsAthar(context: Context, title: String? = null) {
+        val appContext = context.applicationContext
         viewModelScope.launch {
             projectIoMutex.withLock {
                 try {
-                    val meta = AtharProjectManager.saveProject(context, history.current(), title, existingProjectId = currentProjectId)
+                    val meta = AtharProjectManager.saveProject(appContext, history.current(), title, existingProjectId = currentProjectId)
                     currentProjectId = meta.id
                     history.markSaved()
-                    val file = AtharProjectManager.getExportableProjectFile(context, meta.id, meta.title)
+                    val file = AtharProjectManager.getExportableProjectFile(appContext, meta.id, meta.title)
                     _uiEvents.emit(StudioUiEvent.ShareFile(file, "application/octet-stream", "مشاركة مشروع أَثَــر (.athar)"))
                     _exportMessage.value = "تم تجهيز ملف المشروع (.athar) للمشاركة"
                 } catch (e: Exception) {
@@ -909,13 +941,14 @@ class AtharStudioViewModel : ViewModel() {
     }
 
     fun sendProjectToUpscale(context: Context, title: String? = null) {
+        val appContext = context.applicationContext
         viewModelScope.launch {
             projectIoMutex.withLock {
                 try {
-                    val meta = AtharProjectManager.saveProject(context, history.current(), title, existingProjectId = currentProjectId)
+                    val meta = AtharProjectManager.saveProject(appContext, history.current(), title, existingProjectId = currentProjectId)
                     currentProjectId = meta.id
                     history.markSaved()
-                    val file = AtharProjectManager.getExportableProjectFile(context, meta.id, meta.title)
+                    val file = AtharProjectManager.getExportableProjectFile(appContext, meta.id, meta.title)
                     _uiEvents.emit(StudioUiEvent.SendToUpscale(file))
                 } catch (e: Exception) {
                     _exportMessage.value = "تعذر إرسال المشروع إلى أثر موشن: ${e.message}"
@@ -925,15 +958,16 @@ class AtharStudioViewModel : ViewModel() {
     }
 
     fun openProjectById(context: Context, projectId: String) {
+        val appContext = context.applicationContext
         viewModelScope.launch {
             _isLoadingProject.value = true
             try {
                 projectIoMutex.withLock {
-                    val state = AtharProjectManager.loadProjectById(context, projectId)
+                    val state = AtharProjectManager.loadProjectById(appContext, projectId)
                     currentProjectId = projectId
                     fontController.clearPalette()
                     history.resetSession(state)
-                    if (state.backgroundImageUri != null) loadExtractedPalette(context)
+                    if (state.backgroundImageUri != null) loadExtractedPalette(appContext)
                     _exportMessage.value = "تم فتح المشروع بنجاح"
                 }
             } catch (e: Exception) {
@@ -945,11 +979,12 @@ class AtharStudioViewModel : ViewModel() {
     }
 
     fun shareProjectById(context: Context, projectId: String) {
+        val appContext = context.applicationContext
         viewModelScope.launch {
             projectIoMutex.withLock {
                 try {
                     val proj = _projectsList.value.find { it.id == projectId }
-                    val file = AtharProjectManager.getExportableProjectFile(context, projectId, proj?.title ?: "مشروع_أثر")
+                    val file = AtharProjectManager.getExportableProjectFile(appContext, projectId, proj?.title ?: "مشروع_أثر")
                     _uiEvents.emit(StudioUiEvent.ShareFile(file, "application/octet-stream", "مشاركة مشروع أَثَــر (.athar)"))
                     _exportMessage.value = "تم تجهيز ملف المشروع للمشاركة"
                 } catch (e: Exception) {

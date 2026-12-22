@@ -22,9 +22,9 @@ object AtharPdfExporter {
         val document = PdfDocument()
         var shareFile: File? = null
         try {
-            val ratio = (state.aspectRatio.ratio ?: (9f / 16f)).coerceAtLeast(0.1f)
+            val ratio = (state.aspectRatio.ratio ?: (9f / 16f)).coerceIn(0.25f, 4.0f)
             val baseWidth = 1080
-            val baseHeight = (baseWidth / ratio).toInt().coerceIn(64, 4096)
+            val baseHeight = (baseWidth / ratio).toInt().coerceIn(270, 4320)
 
             val pageInfo = PdfDocument.PageInfo.Builder(baseWidth, baseHeight, 1).create()
             val page = document.startPage(pageInfo)

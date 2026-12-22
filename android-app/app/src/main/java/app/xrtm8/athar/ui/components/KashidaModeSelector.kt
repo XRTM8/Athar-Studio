@@ -25,13 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.xrtm8.athar.model.KashidaMode
-import app.xrtm8.athar.ui.theme.AmoledBlack
-import app.xrtm8.athar.ui.theme.GlassBorder
-import app.xrtm8.athar.ui.theme.GlassSurface
-import app.xrtm8.athar.ui.theme.CherryAccent
-import app.xrtm8.athar.ui.theme.MutedWhite
-import app.xrtm8.athar.ui.theme.PureWhite
-import app.xrtm8.athar.ui.theme.SubtleGray
+import app.xrtm8.athar.ui.theme.LocalAtharColors
 
 @Composable
 fun KashidaModeSelector(
@@ -40,6 +34,7 @@ fun KashidaModeSelector(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = LocalAtharColors.current
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -47,10 +42,10 @@ fun KashidaModeSelector(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = "نمط وتوزيع الكشيدة الخطية:", color = MutedWhite, fontSize = 11.5.sp)
+            Text(text = "نمط توزيع الكشيدة:", color = colors.textSecondary, fontSize = 11.5.sp)
             Text(
                 text = selectedMode.label,
-                color = CherryAccent,
+                color = colors.accentInk,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -68,21 +63,21 @@ fun KashidaModeSelector(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) CherryAccent else GlassSurface)
+                        .background(if (isSelected) colors.accentFill else colors.surface)
                         .border(
                             width = if (isSelected) 1.dp else 0.5.dp,
-                            color = if (isSelected) CherryAccent else GlassBorder,
+                            color = if (isSelected) colors.accentFill else colors.border,
                             shape = RoundedCornerShape(8.dp)
                         )
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelectMode(mode)
                         }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Text(
                         text = mode.label,
-                        color = if (isSelected) PureWhite else MutedWhite,
+                        color = if (isSelected) colors.onAccent else colors.textSecondary,
                         fontSize = 11.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                     )
@@ -94,7 +89,7 @@ fun KashidaModeSelector(
             Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = selectedMode.description,
-                color = SubtleGray,
+                color = colors.textMuted,
                 fontSize = 10.sp,
                 lineHeight = 13.sp
             )
