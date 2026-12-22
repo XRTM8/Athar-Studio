@@ -46,17 +46,19 @@ object AtharToneCurveEngine {
     fun applyToBuffer(
         srcPixels: IntArray,
         outPixels: IntArray,
-        state: ToneCurveState
+        state: ToneCurveState,
+        count: Int = min(srcPixels.size, outPixels.size)
     ) {
+        val limit = count.coerceIn(0, min(srcPixels.size, outPixels.size))
         if (!state.isEnabled) {
-            if (srcPixels !== outPixels) System.arraycopy(srcPixels, 0, outPixels, 0, min(srcPixels.size, outPixels.size))
+            if (srcPixels !== outPixels) System.arraycopy(srcPixels, 0, outPixels, 0, limit)
             return
         }
         val lut = buildToneLut(state)
         val hasSplit = state.splitShadowSat > 0.005f || state.splitHighlightSat > 0.005f
         val shRgb = if (hasSplit) hueToRgb(state.splitShadowHue) else null
         val hiRgb = if (hasSplit) hueToRgb(state.splitHighlightHue) else null
-        applyToBuffer(srcPixels, outPixels, lut, state, shRgb, hiRgb, min(srcPixels.size, outPixels.size))
+        applyToBuffer(srcPixels, outPixels, lut, state, shRgb, hiRgb, limit)
     }
 
     private fun applyToBuffer(
@@ -68,23 +70,40 @@ object AtharToneCurveEngine {
         hiRgb: FloatArray?,
         count: Int
     ) {
+        if (shRgb == null || hiRgb == null) {
+            // Fast LUT-only path: zero float ops, zero split-toning branches inside the loop.
+            for (i in 0 until count) {
+                val px = src[i]
+                val a = px and 0xFF000000.toInt()
+                val r = lut[(px ushr 16) and 0xFF]
+                val g = lut[(px ushr 8) and 0xFF]
+                val b = lut[px and 0xFF]
+                out[i] = a or (r shl 16) or (g shl 8) or b
+            }
+            return
+        }
         val shSat = state.splitShadowSat.coerceIn(0f, 0.6f)
         val hiSat = state.splitHighlightSat.coerceIn(0f, 0.6f)
+        val shR = shRgb[0] * 255f
+        val shG = shRgb[1] * 255f
+        val shB = shRgb[2] * 255f
+        val hiR = hiRgb[0] * 255f
+        val hiG = hiRgb[1] * 255f
+        val hiB = hiRgb[2] * 255f
+        val inv255 = 1f / 255f
         for (i in 0 until count) {
             val px = src[i]
             val a = px and 0xFF000000.toInt()
             var r = lut[(px ushr 16) and 0xFF]
             var g = lut[(px ushr 8) and 0xFF]
             var b = lut[px and 0xFF]
-
-            if (shRgb != null && hiRgb != null) {
-                val luma = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
-                val shW = (1f - luma) * (1f - luma) * shSat
-                val hiW = luma * luma * hiSat
-                r = (r + (shRgb[0] * 255f - r) * shW + (hiRgb[0] * 255f - r) * hiW).toInt().coerceIn(0, 255)
-                g = (g + (shRgb[1] * 255f - g) * shW + (hiRgb[1] * 255f - g) * hiW).toInt().coerceIn(0, 255)
-                b = (b + (shRgb[2] * 255f - b) * shW + (hiRgb[2] * 255f - b) * hiW).toInt().coerceIn(0, 255)
-            }
+            val luma = ((77 * r + 150 * g + 29 * b) shr 8) * inv255
+            val invLuma = 1f - luma
+            val shW = invLuma * invLuma * shSat
+            val hiW = luma * luma * hiSat
+            r = (r + (shR - r) * shW + (hiR - r) * hiW).toInt().coerceIn(0, 255)
+            g = (g + (shG - g) * shW + (hiG - g) * hiW).toInt().coerceIn(0, 255)
+            b = (b + (shB - b) * shW + (hiB - b) * hiW).toInt().coerceIn(0, 255)
             out[i] = a or (r shl 16) or (g shl 8) or b
         }
     }

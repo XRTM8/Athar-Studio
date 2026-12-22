@@ -84,30 +84,125 @@ object AtharOpticalLensEngine {
             return out
         }
 
-        val pixels = IntArray(w * h)
-        source.getPixels(pixels, 0, w, 0, 0, w, h)
+        // Strip-band processing for SOFT_WIDE / TOY_MEDIUM_120: eliminates two full 4K IntArray allocations (~84MB peak heap).
+        return applySoftWideBitmapStrips(
+            source = source,
+            softState = if (needsLensGeo && state.type == OpticalLensType.SOFT_WIDE) {
+                state
+            } else {
+                OpticalLensState(
+                    type = OpticalLensType.SOFT_WIDE,
+                    intensity = 0.42f,
+                    spread = 0.45f,
+                    angleDegrees = 45f
+                )
+            },
+            applyMiniDvBleed = needsMiniDvBleed,
+            applyToyVignette = needsToyOptics,
+            referenceWidthPx = referenceWidthPx
+        )
+    }
 
-        if (needsMiniDvBleed) {
-            applyMiniDvChromaBleedToBuffer(pixels, w, h, referenceWidthPx)
-        }
-
-        if (needsToyOptics) {
-            val softToy = OpticalLensState(
-                type = OpticalLensType.SOFT_WIDE,
-                intensity = 0.42f,
-                spread = 0.45f,
-                angleDegrees = 45f
-            )
-            applySoftWideToBuffer(pixels, w, h, softToy, referenceWidthPx)
-            applyOrganicVignetteToBuffer(pixels, w, h, intensity = 0.40f, spread = 0.55f)
-        }
-
-        if (needsLensGeo && state.type == OpticalLensType.SOFT_WIDE) {
-            applySoftWideToBuffer(pixels, w, h, state, referenceWidthPx)
-        }
-
+    private fun applySoftWideBitmapStrips(
+        source: Bitmap,
+        softState: OpticalLensState,
+        applyMiniDvBleed: Boolean,
+        applyToyVignette: Boolean,
+        referenceWidthPx: Int
+    ): Bitmap {
+        val w = source.width
+        val h = source.height
+        val intensity = softState.intensity.coerceIn(0f, 1f)
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        out.setPixels(pixels, 0, w, 0, 0, w, h)
+
+        val blurRadius = ((referenceWidthPx / 1080f) * (3f + softState.spread * 7f) * intensity)
+            .toInt().coerceIn(1, 14)
+        val maxSide = max(w, h)
+        val scale = if (maxSide > 720) 720f / maxSide else 1f
+        val bw = (w * scale).toInt().coerceAtLeast(32)
+        val bh = (h * scale).toInt().coerceAtLeast(32)
+        val smallBmp = if (bw != w || bh != h) Bitmap.createScaledBitmap(source, bw, bh, true) else source
+        val smallPixels = IntArray(bw * bh)
+        smallBmp.getPixels(smallPixels, 0, bw, 0, 0, bw, bh)
+        if (smallBmp !== source && !smallBmp.isRecycled) smallBmp.recycle()
+        val scaledRadius = (blurRadius * scale).toInt().coerceIn(1, 12)
+        val blurred = AtharOpticalGlowEngine.convolveGaussianBuffer(smallPixels, bw, bh, scaledRadius, passes = 2)
+
+        val cx = (w - 1) * 0.5f
+        val cy = (h - 1) * 0.5f
+        val invHalfW = 1f / max(1f, cx)
+        val invHalfH = 1f / max(1f, cy)
+        val caStrength = (0.004f + softState.spread * 0.012f) * intensity
+        val maxDy = ((cy * caStrength * 2.0f).toInt() + 2).coerceIn(2, 160)
+
+        val stripRows = min(64, h)
+        val srcBand = IntArray(w * min(h, stripRows + maxDy * 2))
+        val outStrip = IntArray(w * stripRows)
+        val miniDvScratch = if (applyMiniDvBleed) IntArray(w) else IntArray(0)
+        val miniDvRadius = if (applyMiniDvBleed) ((referenceWidthPx / 1080f) * 3f).toInt().coerceIn(1, 8) else 0
+
+        var yStart = 0
+        while (yStart < h) {
+            val rows = min(stripRows, h - yStart)
+            val bandTop = max(0, yStart - maxDy)
+            val bandBottom = min(h, yStart + rows + maxDy)
+            val bandRows = bandBottom - bandTop
+            source.getPixels(srcBand, 0, w, 0, bandTop, w, bandRows)
+            if (applyMiniDvBleed) {
+                applyMiniDvChromaBleedRows(srcBand, w, bandRows, miniDvRadius, miniDvScratch)
+            }
+
+            for (lr in 0 until rows) {
+                val y = yStart + lr
+                val ny = (y - cy) * invHalfH
+                val srcRowIdx = (y - bandTop) * w
+                val outRowIdx = lr * w
+                val byBlur = if (bh == h) y else (y * bh / h).coerceIn(0, bh - 1)
+                val blurRowOff = byBlur * bw
+
+                for (x in 0 until w) {
+                    val c = srcBand[srcRowIdx + x]
+                    val a = c and 0xFF000000.toInt()
+                    if (a == 0) {
+                        outStrip[outRowIdx + x] = c
+                        continue
+                    }
+
+                    val nx = (x - cx) * invHalfW
+                    val rDist = hypot(nx, ny)
+                    val edgeT = ((rDist - 0.38f) / 0.92f).coerceIn(0f, 1f)
+                    val smoothEdge = edgeT * edgeT * (3f - 2f * edgeT)
+                    val blurMix = (smoothEdge * intensity * 0.88f).coerceIn(0f, 1f)
+
+                    val r2 = rDist * rDist
+                    val rx = (cx + (x - cx) * (1f + caStrength * r2)).toInt().coerceIn(0, w - 1)
+                    val ry = (cy + (y - cy) * (1f + caStrength * r2)).toInt().coerceIn(bandTop, bandBottom - 1)
+                    val bx = (cx + (x - cx) * (1f - caStrength * r2)).toInt().coerceIn(0, w - 1)
+                    val by = (cy + (y - cy) * (1f - caStrength * r2)).toInt().coerceIn(bandTop, bandBottom - 1)
+
+                    val sharpR = (srcBand[(ry - bandTop) * w + rx] ushr 16) and 0xFF
+                    val sharpG = (c ushr 8) and 0xFF
+                    val sharpB = srcBand[(by - bandTop) * w + bx] and 0xFF
+
+                    val bxBlur = if (bw == w) x else (x * bw / w).coerceIn(0, bw - 1)
+                    val bc = blurred[blurRowOff + bxBlur]
+                    val blurR = (bc ushr 16) and 0xFF
+                    val blurG = (bc ushr 8) and 0xFF
+                    val blurB = bc and 0xFF
+
+                    val outR = (sharpR + (blurR - sharpR) * blurMix).toInt().coerceIn(0, 255)
+                    val outG = (sharpG + (blurG - sharpG) * blurMix).toInt().coerceIn(0, 255)
+                    val outB = (sharpB + (blurB - sharpB) * blurMix).toInt().coerceIn(0, 255)
+                    outStrip[outRowIdx + x] = a or (outR shl 16) or (outG shl 8) or outB
+                }
+            }
+
+            if (applyToyVignette) {
+                applyOrganicVignetteRows(outStrip, w, h, yStart, rows, intensity = 0.40f, spread = 0.55f)
+            }
+            out.setPixels(outStrip, 0, w, 0, yStart, w, rows)
+            yStart += rows
+        }
         return out
     }
 

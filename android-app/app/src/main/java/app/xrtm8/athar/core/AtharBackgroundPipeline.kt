@@ -327,121 +327,51 @@ object AtharBackgroundPipeline {
             current = mixed
         }
 
-        if (state.flutedGlassState.isEnabled) {
-            val fluted = AtharFlutedGlassEngine.processBitmap(current, state.flutedGlassState, inPlace = false)
-            if (fluted !== current) {
-                if (current !== input && !current.isRecycled) current.recycle()
-                current = fluted
-            }
-        }
-
-        val lensGeo = AtharOpticalLensEngine.applyLensGeometryAndEdgeEffects(
-            source = current,
-            state = state.opticalLensState,
-            filmPreset = activePreset,
-            referenceWidthPx = referenceWidthPx
+        val afterGeo = AtharPipelineStages.applyGeometryStage(
+            input = current,
+            state = state,
+            activePreset = activePreset,
+            referenceWidthPx = referenceWidthPx,
+            canMutateInput = (current !== input)
         )
-        if (lensGeo !== current) {
+        if (afterGeo !== current) {
             if (current !== input && !current.isRecycled) current.recycle()
-            current = lensGeo
+            current = afterGeo
         }
 
-        if (hasFilmLut(state)) {
-            val lutDone = FilmPresetEngine.applyFilmLut(
-                source = current,
-                preset = state.filmPreset,
-                intensity = state.filmPresetIntensity,
-                inPlace = (current !== input)
-            )
-            if (lutDone !== current) {
-                if (current !== input && !current.isRecycled) current.recycle()
-                current = lutDone
-            }
+        val afterColor = AtharPipelineStages.applyColorStage(
+            input = current,
+            state = state,
+            canMutateInput = (current !== input)
+        )
+        if (afterColor !== current) {
+            if (current !== input && !current.isRecycled) current.recycle()
+            current = afterColor
         }
 
-        if (state.toneCurveState.isEnabled) {
-            val curved = AtharToneCurveEngine.processBitmap(current, state.toneCurveState, inPlace = (current !== input))
-            if (curved !== current) {
-                if (current !== input && !current.isRecycled) current.recycle()
-                current = curved
-            }
+        val afterTexture = AtharPipelineStages.applyTextureStage(
+            input = current,
+            state = state,
+            activePreset = activePreset,
+            referenceWidthPx = referenceWidthPx,
+            canMutateInput = (current !== input)
+        )
+        if (afterTexture !== current) {
+            if (current !== input && !current.isRecycled) current.recycle()
+            current = afterTexture
         }
 
-        if (AtharPhotoAdjustmentsEngine.isEnabled(
-                state.backgroundHighlights,
-                state.backgroundShadows,
-                state.backgroundTemperature
-            )
-        ) {
-            val adjusted = AtharPhotoAdjustmentsEngine.processBitmap(
-                source = current,
-                highlights = state.backgroundHighlights,
-                shadows = state.backgroundShadows,
-                temperature = state.backgroundTemperature,
-                inPlace = (current !== input)
-            )
-            if (adjusted !== current) {
-                if (current !== input && !current.isRecycled) current.recycle()
-                current = adjusted
-            }
-        }
-
-        if (state.detailEnhancerState.isEnabled) {
-            val enhanced = AtharDetailEnhancerEngine.processBitmap(
-                source = current,
-                state = state.detailEnhancerState,
-                inPlace = (current !== input)
-            )
-            if (enhanced !== current) {
-                if (current !== input && !current.isRecycled) current.recycle()
-                current = enhanced
-            }
-        }
-
-        if (hasSinglePhotoRasterEffects(state)) {
-            val colorFilter = buildCompositeColorFilter(state, includeFilmMatrix = false)
-            if (colorFilter != null) {
-                val filtered = Bitmap.createBitmap(current.width, current.height, Bitmap.Config.ARGB_8888)
-                val p = Paint(Paint.FILTER_BITMAP_FLAG).apply { this.colorFilter = colorFilter }
-                Canvas(filtered).drawBitmap(current, 0f, 0f, p)
-                if (current !== input && !current.isRecycled) current.recycle()
-                current = filtered
-            }
-        }
-
-        if (state.filmGrainState.isEnabled) {
-            val grained = AtharFilmGrainEngine.processBitmap(
-                source = current,
-                state = state.filmGrainState,
-                referenceWidthPx = referenceWidthPx,
-                isMonochrome = activePreset.isMonochrome,
-                inPlace = (current !== input)
-            )
-            if (grained !== current) {
-                if (current !== input && !current.isRecycled) current.recycle()
-                current = grained
-            }
-        }
-
-        val glowOverlay = AtharOpticalGlowEngine.extractHighlightOverlay(current, state.cinematicGlowState, referenceWidthPx)
-        val lensOverlay = AtharOpticalLensEngine.extractLensHighlightOverlay(current, state.opticalLensState, activePreset, referenceWidthPx)
-        if (glowOverlay != null || lensOverlay != null) {
-            val target = if (current !== input && current.isMutable) current else current.copy(Bitmap.Config.ARGB_8888, true)
-            drawHighlightOverlaysScreen(Canvas(target), target.width, target.height, state, glowOverlay, lensOverlay)
-            glowOverlay?.recycle()
-            lensOverlay?.recycle()
-            if (target !== current) {
-                if (current !== input && !current.isRecycled) current.recycle()
-                current = target
-            }
-        }
-
-        if (state.glitchEffectState.isEnabled) {
-            val glitched = AtharGlitchEngine.processBitmap(current, state.glitchEffectState, inPlace = (current !== input))
-            if (glitched !== current) {
-                if (current !== input && !current.isRecycled) current.recycle()
-                current = glitched
-            }
+        val afterPost = AtharPipelineStages.applyPostStage(
+            input = current,
+            state = state,
+            activePreset = activePreset,
+            referenceWidthPx = referenceWidthPx,
+            canMutateInput = (current !== input),
+            drawHighlightOverlays = ::drawHighlightOverlaysScreen
+        )
+        if (afterPost !== current) {
+            if (current !== input && !current.isRecycled) current.recycle()
+            current = afterPost
         }
         return current
     }
@@ -482,7 +412,7 @@ object AtharBackgroundPipeline {
         return composite
     }
 
-    private fun drawHighlightOverlaysScreen(
+    internal fun drawHighlightOverlaysScreen(
         canvas: Canvas,
         width: Int,
         height: Int,

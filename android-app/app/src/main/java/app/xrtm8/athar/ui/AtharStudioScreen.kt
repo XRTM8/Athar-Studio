@@ -17,6 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -173,7 +180,53 @@ fun AtharStudioScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = if (isAmoledWhite) AmoledWhite else AmoledBlack
     ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown || showTextDialog || showFontBrowser || showExportSheet || showProjectsSheet || showLayersManager) {
+                        return@onPreviewKeyEvent false
+                    }
+                    when {
+                        event.isCtrlPressed && event.isShiftPressed && event.key == Key.Z -> {
+                            viewModel.redo(); true
+                        }
+                        event.isCtrlPressed && event.key == Key.Z -> {
+                            viewModel.undo(); true
+                        }
+                        event.isCtrlPressed && event.key == Key.Y -> {
+                            viewModel.redo(); true
+                        }
+                        event.isCtrlPressed && event.key == Key.S -> {
+                            if (hasSaveableContent()) viewModel.saveCurrentProject(context, silent = false); true
+                        }
+                        event.isCtrlPressed && event.key == Key.E -> {
+                            showExportSheet = true; true
+                        }
+                        event.key == Key.DirectionLeft -> {
+                            val step = if (event.isShiftPressed) -0.02f else -0.005f
+                            viewModel.nudgeOffset(step, 0f); true
+                        }
+                        event.key == Key.DirectionRight -> {
+                            val step = if (event.isShiftPressed) 0.02f else 0.005f
+                            viewModel.nudgeOffset(step, 0f); true
+                        }
+                        event.key == Key.DirectionUp -> {
+                            val step = if (event.isShiftPressed) -0.02f else -0.005f
+                            viewModel.nudgeOffset(0f, step); true
+                        }
+                        event.key == Key.DirectionDown -> {
+                            val step = if (event.isShiftPressed) 0.02f else 0.005f
+                            viewModel.nudgeOffset(0f, step); true
+                        }
+                        event.key == Key.Escape -> {
+                            handleBackNavigation(); true
+                        }
+                        else -> false
+                    }
+                }
+        ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 AnimatedVisibility(visible = !isPreviewMode, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                     GentleUpdateBanner(

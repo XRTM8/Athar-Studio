@@ -79,49 +79,64 @@ object AtharFilmGrainEngine {
             .coerceIn(0.85f, 12.0f)
         val invPeriod = 1f / clumpPeriodPx
         val roughnessRatio = (state.roughness / 100f).coerceIn(0.1f, 1.0f)
-        val chromaStrength = if (isMonochrome) 0f else 0.22f
+        val microMix = roughnessRatio * 0.42f
+        val clumpMix = 1f - microMix
+        val chromaScale = if (isMonochrome) 0f else grainIntensity * 0.22f
+        val inv255 = 1f / 255f
 
         for (localY in 0 until rows) {
             val y = yOffset + localY
             val rowOffset = localY * w
             val gy = y * invPeriod
 
-            for (x in 0 until w) {
-                val idx = rowOffset + x
-                val c = pixels[idx]
-                val alphaMask = c and 0xFF000000.toInt()
-                if (alphaMask == 0) continue
+            if (isMonochrome) {
+                for (x in 0 until w) {
+                    val idx = rowOffset + x
+                    val c = pixels[idx]
+                    val alphaMask = c and 0xFF000000.toInt()
+                    if (alphaMask == 0) continue
 
-                val r = (c shr 16) and 0xFF
-                val g = (c shr 8) and 0xFF
-                val b = c and 0xFF
+                    val r = (c ushr 16) and 0xFF
+                    val g = (c ushr 8) and 0xFF
+                    val b = c and 0xFF
+                    val luma = ((77 * r + 150 * g + 29 * b) shr 8) * inv255
+                    val midtoneWeight = (4.0f * luma * (1.0f - luma)).coerceIn(0f, 1f)
 
-                val luma = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
-                val midtoneWeight = (4.0f * luma * (1.0f - luma)).coerceIn(0f, 1f)
-
-                if (midtoneWeight > 0.02f) {
-                    val clumpNoise = bilinearHashNoise(x * invPeriod, gy)
-                    val microNoise = hash2D(x, y, 0x9E3779B9.toInt())
-                    val lumaNoise = (clumpNoise * (1f - roughnessRatio * 0.42f)) + (microNoise * roughnessRatio * 0.42f)
-                    val deltaBase = lumaNoise * grainIntensity * midtoneWeight
-
-                    val nr: Int
-                    val ng: Int
-                    val nb: Int
-                    if (chromaStrength > 0f) {
-                        val cR = hash2D(x, y, 0x517CC1B7) * grainIntensity * midtoneWeight * chromaStrength
-                        val cB = hash2D(x, y, 0x2D51A9F3) * grainIntensity * midtoneWeight * chromaStrength
-                        nr = (r + deltaBase + cR).toInt().coerceIn(0, 255)
-                        ng = (g + deltaBase).toInt().coerceIn(0, 255)
-                        nb = (b + deltaBase + cB).toInt().coerceIn(0, 255)
-                    } else {
-                        val d = deltaBase.toInt()
-                        nr = (r + d).coerceIn(0, 255)
-                        ng = (g + d).coerceIn(0, 255)
-                        nb = (b + d).coerceIn(0, 255)
+                    if (midtoneWeight > 0.02f) {
+                        val clumpNoise = bilinearHashNoise(x * invPeriod, gy)
+                        val microNoise = hash2D(x, y, 0x9E3779B9.toInt())
+                        val d = ((clumpNoise * clumpMix + microNoise * microMix) * grainIntensity * midtoneWeight).toInt()
+                        val nr = (r + d).coerceIn(0, 255)
+                        val ng = (g + d).coerceIn(0, 255)
+                        val nb = (b + d).coerceIn(0, 255)
+                        pixels[idx] = alphaMask or (nr shl 16) or (ng shl 8) or nb
                     }
+                }
+            } else {
+                for (x in 0 until w) {
+                    val idx = rowOffset + x
+                    val c = pixels[idx]
+                    val alphaMask = c and 0xFF000000.toInt()
+                    if (alphaMask == 0) continue
 
-                    pixels[idx] = alphaMask or (nr shl 16) or (ng shl 8) or nb
+                    val r = (c ushr 16) and 0xFF
+                    val g = (c ushr 8) and 0xFF
+                    val b = c and 0xFF
+                    val luma = ((77 * r + 150 * g + 29 * b) shr 8) * inv255
+                    val midtoneWeight = (4.0f * luma * (1.0f - luma)).coerceIn(0f, 1f)
+
+                    if (midtoneWeight > 0.02f) {
+                        val clumpNoise = bilinearHashNoise(x * invPeriod, gy)
+                        val microNoise = hash2D(x, y, 0x9E3779B9.toInt())
+                        val deltaBase = (clumpNoise * clumpMix + microNoise * microMix) * grainIntensity * midtoneWeight
+                        val cScale = midtoneWeight * chromaScale
+                        val cR = hash2D(x, y, 0x517CC1B7) * cScale
+                        val cB = hash2D(x, y, 0x2D51A9F3) * cScale
+                        val nr = (r + deltaBase + cR).toInt().coerceIn(0, 255)
+                        val ng = (g + deltaBase).toInt().coerceIn(0, 255)
+                        val nb = (b + deltaBase + cB).toInt().coerceIn(0, 255)
+                        pixels[idx] = alphaMask or (nr shl 16) or (ng shl 8) or nb
+                    }
                 }
             }
         }

@@ -1,7 +1,8 @@
 # خطة الأوفرهول الشامل لإصدار أثر مستقر ومضمون (Athar Studio Stability Overhaul Plan)
 
 > [!IMPORTANT]
-> تهدف هذه الخطة إلى تحويل المشروع إلى إصدار مستقر ومضمون بالكامل: **تطابق 100% بين المعاينة والتصدير (PNG / Sticker / PDF / SVG)، حفظ واستعادة المشاريع دون فقدان أي خاصية، استقرار الذاكرة على صور 4K، وواجهة نظيفة خالية من العيوب البصرية.**
+> آخر تحديث للملف: مواءمة مع الإصدار الحالي **`v5.2.0-LTS` (Build `71`)**.
+> تم التحقق من إخفاء أدوات النص تلقائياً للأشكال الهندسية في `TypographyPanel.kt` + `StudioConsoleDrawer.kt`، وتنفيذ الدفعة الأولى من تحسينات السرعة والذاكرة (Proxy دائم `540px`، إزالة الضغط المزدوج عند الحفظ والمشاركة، وmemoize لـ `stateForBg`).
 
 ---
 
@@ -35,7 +36,7 @@ flowchart LR
 - [x] إضافة بطاقة «استوديو الكولاج 2.0» في الشاشة الرئيسية (`HomeCollageCard`) مع معاينات مصغّرة حقيقية للتخطيطات (`DIPTYCH_V`, `TRIPTYCH_HERO`, `QUAD_GRID`, `MAGAZINE_MOSAIC`, `BENTO_SIX`).
 - [x] دعم اختيار وسحب طبقات الأشكال (`ShapeLayerConfig`) في `CanvasHitTester.findHitLayer`، وتصفيرها عند مسح آخر طبقة.
 - [x] معالجة تحذيرات البناء في `CanvasBitmapState.kt` و`TextGlassBackdropRenderer.kt` و`PhotoAdjustmentsPanel.kt`.
-- [ ] إخفاء أو تعطيل أدوات النص (الكشيدة والخطوط) عند تحديد طبقة شكل هندسي في `StudioConsoleDrawer`.
+- [x] إخفاء أو تعطيل أدوات النص (الكشيدة والخطوط) عند تحديد طبقة شكل هندسي في `TypographyPanel` و`StudioConsoleDrawer`.
 - [ ] تحسين شبكة `HomeRecentProjectsSection` عند وجود مشروع واحد واستبدال «مشروع بدون عنوان» بعنوان ذكي من النص أو التاريخ.
 
 ---

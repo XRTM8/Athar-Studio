@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -91,6 +92,12 @@ fun StudioConsoleDrawer(
     val extractedPalette by viewModel.extractedPalette.collectAsState()
     val customFonts by viewModel.customFonts.collectAsState()
     var isTallDrawer by remember { mutableStateOf(false) }
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val drawerMaxHeight = if (isTallDrawer) {
+        minOf(410f, screenHeightDp * 0.52f).dp
+    } else {
+        minOf(295f, screenHeightDp * 0.38f).dp
+    }
 
     AnimatedVisibility(
         visible = isPanelExpanded,
@@ -109,7 +116,7 @@ fun StudioConsoleDrawer(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = if (isTallDrawer) 410.dp else 295.dp)
+                    .heightIn(max = drawerMaxHeight)
                     .verticalScroll(rememberScrollState())
             ) {
                 // Panel Header with expand & close buttons
@@ -144,7 +151,7 @@ fun StudioConsoleDrawer(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 isTallDrawer = !isTallDrawer
                             },
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Icon(
                                 imageVector = if (isTallDrawer) Icons.Default.UnfoldLess else Icons.Default.UnfoldMore,
@@ -158,7 +165,7 @@ fun StudioConsoleDrawer(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onClosePanel()
                             },
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,

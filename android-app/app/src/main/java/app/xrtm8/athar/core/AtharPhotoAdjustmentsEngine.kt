@@ -59,9 +59,11 @@ object AtharPhotoAdjustmentsEngine {
         pixels: IntArray,
         highlights: Float,
         shadows: Float,
-        temperature: Float
+        temperature: Float,
+        count: Int = pixels.size
     ) {
         if (!isEnabled(highlights, shadows, temperature)) return
+        val limit = count.coerceIn(0, pixels.size)
 
         val hiAmount = highlights.coerceIn(-1f, 1f)
         val shAmount = shadows.coerceIn(-1f, 1f)
@@ -71,53 +73,64 @@ object AtharPhotoAdjustmentsEngine {
         val hasShadows = abs(shAmount) > 0.005f
         val hasTemp = abs(tempAmount) > 0.005f
 
-        for (i in pixels.indices) {
+        // Precompute 256-entry temperature LUTs once per buffer so the hot pixel loop never calls Math.pow().
+        val tempRLut = if (hasTemp) IntArray(256) else null
+        val tempGLut = if (hasTemp) IntArray(256) else null
+        val tempBLut = if (hasTemp) IntArray(256) else null
+        if (hasTemp && tempRLut != null && tempGLut != null && tempBLut != null) {
+            if (tempAmount > 0f) {
+                for (v in 0..255) {
+                    val f = v / 255f
+                    tempRLut[v] = ((f + tempAmount * 0.16f * (1f - f * 0.35f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                    tempGLut[v] = ((f + tempAmount * 0.05f * (1f - f * 0.35f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                    tempBLut[v] = ((f - tempAmount * 0.18f * f.pow(0.85f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                }
+            } else {
+                val cool = -tempAmount
+                for (v in 0..255) {
+                    val f = v / 255f
+                    tempRLut[v] = ((f - cool * 0.16f * f.pow(0.85f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                    tempGLut[v] = ((f + cool * 0.03f * (1f - f * 0.35f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                    tempBLut[v] = ((f + cool * 0.18f * (1f - f * 0.35f)) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                }
+            }
+        }
+
+        val inv255 = 1f / 255f
+        for (i in 0 until limit) {
             val c = pixels[i]
             val alphaMask = c and 0xFF000000.toInt()
             if (alphaMask == 0) continue
 
-            var r = ((c shr 16) and 0xFF) / 255f
-            var g = ((c shr 8) and 0xFF) / 255f
-            var b = (c and 0xFF) / 255f
+            var ri = (c ushr 16) and 0xFF
+            var gi = (c ushr 8) and 0xFF
+            var bi = c and 0xFF
 
             if (hasHighlights || hasShadows) {
-                val luma = (0.299f * r + 0.587f * g + 0.114f * b).coerceIn(0f, 1f)
+                val luma = ((77 * ri + 150 * gi + 29 * bi) shr 8) * inv255
                 var delta = 0f
                 if (hasHighlights && luma > 0.35f) {
                     val t = ((luma - 0.35f) / 0.65f).coerceIn(0f, 1f)
-                    val weight = t * t * (3f - 2f * t)
-                    delta += hiAmount * 0.38f * weight
+                    delta += hiAmount * 0.38f * (t * t * (3f - 2f * t))
                 }
                 if (hasShadows && luma < 0.65f) {
                     val t = ((0.65f - luma) / 0.65f).coerceIn(0f, 1f)
-                    val weight = t * t * (3f - 2f * t)
-                    delta += shAmount * 0.42f * weight
+                    delta += shAmount * 0.42f * (t * t * (3f - 2f * t))
                 }
                 if (delta != 0f) {
-                    r = (r + delta).coerceIn(0f, 1f)
-                    g = (g + delta).coerceIn(0f, 1f)
-                    b = (b + delta).coerceIn(0f, 1f)
+                    val deltaI = (delta * 255f).toInt()
+                    ri = (ri + deltaI).coerceIn(0, 255)
+                    gi = (gi + deltaI).coerceIn(0, 255)
+                    bi = (bi + deltaI).coerceIn(0, 255)
                 }
             }
 
-            if (hasTemp) {
-                if (tempAmount > 0f) {
-                    // Warm: boost red, slight green warmth, reduce blue
-                    r = (r + tempAmount * 0.16f * (1f - r * 0.35f)).coerceIn(0f, 1f)
-                    g = (g + tempAmount * 0.05f * (1f - g * 0.35f)).coerceIn(0f, 1f)
-                    b = (b - tempAmount * 0.18f * b.pow(0.85f)).coerceIn(0f, 1f)
-                } else {
-                    // Cool: reduce red, slight cyan-green, boost blue
-                    val cool = -tempAmount
-                    r = (r - cool * 0.16f * r.pow(0.85f)).coerceIn(0f, 1f)
-                    g = (g + cool * 0.03f * (1f - g * 0.35f)).coerceIn(0f, 1f)
-                    b = (b + cool * 0.18f * (1f - b * 0.35f)).coerceIn(0f, 1f)
-                }
+            if (tempRLut != null && tempGLut != null && tempBLut != null) {
+                ri = tempRLut[ri]
+                gi = tempGLut[gi]
+                bi = tempBLut[bi]
             }
 
-            val ri = (r * 255f + 0.5f).toInt().coerceIn(0, 255)
-            val gi = (g * 255f + 0.5f).toInt().coerceIn(0, 255)
-            val bi = (b * 255f + 0.5f).toInt().coerceIn(0, 255)
             pixels[i] = alphaMask or (ri shl 16) or (gi shl 8) or bi
         }
     }

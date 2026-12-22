@@ -16,6 +16,8 @@ import kotlin.math.min
  */
 object AtharColorMixEngine {
 
+    private val CHANNELS: Array<ColorMixChannel> = ColorMixChannel.values()
+
     fun processBitmap(src: Bitmap, state: ColorMixState): Bitmap {
         if (!state.isEnabled || state.isDefault) return src
 
@@ -69,13 +71,26 @@ object AtharColorMixEngine {
         val lumShifts = FloatArray(8)
         val hasAdjustments = BooleanArray(8)
 
-        ColorMixChannel.values().forEach { ch ->
+        CHANNELS.forEach { ch ->
             val adj = state.getAdjustment(ch)
             val idx = ch.ordinal
             hueShifts[idx] = adj.hueShift
             satMultipliers[idx] = (1f + (adj.satShift / 100f)).coerceAtLeast(0f)
             lumShifts[idx] = adj.lumShift / 100f
             hasAdjustments[idx] = !adj.isDefault
+        }
+
+        // Hoist monochrome lookup outside the 4K pixel loop.
+        val monoHue: Float
+        val monoSatMul: Float
+        val monoLumMul: Float
+        if (monochrome != null) {
+            val monoAdj = state.getAdjustment(monochrome)
+            monoHue = ((monochrome.centerHue + monoAdj.hueShift) % 360f + 360f) % 360f
+            monoSatMul = (0.55f * (1f + monoAdj.satShift / 100f)).coerceIn(0f, 1f)
+            monoLumMul = (1f + monoAdj.lumShift / 100f)
+        } else {
+            monoHue = 0f; monoSatMul = 0f; monoLumMul = 1f
         }
 
         val hsl = FloatArray(3)
@@ -95,12 +110,9 @@ object AtharColorMixEngine {
             var l = hsl[2]
 
             if (monochrome != null) {
-                h = monochrome.centerHue
-                s = 0.55f
-                val adj = state.getAdjustment(monochrome)
-                h = ((h + adj.hueShift) % 360f + 360f) % 360f
-                s = (s * (1f + adj.satShift / 100f)).coerceIn(0f, 1f)
-                l = (l * (1f + adj.lumShift / 100f)).coerceIn(0f, 1f)
+                h = monoHue
+                s = monoSatMul
+                l = (l * monoLumMul).coerceIn(0f, 1f)
             } else {
                 val channel = ColorMixChannel.fromHue(h)
                 val chIdx = channel.ordinal
@@ -108,15 +120,19 @@ object AtharColorMixEngine {
                 if (isolated != null) {
                     if (channel != isolated) {
                         s = 0f
-                    } else {
+                    } else if (hasAdjustments[chIdx]) {
                         h = ((h + hueShifts[chIdx]) % 360f + 360f) % 360f
                         s = (s * satMultipliers[chIdx]).coerceIn(0f, 1f)
                         l = (l + lumShifts[chIdx]).coerceIn(0f, 1f)
+                    } else {
+                        continue // Untouched isolated channel: preserve bit-exact pixel
                     }
                 } else if (hasAdjustments[chIdx]) {
                     h = ((h + hueShifts[chIdx]) % 360f + 360f) % 360f
                     s = (s * satMultipliers[chIdx]).coerceIn(0f, 1f)
                     l = (l + lumShifts[chIdx]).coerceIn(0f, 1f)
+                } else {
+                    continue // Untouched channel: skip redundant hslToRgb round-trip
                 }
             }
 

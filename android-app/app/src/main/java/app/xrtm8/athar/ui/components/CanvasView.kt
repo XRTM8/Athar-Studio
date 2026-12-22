@@ -91,15 +91,21 @@ fun CanvasView(
     val ratio = state.aspectRatio.ratio
 
     val liveCellId = draggingCellId ?: activeCollageCell?.id
-    val stateForBg = when {
-        effectiveFramingMode && state.collageState.isEnabled && liveCellId != null -> {
-            val updated = state.collageState.cells.map {
-                if (it.id == liveCellId) it.copy(photoOffsetX = localCellX, photoOffsetY = localCellY, photoScale = localCellScale) else it
+    val stateForBg = remember(
+        state, effectiveFramingMode, liveCellId,
+        localCellX, localCellY, localCellScale,
+        localPhotoX, localPhotoY, localPhotoScale
+    ) {
+        when {
+            effectiveFramingMode && state.collageState.isEnabled && liveCellId != null -> {
+                val updated = state.collageState.cells.map {
+                    if (it.id == liveCellId) it.copy(photoOffsetX = localCellX, photoOffsetY = localCellY, photoScale = localCellScale) else it
+                }
+                state.copy(isFramingMode = true, collageState = state.collageState.copy(cells = updated, activeCellId = liveCellId))
             }
-            state.copy(isFramingMode = true, collageState = state.collageState.copy(cells = updated, activeCellId = liveCellId))
+            effectiveFramingMode -> state.copy(isFramingMode = true, bgPhotoOffsetX = localPhotoX, bgPhotoOffsetY = localPhotoY, bgPhotoScale = localPhotoScale)
+            else -> state
         }
-        effectiveFramingMode -> state.copy(isFramingMode = true, bgPhotoOffsetX = localPhotoX, bgPhotoOffsetY = localPhotoY, bgPhotoScale = localPhotoScale)
-        else -> state
     }
 
     val otherLayers = remember(state.layers, active.id) { state.layers.filter { it.id != active.id } }

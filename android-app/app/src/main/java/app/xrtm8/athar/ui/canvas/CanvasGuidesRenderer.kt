@@ -17,6 +17,32 @@ object CanvasGuidesRenderer {
         nativeCanvas.drawLine(canvasWidth * 2f / 3f, 0f, canvasWidth * 2f / 3f, canvasHeight, gridPaint)
         nativeCanvas.drawLine(0f, canvasHeight / 3f, canvasWidth, canvasHeight / 3f, gridPaint)
         nativeCanvas.drawLine(0f, canvasHeight * 2f / 3f, canvasWidth, canvasHeight * 2f / 3f, gridPaint)
+        drawSocialSafeZones(nativeCanvas, canvasWidth, canvasHeight, gridPaint)
+    }
+
+    /**
+     * Draws subtle platform UI safe-zone margins on vertical/story canvases
+     * (Reels / Stories / TikTok top header & bottom caption/CTA areas).
+     * Never included in exported PNG/JPEG/PDF/SVG output.
+     */
+    fun drawSocialSafeZones(
+        nativeCanvas: Canvas,
+        canvasWidth: Float,
+        canvasHeight: Float,
+        gridPaint: Paint
+    ) {
+        val isVertical = canvasHeight > canvasWidth * 1.35f
+        if (!isVertical) return
+        val topSafe = canvasHeight * 0.12f
+        val bottomSafe = canvasHeight * 0.78f
+        val sideSafe = canvasWidth * 0.08f
+        val prevAlpha = gridPaint.alpha
+        gridPaint.alpha = (prevAlpha * 0.55f).toInt().coerceAtLeast(35)
+        nativeCanvas.drawLine(sideSafe, topSafe, canvasWidth - sideSafe, topSafe, gridPaint)
+        nativeCanvas.drawLine(sideSafe, bottomSafe, canvasWidth - sideSafe, bottomSafe, gridPaint)
+        nativeCanvas.drawLine(sideSafe, topSafe, sideSafe, bottomSafe, gridPaint)
+        nativeCanvas.drawLine(canvasWidth - sideSafe, topSafe, canvasWidth - sideSafe, bottomSafe, gridPaint)
+        gridPaint.alpha = prevAlpha
     }
 
     fun drawSnapGuides(

@@ -84,9 +84,12 @@ object AtharExportManager {
             val safeQuality = quality.coerceIn(50, 100)
 
             try {
-                saveToMediaStore(context, finalBitmap, filename, effectiveFormat, safeQuality)
                 if (onShareRequested) {
-                    shareExportedBitmap(context, finalBitmap, filename, effectiveFormat, safeQuality)
+                    val shareFile = writeBitmapToShareCache(context, finalBitmap, filename, effectiveFormat, safeQuality)
+                    saveFileToMediaStore(context, shareFile, filename, effectiveFormat)
+                    shareCachedFile(context, shareFile, effectiveFormat)
+                } else {
+                    saveToMediaStore(context, finalBitmap, filename, effectiveFormat, safeQuality)
                 }
             } finally {
                 finalBitmap.recycle()
@@ -248,7 +251,36 @@ object AtharExportManager {
         }
     }
 
-    private fun shareExportedBitmap(context: Context, bitmap: Bitmap, filename: String, exportFormat: ExportImageFormat, quality: Int) {
+    private fun saveFileToMediaStore(context: Context, sourceFile: File, filename: String, exportFormat: ExportImageFormat) {
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+            put(MediaStore.Images.Media.MIME_TYPE, exportFormat.mime)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Athar")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        }
+
+        val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw IllegalStateException("Failed to create MediaStore entry")
+
+        try {
+            val output = checkNotNull(context.contentResolver.openOutputStream(uri)) { "تعذر فتح ملف الصورة" }
+            output.use { out ->
+                sourceFile.inputStream().use { input -> input.copyTo(out) }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                check(context.contentResolver.update(uri, values, null, null) == 1) { "تعذر إتمام الحفظ في المعرض" }
+            }
+        } catch (e: Exception) {
+            runCatching { context.contentResolver.delete(uri, null, null) }
+            throw e
+        }
+    }
+
+    private fun writeBitmapToShareCache(context: Context, bitmap: Bitmap, filename: String, exportFormat: ExportImageFormat, quality: Int): File {
         val cacheDir = File(context.cacheDir, "exports").apply {
             mkdirs()
             val cutoff = System.currentTimeMillis() - 3_600_000L
@@ -260,7 +292,10 @@ object AtharExportManager {
         FileOutputStream(shareFile).use { out ->
             check(bitmap.compress(format, quality, out)) { "تعذرت كتابة الصورة" }
         }
+        return shareFile
+    }
 
+    private fun shareCachedFile(context: Context, shareFile: File, exportFormat: ExportImageFormat) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", shareFile)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = exportFormat.mime
