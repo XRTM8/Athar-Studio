@@ -83,12 +83,14 @@ fun ExportBottomSheet(
             ) {
                 ExportResolution.entries.forEach { res ->
                     val isSelected = selectedResolution == res
+                    val selBg = if (isAmoledWhite) DarkText else PureWhite
+                    val selFg = if (isAmoledWhite) PureWhite else AmoledBlack
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSelected) CherryAccent else cardBg)
-                            .border(1.dp, if (isSelected) CherryAccent else cardBorder, RoundedCornerShape(12.dp))
+                            .background(if (isSelected) selBg else cardBg)
+                            .border(1.dp, if (isSelected) selBg else cardBorder, RoundedCornerShape(12.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 selectedResolution = res
@@ -99,13 +101,13 @@ fun ExportBottomSheet(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = res.label,
-                                color = if (isSelected) PureWhite else primaryTextColor,
+                                color = if (isSelected) selFg else primaryTextColor,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.5.sp
                             )
                             Text(
                                 text = "${res.width}px",
-                                color = if (isSelected) PureWhite.copy(alpha = 0.85f) else subtleTextColor,
+                                color = if (isSelected) selFg.copy(alpha = 0.72f) else subtleTextColor,
                                 fontSize = 10.sp
                             )
                         }
@@ -144,15 +146,17 @@ fun ExportBottomSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 1. Export Full Canvas Frame
+            // 1. Export Full Canvas Frame (High-contrast monochrome CTA matching TopStudioBar)
+            val primaryBtnBg = if (isAmoledWhite) DarkText else PureWhite
+            val primaryBtnFg = if (isAmoledWhite) PureWhite else AmoledBlack
             Button(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onExportFullCanvas(selectedResolution, shareAfterExport)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = CherryAccent),
+                colors = ButtonDefaults.buttonColors(containerColor = primaryBtnBg, contentColor = primaryBtnFg),
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().height(54.dp),
                 enabled = !isExporting
             ) {
                 Row(
@@ -161,19 +165,19 @@ fun ExportBottomSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Download, contentDescription = null, tint = PureWhite, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Download, contentDescription = null, tint = primaryBtnFg, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = if (state.isTransparentBg) "تصدير الكانفاس الشفاف (PNG)" else "تصدير التصميم بالكامل (${selectedResolution.label})",
-                                color = PureWhite,
+                                text = if (state.isTransparentBg) "تصدير شفاف (PNG)" else "تصدير التصميم (${selectedResolution.width}px)",
+                                color = primaryBtnFg,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                fontSize = 13.5.sp
                             )
                             Text(
-                                text = "بالأبعاد الكاملة مع ضبط الخلفية والظلال الحالي",
-                                color = PureWhite.copy(alpha = 0.85f),
-                                fontSize = 10.sp
+                                text = "بالأبعاد الكاملة مع جميع التعديلات والظلال",
+                                color = primaryBtnFg.copy(alpha = 0.72f),
+                                fontSize = 10.5.sp
                             )
                         }
                     }

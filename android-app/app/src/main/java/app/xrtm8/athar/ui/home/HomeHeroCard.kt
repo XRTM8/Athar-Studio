@@ -68,15 +68,16 @@ fun HomeHeroCard(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .background(ctaContainer)
+                            .background(if (isAmoledWhite) WhiteSurfaceElevated else StudioSurfaceElevated)
+                            .border(0.75.dp, heroBorderColor, CircleShape)
                             .padding(8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = null,
-                            tint = ctaContent,
-                            modifier = Modifier.size(24.dp)
+                            tint = primaryTextColor,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
@@ -117,10 +118,10 @@ fun HomeHeroCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) ctaContainer else if (isAmoledWhite) WhiteSurfaceElevated else Color(0xFF161616))
+                            .background(if (isSelected) if (isAmoledWhite) WhiteSurfaceActive else StudioSurfaceActive else if (isAmoledWhite) WhiteSurfaceElevated else StudioSurfaceElevated.copy(alpha = 0.6f))
                             .border(
-                                1.dp,
-                                if (isSelected) ctaContainer else heroBorderColor,
+                                if (isSelected) 1.dp else 0.5.dp,
+                                if (isSelected) primaryTextColor.copy(alpha = 0.7f) else heroBorderColor,
                                 RoundedCornerShape(10.dp)
                             )
                             .clickable {
@@ -131,7 +132,7 @@ fun HomeHeroCard(
                     ) {
                         Text(
                             text = ratio.label,
-                            color = if (isSelected) ctaContent else primaryTextColor,
+                            color = if (isSelected) primaryTextColor else secondaryTextColor,
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                         )

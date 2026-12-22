@@ -45,7 +45,7 @@ fun HomeHeader(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "محرر ومصمم النصوص العربية",
+                text = "استوديو تصميم وتعديل الصور",
                 color = secondaryTextColor,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Normal

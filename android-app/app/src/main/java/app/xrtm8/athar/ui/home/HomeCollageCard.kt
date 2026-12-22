@@ -72,13 +72,13 @@ fun HomeCollageCard(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(CherryAccent.copy(alpha = 0.14f)),
+                        .background(primaryTextColor.copy(alpha = 0.08f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.GridView,
                         contentDescription = null,
-                        tint = CherryAccent,
+                        tint = primaryTextColor,
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -101,7 +101,7 @@ fun HomeCollageCard(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                tint = CherryAccent,
+                tint = subtleTextColor,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -120,7 +120,7 @@ fun HomeCollageCard(
                     modifier = Modifier
                         .width(74.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(CherryAccent.copy(alpha = 0.06f))
+                        .background(primaryTextColor.copy(alpha = 0.04f))
                         .border(0.75.dp, cardBorder, RoundedCornerShape(12.dp))
                         .clickable { onStartCollage(layout) }
                         .padding(vertical = 8.dp, horizontal = 6.dp),
@@ -136,7 +136,7 @@ fun HomeCollageCard(
                             val r = cell.rightNorm * size.width - gap * 0.5f
                             val b = cell.bottomNorm * size.height - gap * 0.5f
                             drawRoundRect(
-                                color = CherryAccent.copy(alpha = 0.75f),
+                                color = primaryTextColor.copy(alpha = 0.42f),
                                 topLeft = Offset(l, t),
                                 size = Size((r - l).coerceAtLeast(1f), (b - t).coerceAtLeast(1f)),
                                 cornerRadius = cr

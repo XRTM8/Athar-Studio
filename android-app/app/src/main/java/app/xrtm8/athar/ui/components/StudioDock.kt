@@ -77,7 +77,7 @@ fun StudioDock(
                     .weight(1f)
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (isSelected) CherryAccent.copy(alpha = 0.16f) else Color.Transparent)
+                    .background(if (isSelected) colors.textPrimary.copy(alpha = 0.12f) else Color.Transparent)
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onTabSelected(tab.index)
@@ -89,7 +89,7 @@ fun StudioDock(
                     Icon(
                         imageVector = displayIcon,
                         contentDescription = displayTitle,
-                        tint = if (isSelected) CherryAccent else colors.textMuted,
+                        tint = if (isSelected) colors.textPrimary else colors.textMuted,
                         modifier = Modifier.size(20.dp)
                     )
                     if (showActiveDot) {
@@ -105,7 +105,7 @@ fun StudioDock(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = displayTitle,
-                    color = if (isSelected) CherryAccent else colors.textSecondary,
+                    color = if (isSelected) colors.textPrimary else colors.textSecondary,
                     fontSize = 10.5.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1

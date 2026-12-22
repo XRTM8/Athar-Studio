@@ -1,10 +1,8 @@
 package app.xrtm8.athar.ui.dialogs
 
-import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,7 +18,6 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,21 +30,21 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import app.xrtm8.athar.BuildConfig
+import app.xrtm8.athar.project.AtharAppSettings
 import app.xrtm8.athar.project.AtharProjectManager
+import app.xrtm8.athar.project.ExportImageFormat
 import app.xrtm8.athar.ui.theme.*
 import app.xrtm8.athar.updater.AtharUpdateManager
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * Settings & About Dialog:
- * - Cache management (storage size calculation and one-tap cleanup)
- * - Open Font Licenses (OFL) transparency
- * - Version & App Information
- * - Share App intent
+ * Clean, spacious iOS/Linear-style Settings ModalBottomSheet.
+ * Uses crisp high-contrast monochrome active states instead of muddy low-contrast burgundy,
+ * borderless tonal groups, and generous breathing room.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AtharSettingsDialog(
     updateManager: AtharUpdateManager? = null,
@@ -55,7 +52,7 @@ fun AtharSettingsDialog(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val isAmoledWhite = LocalAmoledWhite.current
+    val colors = LocalAtharColors.current
     val coroutineScope = rememberCoroutineScope()
 
     var cacheSizeBytes by remember { mutableLongStateOf(0L) }
@@ -68,397 +65,490 @@ fun AtharSettingsDialog(
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateStatusText by remember { mutableStateOf<String?>(null) }
     var foundUpdate by remember { mutableStateOf<app.xrtm8.athar.model.UpdateInfo?>(null) }
+    var appPrefs by remember { mutableStateOf(AtharAppSettings.load(context)) }
+    var showLicenses by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         cacheSizeBytes = AtharProjectManager.getCacheSizeBytes(context)
     }
 
-    val dialogBg = if (isAmoledWhite) AmoledWhite else StudioSurface
-    val cardBg = if (isAmoledWhite) WhiteSurface else GlassSurface
-    val cardBorder = if (isAmoledWhite) WhiteBorder else GlassBorder
-    val primaryText = if (isAmoledWhite) DarkText else PureWhite
-    val subtleText = if (isAmoledWhite) DarkTextSubtle else SubtleGray
+    val sheetBg = if (colors.isLight) Color(0xFFF6F6F7) else Color(0xFF141416)
+    val groupBg = if (colors.isLight) Color(0xFFFFFFFF) else Color(0xFF1E1E22)
+    val segmentedBg = if (colors.isLight) Color(0xFFECECEE) else Color(0xFF121214)
+    val dividerCol = if (colors.isLight) Color(0x14000000) else Color(0x14FFFFFF)
+    val primaryBtnBg = if (colors.isLight) Color(0xFF111113) else Color(0xFFF4F4F5)
+    val primaryBtnFg = if (colors.isLight) Color(0xFFFFFFFF) else Color(0xFF111113)
 
-    Dialog(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        sheetState = sheetState,
+        containerColor = sheetBg,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 6.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(if (colors.isLight) Color(0x26000000) else Color(0x33FFFFFF))
+            )
+        }
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .fillMaxSize()
-                .background((if (isAmoledWhite) AmoledWhite else AmoledBlack).copy(alpha = 0.85f))
-                .padding(16.dp),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .navigationBarsPadding()
         ) {
+            // Crisp Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "الإعدادات",
+                    color = colors.textPrimary,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(groupBg)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "إغلاق",
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
             Column(
                 modifier = Modifier
-                    .fillMaxWidth(0.94f)
-                    .fillMaxHeight(0.88f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(dialogBg)
-                    .border(1.dp, cardBorder, RoundedCornerShape(24.dp))
-                    .padding(horizontal = 18.dp, vertical = 16.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                // Sticky Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "الإعدادات والمعلومات",
-                        color = primaryText,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(cardBg)
-                            .border(0.5.dp, cardBorder, CircleShape)
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = primaryText, modifier = Modifier.size(18.dp))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = cardBorder, thickness = 0.5.dp)
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(top = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                // Section 1: Studio & Export Preferences (Primary user settings first)
-                var appPrefs by remember { mutableStateOf(app.xrtm8.athar.project.AtharAppSettings.load(context)) }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(0.75.dp, cardBorder, RoundedCornerShape(16.dp))
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.Tune, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(18.dp))
-                        Text(text = "تفضيلات الاستوديو والتصدير", color = primaryText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Text(text = "صيغة التصدير الافتراضية", color = subtleText, fontSize = 11.5.sp)
-                    Row(
+                // Group 1: Preferences
+                Column {
+                    SettingsSectionLabel("الاستوديو والتصدير", colors.textMuted)
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isAmoledWhite) WhiteSurfaceElevated else AmoledBlack.copy(alpha = 0.45f))
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(groupBg)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        app.xrtm8.athar.project.ExportImageFormat.entries.forEach { fmt ->
-                            val sel = appPrefs.defaultFormat == fmt
-                            Box(
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "صيغة التصدير الافتراضية",
+                                color = colors.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (sel) CherryAccent else Color.Transparent)
-                                    .clickable {
-                                        val next = appPrefs.copy(defaultFormat = fmt)
-                                        appPrefs = next
-                                        app.xrtm8.athar.project.AtharAppSettings.save(context, next)
-                                    }
-                                    .padding(vertical = 7.dp),
-                                contentAlignment = Alignment.Center
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(segmentedBg)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(fmt.label, color = if (sel) PureWhite else subtleText, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                ExportImageFormat.entries.forEach { fmt ->
+                                    val sel = appPrefs.defaultFormat == fmt
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(if (sel) primaryBtnBg else Color.Transparent)
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                val next = appPrefs.copy(defaultFormat = fmt)
+                                                appPrefs = next
+                                                AtharAppSettings.save(context, next)
+                                            }
+                                            .padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = fmt.label,
+                                            color = if (sel) primaryBtnFg else colors.textSecondary,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    }
+                                }
                             }
                         }
-                    }
-                    HorizontalDivider(color = cardBorder, thickness = 0.5.dp)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("إظهار الشبكة تلقائياً", color = primaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text("عرض خطوط المحاذاة عند فتح مشروع جديد", color = subtleText, fontSize = 10.5.sp)
-                        }
-                        Switch(
+
+                        HorizontalDivider(color = dividerCol, thickness = 0.5.dp)
+
+                        SettingsToggleRow(
+                            title = "إظهار الشبكة تلقائياً",
+                            subtitle = "عرض خطوط المحاذاة عند بدء مشروع جديد",
                             checked = appPrefs.autoGridGuides,
+                            primaryBtnBg = primaryBtnBg,
+                            primaryBtnFg = primaryBtnFg,
                             onCheckedChange = {
                                 val next = appPrefs.copy(autoGridGuides = it)
                                 appPrefs = next
-                                app.xrtm8.athar.project.AtharAppSettings.save(context, next)
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = PureWhite, checkedTrackColor = CherryAccent)
+                                AtharAppSettings.save(context, next)
+                            }
                         )
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("الحفظ التلقائي للمسودة", color = primaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text("حفظ تلقائي عند الخروج من الاستوديو", color = subtleText, fontSize = 10.5.sp)
-                        }
-                        Switch(
+
+                        HorizontalDivider(color = dividerCol, thickness = 0.5.dp)
+
+                        SettingsToggleRow(
+                            title = "الحفظ التلقائي للمسودة",
+                            subtitle = "حفظ تعديلاتك تلقائياً عند الخروج",
                             checked = appPrefs.autoSaveDrafts,
+                            primaryBtnBg = primaryBtnBg,
+                            primaryBtnFg = primaryBtnFg,
                             onCheckedChange = {
                                 val next = appPrefs.copy(autoSaveDrafts = it)
                                 appPrefs = next
-                                app.xrtm8.athar.project.AtharAppSettings.save(context, next)
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = PureWhite, checkedTrackColor = CherryAccent)
+                                AtharAppSettings.save(context, next)
+                            }
                         )
                     }
                 }
 
-                // Section 2: Cache Management
-                Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                        .background(cardBg).border(0.75.dp, cardBorder, RoundedCornerShape(16.dp)).padding(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.CleaningServices, contentDescription = null, tint = LocalAtharColors.current.accentInk, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = "الذاكرة المؤقتة", color = primaryText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        }
-                        val mb = cacheSizeBytes / (1024f * 1024f)
-                        Text(text = "\u202A${String.format(Locale.US, "%.1f MB", mb)}\u202C", color = LocalAtharColors.current.accentInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "تنظيف الملفات المؤقتة لتوفير مساحة التخزين.",
-                        color = subtleText, fontSize = 11.5.sp, lineHeight = 16.sp
-                    )
-
-                    if (cacheMessage != null) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(text = cacheMessage ?: "", color = LocalAtharColors.current.success, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = {
-                            if (!isClearingCache) {
-                                coroutineScope.launch {
-                                    isClearingCache = true
-                                    val freed = AtharProjectManager.clearAppCache(context)
-                                    cacheSizeBytes = AtharProjectManager.getCacheSizeBytes(context)
-                                    val freedMb = freed / (1024f * 1024f)
-                                    cacheMessage = "تم إخلاء ${String.format(Locale.US, "%.1f", freedMb)} ميجابايت بنجاح"
-                                    isClearingCache = false
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        enabled = !isClearingCache
-                    ) {
-                        Text(text = if (isClearingCache) "جارٍ التنظيف..." else "تنظيف الذاكرة المؤقتة الآن", color = primaryText, fontSize = 12.sp)
-                    }
-                }
-
-                // Section 3: Collapsible Font Licenses (Fixed width weight so label never wraps vertically)
-                var showLicenses by remember { mutableStateOf(false) }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(0.75.dp, cardBorder, RoundedCornerShape(16.dp))
-                        .clickable { showLicenses = !showLicenses }
-                        .padding(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                // Group 2: Storage
+                Column {
+                    SettingsSectionLabel("التخزين", colors.textMuted)
+                    val mb = cacheSizeBytes / (1024f * 1024f)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(groupBg)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f).padding(end = 8.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.TextSnippet, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "تراخيص الخطوط (OFL 1.1)",
-                                color = primaryText,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = if (showLicenses) "إخفاء" else "عرض",
-                                color = CherryAccent,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Icon(
-                                imageVector = if (showLicenses) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                tint = CherryAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(visible = showLicenses) {
-                        Column {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "كافة الخطوط المضمنة في أثر (أميري، أميري قرآني، عارف رقعة، شهرزاد، لطيف، ميرزا، القلمي، كتيبة، المسيري، ريم كوفي، قاهري، كوفام، لاليزار، رقاص، كايرو، الإسكندرية، ريدكس برو، المراعي، تجوال، مرحي، ليمونادا، وجلزار وغيرها) مرخصة برخصة الخطوط المفتوحة SIL Open Font License 1.1 ومتاحة للاستخدام الشخصي والتجاري. أما الخطوط المستوردة يدوياً فتخضع لترخيص ملفاتها من قِبل المستخدم.",
-                                color = subtleText,
-                                fontSize = 11.5.sp,
-                                lineHeight = 17.sp
-                            )
-                        }
-                    }
-                }
-
-                // Section 4: App Info, Updates & Share
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(0.75.dp, cardBorder, RoundedCornerShape(16.dp))
-                        .padding(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = "أثر (Athar)", color = primaryText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Text(
-                            text = "v${app.xrtm8.athar.BuildConfig.VERSION_NAME} (${app.xrtm8.athar.BuildConfig.VERSION_CODE})",
-                            color = CherryAccent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "أداة تصميم وكتابة عربية تدعم الكشيدة السياقية وتنسيق الطبقات والتصدير متعدد الصيغ.",
-                        color = subtleText, fontSize = 11.5.sp, lineHeight = 16.sp
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    OutlinedButton(
-                        onClick = {
-                            if (!isCheckingUpdate) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                isCheckingUpdate = true
-                                updateStatusText = null
-                                coroutineScope.launch {
-                                    val info = activeUpdateManager.checkForUpdates(showNotificationOnFound = false)
-                                    foundUpdate = info
-                                    updateStatusText = when {
-                                        info == null -> "تعذر الاتصال للتحقق من التحديثات"
-                                        info.hasUpdate -> "يتوفر تحديث جديد: v${info.latestVersionName}"
-                                        else -> "أنت تستخدم أحدث إصدار بالفعل (v${app.xrtm8.athar.BuildConfig.VERSION_NAME})"
-                                    }
-                                    isCheckingUpdate = false
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        enabled = !isCheckingUpdate && downloadProgress == null
-                    ) {
-                        Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (isCheckingUpdate) "جارٍ البحث عن تحديث..." else "البحث عن تحديث",
-                            color = primaryText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    if (updateStatusText != null) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = updateStatusText ?: "",
-                            color = if (foundUpdate?.hasUpdate == true) CherryAccent else subtleText,
-                            fontSize = 11.sp,
-                            fontWeight = if (foundUpdate?.hasUpdate == true) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
-                    if (!updateError.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = updateError ?: "",
-                            color = Color(0xFFEF4444),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-
-                    val pendingUpdate = foundUpdate
-                    if (pendingUpdate != null && pendingUpdate.hasUpdate) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(
-                            onClick = {
-                                coroutineScope.launch {
-                                    activeUpdateManager.downloadAndInstallApk(pendingUpdate.downloadUrl)
-                                }
-                            },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            enabled = downloadProgress == null,
-                            colors = ButtonDefaults.buttonColors(containerColor = CherryAccent)
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val pct = ((downloadProgress ?: 0f) * 100).toInt()
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.CleaningServices,
+                                    contentDescription = null,
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = "الذاكرة المؤقتة",
+                                        color = colors.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "تحرير مساحة الملفات المؤقتة",
+                                        color = colors.textMuted,
+                                        fontSize = 11.5.sp
+                                    )
+                                }
+                            }
                             Text(
-                                text = if (downloadProgress != null) "جارٍ التحميل... $pct%" else "تنزيل وتثبيت v${pendingUpdate.latestVersionName}",
-                                color = PureWhite,
-                                fontSize = 12.sp,
+                                text = "\u202A${String.format(Locale.US, "%.1f MB", mb)}\u202C",
+                                color = colors.textPrimary,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                        if (cacheMessage != null) {
+                            Text(
+                                text = cacheMessage ?: "",
+                                color = colors.success,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
 
-                    Button(
-                        onClick = {
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "تطبيق أثر للتصميم والخط العربي")
-                                putExtra(Intent.EXTRA_TEXT, "تطبيق أثر للتصميم والخط العربي\n${AtharUpdateManager.REPO_URL}")
-                            }
-                            context.startActivity(Intent.createChooser(sendIntent, "مشاركة التطبيق"))
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CherryAccent)
-                    ) {
-                        Icon(Icons.Default.IosShare, contentDescription = null, tint = PureWhite, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = "مشاركة التطبيق مع الأصدقاء", color = PureWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Button(
+                            onClick = {
+                                if (!isClearingCache) {
+                                    coroutineScope.launch {
+                                        isClearingCache = true
+                                        val freed = AtharProjectManager.clearAppCache(context)
+                                        cacheSizeBytes = AtharProjectManager.getCacheSizeBytes(context)
+                                        val freedMb = freed / (1024f * 1024f)
+                                        cacheMessage = "تم تحرير ${String.format(Locale.US, "%.1f", freedMb)} ميجابايت"
+                                        isClearingCache = false
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            enabled = !isClearingCache,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = segmentedBg,
+                                contentColor = colors.textPrimary
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
+                        ) {
+                            Text(
+                                text = if (isClearingCache) "جارٍ التنظيف..." else "تنظيف الذاكرة المؤقتة",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
+
+                // Group 3: About, Updates & Legal
+                Column {
+                    SettingsSectionLabel("حول التطبيق", colors.textMuted)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(groupBg)
+                    ) {
+                        // Version row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Default.Info, null, tint = colors.textPrimary, modifier = Modifier.size(19.dp))
+                                Text("أثر — Athar Studio", color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Text(
+                                text = "\u202Av${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\u202C",
+                                color = colors.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        HorizontalDivider(color = dividerCol, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 16.dp))
+
+                        // Check update row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !isCheckingUpdate && downloadProgress == null) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    isCheckingUpdate = true
+                                    updateStatusText = null
+                                    coroutineScope.launch {
+                                        val info = activeUpdateManager.checkForUpdates(showNotificationOnFound = false)
+                                        foundUpdate = info
+                                        updateStatusText = when {
+                                            info == null -> "تعذر الاتصال للتحقق من التحديثات"
+                                            info.hasUpdate -> "يتوفر تحديث جديد: v${info.latestVersionName}"
+                                            else -> "أنت على أحدث إصدار"
+                                        }
+                                        isCheckingUpdate = false
+                                    }
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Default.SystemUpdate, null, tint = colors.textPrimary, modifier = Modifier.size(19.dp))
+                                Text(
+                                    text = if (isCheckingUpdate) "جارٍ التحقق..." else "البحث عن تحديث",
+                                    color = colors.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            if (isCheckingUpdate) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = colors.textPrimary
+                                )
+                            }
+                        }
+
+                        if (updateStatusText != null || !updateError.isNullOrBlank()) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                updateStatusText?.let {
+                                    Text(
+                                        text = it,
+                                        color = if (foundUpdate?.hasUpdate == true) colors.success else colors.textSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                                updateError?.takeIf { it.isNotBlank() }?.let {
+                                    Text(text = it, color = colors.danger, fontSize = 12.sp)
+                                }
+                                val pendingUpdate = foundUpdate
+                                if (pendingUpdate != null && pendingUpdate.hasUpdate) {
+                                    Button(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                activeUpdateManager.downloadAndInstallApk(pendingUpdate.downloadUrl)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth().height(42.dp).padding(bottom = 6.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        enabled = downloadProgress == null,
+                                        colors = ButtonDefaults.buttonColors(containerColor = primaryBtnBg, contentColor = primaryBtnFg)
+                                    ) {
+                                        val pct = ((downloadProgress ?: 0f) * 100).toInt()
+                                        Text(
+                                            text = if (downloadProgress != null) "جارٍ التحميل $pct%" else "تنزيل وتثبيت v${pendingUpdate.latestVersionName}",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = dividerCol, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 16.dp))
+
+                        // Font Licenses expandable row
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showLicenses = !showLicenses }
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.TextSnippet, null, tint = colors.textPrimary, modifier = Modifier.size(19.dp))
+                                    Text(
+                                        text = "تراخيص الخطوط (OFL 1.1)",
+                                        color = colors.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (showLicenses) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    tint = colors.textMuted,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            AnimatedVisibility(visible = showLicenses) {
+                                Text(
+                                    text = "كافة الخطوط المضمنة في أثر مرخصة برخصة SIL Open Font License 1.1 ومتاحة للاستخدام الشخصي والتجاري. أما الخطوط المستوردة يدوياً فتخضع لترخيص ملفاتها من قِبل المستخدم.",
+                                    color = colors.textSecondary,
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp,
+                                    modifier = Modifier.padding(top = 10.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Crisp Monochrome Primary Action
+                Button(
+                    onClick = {
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "تطبيق أثر لتصميم الصور والخطوط")
+                            putExtra(Intent.EXTRA_TEXT, "تطبيق أثر لتصميم وتعديل الصور\n${AtharUpdateManager.REPO_URL}")
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, "مشاركة التطبيق"))
+                    },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = primaryBtnBg,
+                        contentColor = primaryBtnFg
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
+                ) {
+                    Icon(Icons.Default.IosShare, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("مشاركة التطبيق", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsSectionLabel(text: String, color: Color) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 8.dp, bottom = 6.dp)
+    )
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    primaryBtnBg: Color,
+    primaryBtnFg: Color,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val colors = LocalAtharColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = colors.textMuted, fontSize = 11.5.sp)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = primaryBtnFg,
+                checkedTrackColor = primaryBtnBg,
+                uncheckedThumbColor = colors.textMuted,
+                uncheckedTrackColor = Color.Transparent,
+                uncheckedBorderColor = colors.border
+            )
+        )
     }
 }

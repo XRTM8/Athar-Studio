@@ -702,7 +702,7 @@ object CanvasLayerTextRenderer {
         pool.emptyPromptRect.set(left, top, left + promptW, top + promptH)
         nativeCanvas.drawRoundRect(pool.emptyPromptRect, 14f * density, 14f * density, pool.emptyPromptBgPaint)
         nativeCanvas.drawRoundRect(pool.emptyPromptRect, 14f * density, 14f * density, pool.emptyPromptDashPaint)
-        nativeCanvas.drawText("انقر مرتين هنا لكتابة النص العربي", canvasWidth / 2f, top + 30f * density, textPromptPaint)
-        nativeCanvas.drawText("أو استخدم خيار الخط والنص بالأسفل", canvasWidth / 2f, top + 50f * density, pool.emptyPromptSubPaint)
+        nativeCanvas.drawText("انقر مرتين لإضافة نص", canvasWidth / 2f, top + 30f * density, textPromptPaint)
+        nativeCanvas.drawText("أو استخدم أدوات «النص» بالأسفل", canvasWidth / 2f, top + 50f * density, pool.emptyPromptSubPaint)
     }
 }
