@@ -48,7 +48,7 @@ fun LazyListScope.homeRecentProjectsSection(
             if (projectsList.isNotEmpty()) {
                 Text(
                     text = "${projectsList.size} مشروع",
-                    color = app.xrtm8.athar.ui.theme.LocalAtharColors.current.accentInk,
+                    color = secondaryTextColor,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )

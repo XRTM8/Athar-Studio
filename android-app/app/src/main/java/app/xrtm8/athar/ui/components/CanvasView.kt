@@ -46,6 +46,10 @@ fun CanvasView(
     var localNormY by remember(active.id) { mutableFloatStateOf(active.normOffsetY) }
     var localScale by remember(active.id) { mutableFloatStateOf(active.scaleFactor) }
     var localRotation by remember(active.id) { mutableFloatStateOf(active.rotationAngle) }
+    var rawDragX by remember(active.id) { mutableFloatStateOf(active.normOffsetX) }
+    var rawDragY by remember(active.id) { mutableFloatStateOf(active.normOffsetY) }
+    var rawDragScale by remember(active.id) { mutableFloatStateOf(active.scaleFactor) }
+    var rawDragRotation by remember(active.id) { mutableFloatStateOf(active.rotationAngle) }
     var localPhotoX by remember { mutableFloatStateOf(state.bgPhotoOffsetX) }
     var localPhotoY by remember { mutableFloatStateOf(state.bgPhotoOffsetY) }
     var localPhotoScale by remember { mutableFloatStateOf(state.bgPhotoScale.coerceIn(1f, 4f)) }
@@ -71,6 +75,7 @@ fun CanvasView(
     LaunchedEffect(active.id, active.normOffsetX, active.normOffsetY, active.scaleFactor, active.rotationAngle) {
         if (!isInteracting) {
             localNormX = active.normOffsetX; localNormY = active.normOffsetY; localScale = active.scaleFactor; localRotation = active.rotationAngle
+            rawDragX = active.normOffsetX; rawDragY = active.normOffsetY; rawDragScale = active.scaleFactor; rawDragRotation = active.rotationAngle
         }
     }
     LaunchedEffect(state.bgPhotoOffsetX, state.bgPhotoOffsetY, state.bgPhotoScale) {
@@ -144,6 +149,8 @@ fun CanvasView(
                                     localCellScale = cell.photoScale.coerceIn(1f, 4f)
                                     if (cell.id != st.collageState.activeCellId) onSelectCollageCell?.invoke(cell.id)
                                 }
+                            } else if (!effectiveFramingMode) {
+                                rawDragX = localNormX; rawDragY = localNormY; rawDragScale = localScale; rawDragRotation = localRotation
                             }
                         },
                         onTransform = { pan, zoom, rotate ->
@@ -177,10 +184,17 @@ fun CanvasView(
                                     }
                                     return@detectCanvasGestures
                                 }
-                                val r = CanvasTransformHelper.applyTransform(pan, zoom, rotate, canvasW, canvasH, localNormX, localNormY, localScale, localRotation) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                localNormX = r.normX; localNormY = r.normY; localScale = r.scale; localRotation = r.rotation
+                                val raw = CanvasTransformHelper.applyRawStep(
+                                    pan, zoom, rotate, canvasW, canvasH,
+                                    rawDragX, rawDragY, rawDragScale, rawDragRotation
+                                )
+                                rawDragX = raw.normX; rawDragY = raw.normY; rawDragScale = raw.scale; rawDragRotation = raw.rotation
+                                val snapped = CanvasTransformHelper.snapForDisplay(raw)
+                                val didSnap = (snapped.normX == 0f && localNormX != 0f) ||
+                                    (snapped.normY == 0f && localNormY != 0f) ||
+                                    (snapped.rotation != raw.rotation && localRotation != snapped.rotation)
+                                if (didSnap) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                localNormX = snapped.normX; localNormY = snapped.normY; localScale = snapped.scale; localRotation = snapped.rotation
                             }
                         },
                         onGestureEnd = {

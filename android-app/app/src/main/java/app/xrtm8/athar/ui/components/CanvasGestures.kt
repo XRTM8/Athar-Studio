@@ -67,8 +67,8 @@ suspend fun PointerInputScope.detectCanvasGestures(
         var startedTransform = false
         val touchSlop = viewConfiguration.touchSlop
 
-        // Detect if user holds without moving past touchSlop (> 360ms)
-        val earlyExit = withTimeoutOrNull(360L) {
+        // Detect if user holds without moving past touchSlop (> 520ms) so quick drags never trigger Before/After
+        val earlyExit = withTimeoutOrNull(520L) {
             do {
                 val event = awaitPointerEvent()
                 if (event.changes.any { it.isConsumed }) return@withTimeoutOrNull false
@@ -86,12 +86,11 @@ suspend fun PointerInputScope.detectCanvasGestures(
                 val rotationMotion = abs(rotation * Math.PI.toFloat() * centroidSize / 180f)
                 val panMotion = pan.getDistance()
 
-                if (zoomMotion > touchSlop || rotationMotion > touchSlop || panMotion > touchSlop) {
+                if (zoomMotion > touchSlop || rotationMotion > touchSlop || panMotion > touchSlop * 0.7f) {
                     startedTransform = true
                     onTransformStart?.invoke(downPos)
-                    if (zoomChange != 1f || rotationChange != 0f || panChange != Offset.Zero) {
-                        onTransform(panChange, zoomChange, rotationChange)
-                    }
+                    // Apply accumulated pan immediately so there is zero dead-jump on first drag frame
+                    onTransform(pan, zoom, rotation)
                     event.changes.forEach { if (it.positionChanged()) it.consume() }
                     return@withTimeoutOrNull true
                 }

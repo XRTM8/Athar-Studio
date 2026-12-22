@@ -295,28 +295,6 @@ fun AtharStudioScreen(
                         onToggleFramingMode = { viewModel.toggleFramingMode(it) },
                         onResetCollageCellFraming = { viewModel.resetCollageCellFraming(it) }
                     )
-
-                    // Floating contextual action pill (replaces permanent full-width TextLayerStrip)
-                    FloatingLayerActionPill(
-                        visible = !isPreviewMode && !isPanelExpanded && !canvasState.isFramingMode,
-                        state = canvasState,
-                        hasCopiedStyle = hasCopiedStyle,
-                        onAddTextLayer = { viewModel.addTextLayer() },
-                        onEditActiveLayer = {
-                            if (canvasState.activeLayer.shapeConfig.isShape) {
-                                selectedTab = 0
-                                isPanelExpanded = true
-                            } else {
-                                showTextDialog = true
-                            }
-                        },
-                        onDuplicateLayer = { viewModel.duplicateActiveLayer() },
-                        onDeleteLayer = { viewModel.removeActiveLayer() },
-                        onPasteStyle = { viewModel.pasteStyleToActiveLayer(context) },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 12.dp)
-                    )
                 }
 
                 // 4. Ergonomic Bottom Control Console

@@ -47,7 +47,7 @@ fun HomeActionCards(
                 Icon(
                     imageVector = Icons.Default.AddPhotoAlternate,
                     contentDescription = null,
-                    tint = CherryAccent,
+                    tint = primaryTextColor,
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -81,7 +81,7 @@ fun HomeActionCards(
                 Icon(
                     imageVector = Icons.Default.FolderZip,
                     contentDescription = null,
-                    tint = CherryAccent,
+                    tint = primaryTextColor,
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.height(8.dp))

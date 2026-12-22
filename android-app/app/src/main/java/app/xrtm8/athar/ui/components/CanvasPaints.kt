@@ -35,11 +35,11 @@ class CanvasPaintPool(
     val basePaint = Paint().apply { isAntiAlias = true; isDither = true }
     val shadowPaint = Paint().apply { isAntiAlias = true; isDither = true }
     val strokePaint = Paint().apply { isAntiAlias = true; isDither = true; style = Paint.Style.STROKE }
-    val guidePaint = Paint().apply { isAntiAlias = true; color = 0xAAFF3366.toInt(); strokeWidth = 2.0f }
-    val gridPaint = Paint().apply { isAntiAlias = true; color = 0x33E02447.toInt(); strokeWidth = 1.5f }
-    val selectBoxPaint = Paint().apply { isAntiAlias = true; style = Paint.Style.STROKE; color = 0x88E02447.toInt(); strokeWidth = 1.2f * density }
-    val handlePaint = Paint().apply { isAntiAlias = true; style = Paint.Style.STROKE; color = 0xFFE02447.toInt(); strokeWidth = 2.4f * density; strokeCap = Paint.Cap.ROUND }
-    val handleFillPaint = Paint().apply { isAntiAlias = true; style = Paint.Style.FILL; color = 0xFFE02447.toInt() }
+    val guidePaint = Paint().apply { isAntiAlias = true; color = 0xCCFFFFFF.toInt(); strokeWidth = 1.8f }
+    val gridPaint = Paint().apply { isAntiAlias = true; color = 0x33FFFFFF.toInt(); strokeWidth = 1.2f }
+    val selectBoxPaint = Paint().apply { isAntiAlias = true; style = Paint.Style.STROKE; color = 0xAAFFFFFF.toInt(); strokeWidth = 1.2f * density }
+    val handlePaint = Paint().apply { isAntiAlias = true; style = Paint.Style.STROKE; color = 0xFFFFFFFF.toInt(); strokeWidth = 2.2f * density; strokeCap = Paint.Cap.ROUND }
+    val handleFillPaint = Paint().apply { isAntiAlias = true; style = Paint.Style.FILL; color = 0xFFFFFFFF.toInt() }
     val bgPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     val shadowBlurFilterCache = object : LinkedHashMap<Int, BlurMaskFilter>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, BlurMaskFilter>?): Boolean = size > 32
@@ -53,8 +53,8 @@ class CanvasPaintPool(
     val emptyPromptDashPaint = Paint().apply {
         isAntiAlias = true
         style = Paint.Style.STROKE
-        color = 0x55E02447.toInt()
-        strokeWidth = 1.4f * density
+        color = 0x55FFFFFF.toInt()
+        strokeWidth = 1.2f * density
         pathEffect = DashPathEffect(floatArrayOf(8f * density, 6f * density), 0f)
     }
     val emptyPromptBgPaint = Paint().apply {
@@ -63,7 +63,7 @@ class CanvasPaintPool(
     }
     val emptyPromptTextPaint = Paint().apply {
         isAntiAlias = true
-        color = 0xCCE02447.toInt()
+        color = 0xEEFFFFFF.toInt()
         textSize = 13.5f * density
         textAlign = Paint.Align.CENTER
     }

@@ -144,7 +144,7 @@ fun TopStudioBar(
                     Icon(
                         imageVector = Icons.Default.Layers,
                         contentDescription = "الطبقات",
-                        tint = colors.accentInk,
+                        tint = colors.textPrimary,
                         modifier = Modifier.size(17.dp)
                     )
                     Text(
