@@ -75,7 +75,7 @@ fun AtharStudioScreen(
 
     val hasSaveableContent: () -> Boolean = {
         val st = currentCanvasState
-        st.layers.any { it.displayText.isNotBlank() || it.shapeConfig.isShape } ||
+        st.layers.any { it.displayText.isNotBlank() || it.shapeConfig.isShape || it.isImageOverlay } ||
             st.backgroundImageUri != null ||
             st.collageState.cells.any { it.imageUri != null }
     }

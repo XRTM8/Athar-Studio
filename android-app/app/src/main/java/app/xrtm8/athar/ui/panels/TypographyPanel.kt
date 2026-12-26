@@ -71,12 +71,92 @@ fun TypographyPanel(
     onToggleDiscretionaryLigatures: (Boolean) -> Unit = {},
     onWordSpacingChange: (Float) -> Unit = {},
     onUpdateShape: ((ShapeLayerConfig) -> Unit)? = null,
+    onImageOverlayCornerRadiusChange: ((Float) -> Unit)? = null,
+    onImageOverlayBlendModeChange: ((app.xrtm8.athar.model.LayerBlendMode) -> Unit)? = null,
     modifier: Modifier = Modifier,
     onSliderChangeFinished: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val colors = LocalAtharColors.current
+
+    if (state.activeLayer.isImageOverlay) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.surface)
+                .border(0.5.dp, colors.border, RoundedCornerShape(14.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "خصائص طبقة الصورة / الشعار",
+                color = colors.textPrimary,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+            app.xrtm8.athar.ui.components.StudioSlider(
+                title = "الشفافية",
+                value = state.activeLayer.textOpacity.coerceIn(0.1f, 1f),
+                onValueChange = onOpacityChange,
+                onValueChangeFinished = onSliderChangeFinished,
+                valueRange = 0.1f..1.0f,
+                step = 0.02f,
+                defaultValue = 1.0f,
+                valueDisplay = "${(state.activeLayer.textOpacity * 100).toInt()}%"
+            )
+            if (onImageOverlayCornerRadiusChange != null) {
+                app.xrtm8.athar.ui.components.StudioSlider(
+                    title = "استدارة الحواف",
+                    value = state.activeLayer.imageOverlayCornerRadius.coerceIn(0f, 120f),
+                    onValueChange = onImageOverlayCornerRadiusChange,
+                    onValueChangeFinished = onSliderChangeFinished,
+                    valueRange = 0f..120f,
+                    step = 2f,
+                    defaultValue = 0f,
+                    valueDisplay = "${state.activeLayer.imageOverlayCornerRadius.toInt()}"
+                )
+            }
+            if (onImageOverlayBlendModeChange != null) {
+                Text(
+                    text = "نمط المزج",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    app.xrtm8.athar.model.LayerBlendMode.entries.take(4).forEach { mode ->
+                        val sel = state.activeLayer.blendMode == mode
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (sel) colors.accentFill else colors.elevated)
+                                .border(0.5.dp, if (sel) colors.accentFill else colors.border, RoundedCornerShape(8.dp))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onImageOverlayBlendModeChange(mode)
+                                }
+                                .padding(vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = mode.labelAr,
+                                color = if (sel) colors.onAccent else colors.textSecondary,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
 
     if (state.activeLayer.shapeConfig.isShape) {
         if (onUpdateShape != null) {

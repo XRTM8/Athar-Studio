@@ -128,6 +128,7 @@ fun StudioConsoleDrawer(
                 ) {
                     val currentTabItem = STUDIO_DOCK_TABS.getOrNull(selectedTab)
                     val isShapeSelected = selectedTab == 0 && canvasState.activeLayer.shapeConfig.isShape
+                    val isImageOverlaySelected = selectedTab == 0 && canvasState.activeLayer.isImageOverlay
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (currentTabItem != null) {
                             Icon(
@@ -138,7 +139,11 @@ fun StudioConsoleDrawer(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (isShapeSelected) "خصائص الشكل" else currentTabItem.title,
+                                text = when {
+                                    isImageOverlaySelected -> "خصائص الصورة"
+                                    isShapeSelected -> "خصائص الشكل"
+                                    else -> currentTabItem.title
+                                },
                                 color = titleColor,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold
@@ -214,6 +219,8 @@ fun StudioConsoleDrawer(
                             onToggleDiscretionaryLigatures = { viewModel.toggleDiscretionaryLigatures(it) },
                             onWordSpacingChange = { viewModel.setWordSpacing(it) },
                             onUpdateShape = { viewModel.updateActiveShape(it) },
+                            onImageOverlayCornerRadiusChange = { viewModel.setImageOverlayCornerRadius(it) },
+                            onImageOverlayBlendModeChange = { viewModel.setBlendMode(it) },
                             onSliderChangeFinished = { viewModel.commitHistoryCheckpoint() }
                         )
 

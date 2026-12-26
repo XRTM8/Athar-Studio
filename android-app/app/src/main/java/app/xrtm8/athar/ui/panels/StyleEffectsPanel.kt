@@ -79,6 +79,26 @@ fun StyleEffectsPanel(
     val tabBarBorder = if (isAmoledWhite) WhiteBorder else GlassBorder
     val unselectedText = if (isAmoledWhite) DarkTextMuted else MutedWhite
     val isShape = state.activeLayer.shapeConfig.isShape
+    val isImageOverlay = state.activeLayer.isImageOverlay
+    if (isImageOverlay) {
+        val colors = LocalAtharColors.current
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.surface)
+                .border(0.5.dp, colors.border, RoundedCornerShape(12.dp))
+                .padding(14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "استخدم تبويب «النص / الصورة» أو «الموضع» لتعديل شفافية واستدارة ومزج طبقة الصورة.",
+                color = colors.textSecondary,
+                fontSize = 11.5.sp
+            )
+        }
+        return
+    }
     var subTab by remember { mutableIntStateOf(0) }
     val effectiveSubTab = if (isShape) 1 else subTab
 

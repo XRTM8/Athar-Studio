@@ -238,14 +238,14 @@ fun CanvasView(
                                     onSelectLayer?.invoke(hit.id)
                                     if (hit.isLocked) {
                                         onLockedInteraction?.invoke()
-                                    } else if (hit.shapeConfig.isShape) {
+                                    } else if (hit.shapeConfig.isShape || hit.isImageOverlay) {
                                         onDoubleTapShape?.invoke()
                                     } else {
                                         onDoubleTap?.invoke()
                                     }
                                 } else if (st.isLocked) {
                                     onLockedInteraction?.invoke()
-                                } else if (st.activeLayer.shapeConfig.isShape) {
+                                } else if (st.activeLayer.shapeConfig.isShape || st.activeLayer.isImageOverlay) {
                                     onDoubleTapShape?.invoke()
                                 } else {
                                     onDoubleTap?.invoke()

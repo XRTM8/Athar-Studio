@@ -268,7 +268,7 @@ fun ExportBottomSheet(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(text = "تصدير النصوص متجهياً (SVG)", color = primaryTextColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text(text = "نصوص وتدرجات لـ Figma و Illustrator (لا يشمل صور الخلفية)", color = subtleTextColor, fontSize = 10.sp)
+                            Text(text = "نصوص وتدرجات وصور متوافقة مع Figma و Illustrator", color = subtleTextColor, fontSize = 10.sp)
                         }
                     }
                 }

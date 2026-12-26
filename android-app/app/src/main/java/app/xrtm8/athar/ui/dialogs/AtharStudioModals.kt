@@ -131,13 +131,14 @@ fun AtharStudioModals(
             onImportProject = onImportProjectRequest,
             onSaveCurrent = { viewModel.saveCurrentProject(context) },
             onNewProject = {
-                val hasContent = canvasState.layers.any { it.displayText.isNotBlank() || it.shapeConfig.isShape } ||
+                val hasContent = canvasState.layers.any { it.displayText.isNotBlank() || it.shapeConfig.isShape || it.isImageOverlay } ||
                     canvasState.backgroundImageUri != null ||
                     canvasState.collageState.cells.any { it.imageUri != null }
                 if (hasContent && viewModel.hasUnsavedChanges()) {
-                    viewModel.saveCurrentProject(context)
+                    viewModel.saveCurrentProject(context, onSaved = { viewModel.createNewProject() })
+                } else {
+                    viewModel.createNewProject()
                 }
-                viewModel.createNewProject()
                 onDismissProjectsSheet()
             },
             onOpenProject = { id -> viewModel.openProjectById(context, id); onDismissProjectsSheet() },

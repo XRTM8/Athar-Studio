@@ -61,7 +61,7 @@ class AtharStudioViewModel : ViewModel() {
     fun persistRecoveryDraft(context: Context) {
         val appContext = context.applicationContext
         val state = history.current()
-        val hasContent = state.layers.any { it.displayText.isNotBlank() || it.shapeConfig.isShape } ||
+        val hasContent = state.layers.any { it.displayText.isNotBlank() || it.shapeConfig.isShape || it.isImageOverlay } ||
             state.backgroundImageUri != null ||
             state.collageState.cells.any { it.imageUri != null }
         if (!hasContent || !history.isDirty) return
@@ -894,6 +894,11 @@ class AtharStudioViewModel : ViewModel() {
                 }
             }
         }
+    }
+
+    fun setImageOverlayCornerRadius(radius: Float) {
+        history.markSliderChange()
+        history.updateActiveLayer { it.copy(imageOverlayCornerRadius = radius.coerceIn(0f, 120f)) }
     }
 
     fun applyUserPhotoPreset(preset: app.xrtm8.athar.model.UserPhotoPreset) {
