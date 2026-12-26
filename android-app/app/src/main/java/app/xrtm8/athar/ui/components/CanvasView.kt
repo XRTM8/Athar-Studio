@@ -298,7 +298,7 @@ fun CanvasView(
                             canvasW, canvasH, density, paints
                         )
                     }
-                    if (!state.layers.any { it.isVisible && (it.displayText.isNotBlank() || it.shapeConfig.isShape) } && !effectiveFramingMode) {
+                    if (!state.layers.any { it.isVisible && (it.displayText.isNotBlank() || it.shapeConfig.isShape || it.isImageOverlay) } && !effectiveFramingMode) {
                         CanvasLayerTextRenderer.drawEmptyPrompt(native, context, canvasW, canvasH, density, isAmoledWhite, paints)
                     }
                 }

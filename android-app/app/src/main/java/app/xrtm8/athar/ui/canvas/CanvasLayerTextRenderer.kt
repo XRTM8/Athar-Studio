@@ -602,6 +602,10 @@ object CanvasLayerTextRenderer {
 
     private val overlayBitmapCache = object : android.util.LruCache<String, android.graphics.Bitmap>(12) {}
 
+    fun clearOverlayBitmapCache() {
+        overlayBitmapCache.evictAll()
+    }
+
     private fun loadOverlayBitmap(context: Context, uriStr: String): android.graphics.Bitmap? {
         overlayBitmapCache.get(uriStr)?.let { if (!it.isRecycled) return it }
         val decoded = runCatching {
@@ -682,7 +686,7 @@ object CanvasLayerTextRenderer {
         canvasWidth: Float,
         canvasHeight: Float,
         density: Float,
-        isAmoledWhite: Boolean,
+        @Suppress("UNUSED_PARAMETER") isAmoledWhite: Boolean,
         paints: CanvasPaintPool? = null
     ) {
         val promptW = (230f * density).coerceAtMost(canvasWidth * 0.85f)

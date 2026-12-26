@@ -17,35 +17,43 @@ import app.xrtm8.athar.model.CanvasState
  */
 object CanvasBackgroundRenderer {
 
+    @Volatile
     private var cachedCheckerboardDensity = 0f
+    @Volatile
     private var cachedCheckerboardLight = false
+    @Volatile
     private var cachedCheckerboardPaint: Paint? = null
-    private val bgMatrix = Matrix()
-    private val solidFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val checkerboardLock = Any()
+    private val bgMatrixLocal = ThreadLocal.withInitial { Matrix() }
+    private val solidFillPaintLocal = ThreadLocal.withInitial {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    }
 
     private fun getCheckerboardPaint(density: Float, isAmoledWhite: Boolean): Paint {
-        val existing = cachedCheckerboardPaint
-        if (existing != null && cachedCheckerboardDensity == density && cachedCheckerboardLight == isAmoledWhite) {
-            return existing
+        synchronized(checkerboardLock) {
+            val existing = cachedCheckerboardPaint
+            if (existing != null && cachedCheckerboardDensity == density && cachedCheckerboardLight == isAmoledWhite) {
+                return existing
+            }
+            val tileSize = (16f * density).toInt().coerceAtLeast(8)
+            val tileBmp = Bitmap.createBitmap(tileSize * 2, tileSize * 2, Bitmap.Config.ARGB_8888)
+            val c = Canvas(tileBmp)
+            val p1 = Paint().apply { color = if (isAmoledWhite) 0xFFEAECEF.toInt() else 0xFF121418.toInt() }
+            val p2 = Paint().apply { color = if (isAmoledWhite) 0xFFFFFFFF.toInt() else 0xFF1A1D24.toInt() }
+            val s = tileSize.toFloat()
+
+            c.drawRect(0f, 0f, s, s, p1)
+            c.drawRect(s, 0f, s * 2, s, p2)
+            c.drawRect(0f, s, s, s * 2, p2)
+            c.drawRect(s, s, s * 2, s * 2, p1)
+
+            val shader = BitmapShader(tileBmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader }
+            cachedCheckerboardDensity = density
+            cachedCheckerboardLight = isAmoledWhite
+            cachedCheckerboardPaint = paint
+            return paint
         }
-        val tileSize = (16f * density).toInt().coerceAtLeast(8)
-        val tileBmp = Bitmap.createBitmap(tileSize * 2, tileSize * 2, Bitmap.Config.ARGB_8888)
-        val c = Canvas(tileBmp)
-        val p1 = Paint().apply { color = if (isAmoledWhite) 0xFFEAECEF.toInt() else 0xFF121418.toInt() }
-        val p2 = Paint().apply { color = if (isAmoledWhite) 0xFFFFFFFF.toInt() else 0xFF1A1D24.toInt() }
-        val s = tileSize.toFloat()
-
-        c.drawRect(0f, 0f, s, s, p1)
-        c.drawRect(s, 0f, s * 2, s, p2)
-        c.drawRect(0f, s, s, s * 2, p2)
-        c.drawRect(s, s, s * 2, s * 2, p1)
-
-        val shader = BitmapShader(tileBmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-        val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader }
-        cachedCheckerboardDensity = density
-        cachedCheckerboardLight = isAmoledWhite
-        cachedCheckerboardPaint = paint
-        return paint
     }
 
     fun drawBackground(
@@ -70,6 +78,8 @@ object CanvasBackgroundRenderer {
         }
 
         val worldDensity = AtharBackgroundPipeline.canvasDensity(canvasWidth)
+        val bgMatrix = bgMatrixLocal.get()!!
+        val solidFillPaint = solidFillPaintLocal.get()!!
 
         if (state.collageState.isEnabled) {
             val useFullBaked = !isLiveFramingDrag &&

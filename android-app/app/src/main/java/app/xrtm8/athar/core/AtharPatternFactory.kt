@@ -218,7 +218,6 @@ object AtharPatternFactory {
         val key = getCacheKey(state, density)
         var paint = cachedPaint
         if (paint == null || cachedKey != key) {
-            val oldTile = cachedTileBitmap
             val tileBmp = createTile(state, density)
             val shader = BitmapShader(tileBmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
             paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
@@ -227,9 +226,7 @@ object AtharPatternFactory {
             cachedPaint = paint
             cachedTileBitmap = tileBmp
             cachedKey = key
-            if (oldTile != null && oldTile !== tileBmp && !oldTile.isRecycled) {
-                oldTile.recycle()
-            }
+            // Do not manually recycle oldTile: RenderThread / BitmapShader may still reference it on API 26+.
         }
 
         paint.alpha = (state.opacity * 255f).toInt().coerceIn(0, 255)

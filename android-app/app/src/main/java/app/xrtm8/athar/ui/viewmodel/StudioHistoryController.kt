@@ -177,7 +177,10 @@ internal class StudioHistoryController {
                 if (c.imageUri == oldUri) { changed = true; c.copy(imageUri = newUri) } else c
             }
             val collage = if (changed && cells != s.collageState.cells) s.collageState.copy(cells = cells) else s.collageState
-            return if (changed) s.copy(backgroundImageUri = bg, maskState = mask, collageState = collage) else s
+            val layers = s.layers.map { l ->
+                if (l.imageOverlayUri == oldStr) { changed = true; l.copy(imageOverlayUri = newStr) } else l
+            }
+            return if (changed) s.copy(layers = layers, backgroundImageUri = bg, maskState = mask, collageState = collage) else s
         }
         synchronized(lock) {
             val undoList = undoStack.map(::rewrite)

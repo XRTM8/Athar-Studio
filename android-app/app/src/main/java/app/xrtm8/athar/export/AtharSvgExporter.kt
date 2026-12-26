@@ -121,10 +121,10 @@ object AtharSvgExporter {
                     val bmpCanvas = android.graphics.Canvas(bmp)
                     app.xrtm8.athar.core.AtharBackgroundPipeline.renderSoftwareBackground(context, bmpCanvas, state, width, height)
                     val baos = java.io.ByteArrayOutputStream()
-                    bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 95, baos)
+                    bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, baos)
                     bmp.recycle()
                     val b64 = android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP)
-                    sb.appendLine("""  <image width="100%" height="100%" preserveAspectRatio="xMidYMid slice" href="data:image/png;base64,$b64" />""")
+                    sb.appendLine("""  <image width="100%" height="100%" preserveAspectRatio="xMidYMid slice" href="data:image/jpeg;base64,$b64" />""")
                 }.onFailure {
                     val bgHex = if (state.solidBgColorLong != null) colorToHex(state.solidBgColorLong) else "#000000"
                     sb.appendLine("""  <rect width="100%" height="100%" fill="$bgHex" />""")
@@ -155,6 +155,35 @@ object AtharSvgExporter {
             val safeId = sanitizeId(layer.id)
             val hasFilter = layer.shadowRadius > 0f || layer.outerGlowRadius > 0f
             val filterAttr = if (hasFilter) """ filter="url(#shadow_$safeId)"""" else ""
+            if (layer.isImageOverlay && context != null) {
+                val uriStr = layer.imageOverlayUri
+                if (!uriStr.isNullOrBlank()) {
+                    runCatching {
+                        val bmp = app.xrtm8.athar.core.AtharImageProcessor.decodeSampledBitmap(
+                            context, android.net.Uri.parse(uriStr), 1024, 1024
+                        ) ?: return@runCatching
+                        val maxBaseDim = width * 0.55f
+                        val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
+                        val drawW = if (aspect >= 1f) maxBaseDim else maxBaseDim * aspect
+                        val drawH = if (aspect >= 1f) maxBaseDim / aspect else maxBaseDim
+                        val baos = java.io.ByteArrayOutputStream()
+                        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 95, baos)
+                        val b64 = android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP)
+                        val cx = (width * 0.5f) + (layer.normOffsetX * width)
+                        val cy = (height * 0.5f) + (layer.normOffsetY * height)
+                        val rx = fmt(layer.imageOverlayCornerRadius * density)
+                        sb.appendLine("""  <g transform="translate(${fmt(cx)}, ${fmt(cy)}) rotate(${fmt(layer.rotationAngle)}) scale(${fmt(layer.scaleFactor)})" opacity="${fmt(layer.textOpacity)}"$filterAttr$blendStyleAttr>""")
+                        if (layer.imageOverlayCornerRadius > 0.5f) {
+                            sb.appendLine("""    <clipPath id="clip_$safeId"><rect x="${fmt(-drawW / 2f)}" y="${fmt(-drawH / 2f)}" width="${fmt(drawW)}" height="${fmt(drawH)}" rx="$rx" ry="$rx" /></clipPath>""")
+                            sb.appendLine("""    <image x="${fmt(-drawW / 2f)}" y="${fmt(-drawH / 2f)}" width="${fmt(drawW)}" height="${fmt(drawH)}" clip-path="url(#clip_$safeId)" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,$b64" />""")
+                        } else {
+                            sb.appendLine("""    <image x="${fmt(-drawW / 2f)}" y="${fmt(-drawH / 2f)}" width="${fmt(drawW)}" height="${fmt(drawH)}" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,$b64" />""")
+                        }
+                        sb.appendLine("  </g>")
+                    }
+                }
+                continue
+            }
             if (layer.shapeConfig.isShape) {
                 val cx = (width * 0.5f) + (layer.normOffsetX * width)
                 val cy = (height * 0.5f) + (layer.normOffsetY * height)

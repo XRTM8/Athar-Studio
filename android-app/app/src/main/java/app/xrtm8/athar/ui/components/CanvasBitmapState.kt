@@ -194,17 +194,22 @@ fun rememberCanvasBackgroundBitmap(
     }
 
     LaunchedEffect(
-        singleStageTexture, singleNeedsHeavy,
+        singleStageMix, singleStageTexture, singleNeedsHeavy,
         state.cinematicGlowState, state.opticalLensState, state.glitchEffectState,
         activePresetForStages, state.collageState.isEnabled
     ) {
-        val base = singleStageTexture
-        if (base == null || base.isRecycled || state.collageState.isEnabled) {
+        if (state.collageState.isEnabled) {
             processedBgBitmap = null
             return@LaunchedEffect
         }
         if (!singleNeedsHeavy) {
-            processedBgBitmap = base
+            val plainBase = singleStageMix
+            processedBgBitmap = if (plainBase != null && !plainBase.isRecycled) plainBase else null
+            return@LaunchedEffect
+        }
+        val base = singleStageTexture
+        if (base == null || base.isRecycled) {
+            processedBgBitmap = null
             return@LaunchedEffect
         }
         if (!AtharPipelineStages.hasPostStage(state)) {

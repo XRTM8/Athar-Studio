@@ -92,7 +92,22 @@ object AtharSessionRecovery {
                 }
                 if (validCellUri == cell.imageUri) cell else cell.copy(imageUri = validCellUri)
             }
+            val validatedLayers = rawState.layers.map { layer ->
+                val rawOverlay = layer.imageOverlayUri
+                if (rawOverlay.isNullOrBlank()) {
+                    layer
+                } else {
+                    val parsed = runCatching { Uri.parse(rawOverlay) }.getOrNull()
+                    val isValid = when {
+                        parsed == null -> false
+                        parsed.scheme == "file" -> AtharMediaStaging.isInternalPersistentUri(context, parsed) && parsed.path?.let { File(it).exists() } == true
+                        else -> true
+                    }
+                    if (isValid) layer else layer.copy(imageOverlayUri = null)
+                }
+            }
             val state = rawState.copy(
+                layers = validatedLayers,
                 maskState = rawState.maskState.copy(customMaskUri = validatedMaskUri),
                 collageState = rawState.collageState.copy(cells = validatedCells)
             )
@@ -138,6 +153,13 @@ object AtharSessionRecovery {
                     val uri = cellObj?.optString("uri", "")?.takeIf { it.isNotBlank() }
                         ?: cellObj?.optString("image_uri", "")
                     addUriString(uri)
+                }
+            }
+            val layers = canvas.optJSONArray("layers")
+            if (layers != null) {
+                for (i in 0 until layers.length()) {
+                    val layerObj = layers.optJSONObject(i)
+                    addUriString(layerObj?.optString("image_overlay_uri", ""))
                 }
             }
         }

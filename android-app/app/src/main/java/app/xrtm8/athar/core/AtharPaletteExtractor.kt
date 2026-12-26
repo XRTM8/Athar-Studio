@@ -19,6 +19,15 @@ object AtharPaletteExtractor {
     )
 
     fun extractPalette(source: Bitmap): ExtractedPalette {
+        if (source.isRecycled || source.width <= 0 || source.height <= 0) {
+            return ExtractedPalette(
+                dominantLong = 0xFF1A1A1AL,
+                accentLong = 0xFFE5C07BL,
+                highlightLong = 0xFFFFFFFFL,
+                shadowLong = 0xFF000000L,
+                glassLong = 0xFF14161CL
+            )
+        }
         val w = 64
         val h = 64
         val small = Bitmap.createScaledBitmap(source, w, h, false)

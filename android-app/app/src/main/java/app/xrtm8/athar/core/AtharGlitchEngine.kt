@@ -108,8 +108,8 @@ object AtharGlitchEngine {
         sliceOffsets: IntArray,
         state: GlitchEffectState
     ) {
-        val rgbSplitOffset = if (state.rgbSplit > 0.5f) {
-            ((state.rgbSplit / 100f) * (w * 0.045f)).toInt().coerceIn(1, w / 4)
+        val rgbSplitOffset = if (state.rgbSplit > 0.5f && w >= 4) {
+            ((state.rgbSplit / 100f) * (w * 0.045f)).toInt().coerceIn(1, (w / 4).coerceAtLeast(1))
         } else {
             0
         }

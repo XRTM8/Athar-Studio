@@ -40,6 +40,10 @@ object AtharDetailEnhancerEngine {
         val tempBuf = IntArray(w * maxSrcRows)
         val blurBuf = IntArray(w * maxSrcRows)
 
+        val isSelfInPlace = (target === source)
+        val prevOverlapBuf = if (isSelfInPlace) IntArray(w * radius) else null
+        var prevOverlapRows = 0
+
         var yStart = 0
         while (yStart < h) {
             val rows = min(STRIP_ROWS, h - yStart)
@@ -48,6 +52,19 @@ object AtharDetailEnhancerEngine {
             val srcRows = srcBottom - srcTop
 
             source.getPixels(stripPixels, 0, w, 0, srcTop, w, srcRows)
+            if (isSelfInPlace && prevOverlapBuf != null && prevOverlapRows > 0) {
+                System.arraycopy(prevOverlapBuf, 0, stripPixels, 0, prevOverlapRows * w)
+            }
+            if (isSelfInPlace && prevOverlapBuf != null && yStart + rows < h) {
+                val saveRows = min(radius, rows)
+                val outOffsetRows = yStart - srcTop
+                val saveStartRow = outOffsetRows + rows - saveRows
+                System.arraycopy(stripPixels, saveStartRow * w, prevOverlapBuf, 0, saveRows * w)
+                prevOverlapRows = saveRows
+            } else {
+                prevOverlapRows = 0
+            }
+
             applyToBufferInternal(stripPixels, tempBuf, blurBuf, w, srcRows, state, radius)
 
             val outOffsetRows = yStart - srcTop

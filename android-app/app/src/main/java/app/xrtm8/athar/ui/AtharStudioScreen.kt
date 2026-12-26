@@ -57,7 +57,6 @@ fun AtharStudioScreen(
     val projectsList by viewModel.projectsList.collectAsState()
     val exportMessage by viewModel.exportMessage.collectAsState()
     val customFonts by viewModel.customFonts.collectAsState()
-    val hasCopiedStyle by viewModel.hasCopiedStyle.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var isPanelExpanded by remember { mutableStateOf(false) }

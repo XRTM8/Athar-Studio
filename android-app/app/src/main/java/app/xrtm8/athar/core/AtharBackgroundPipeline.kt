@@ -276,12 +276,6 @@ object AtharBackgroundPipeline {
             current = adjusted
         }
 
-        if (state.detailEnhancerState.isEnabled) {
-            val enhanced = AtharDetailEnhancerEngine.processBitmap(current, state.detailEnhancerState, inPlace = true)
-            if (enhanced !== current && !current.isRecycled) current.recycle()
-            current = enhanced
-        }
-
         val colorFilter = buildCompositeColorFilter(state, includeFilmMatrix = false)
         if (colorFilter != null) {
             val filtered = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -290,6 +284,12 @@ object AtharBackgroundPipeline {
             c.drawBitmap(current, 0f, 0f, p)
             if (!current.isRecycled) current.recycle()
             current = filtered
+        }
+
+        if (state.detailEnhancerState.isEnabled) {
+            val enhanced = AtharDetailEnhancerEngine.processBitmap(current, state.detailEnhancerState, inPlace = true)
+            if (enhanced !== current && !current.isRecycled) current.recycle()
+            current = enhanced
         }
 
         if (state.filmGrainState.isEnabled) {

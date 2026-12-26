@@ -36,18 +36,7 @@ object AtharMaskRenderer {
         }
     }
     private val blurredBitmapCache by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        object : LruCache<String, Pair<java.lang.ref.WeakReference<Bitmap>, Bitmap>>(2) {
-            override fun entryRemoved(
-                evicted: Boolean,
-                key: String,
-                oldValue: Pair<java.lang.ref.WeakReference<Bitmap>, Bitmap>,
-                newValue: Pair<java.lang.ref.WeakReference<Bitmap>, Bitmap>?
-            ) {
-                if (evicted && oldValue.second !== oldValue.first.get() && !oldValue.second.isRecycled) {
-                    oldValue.second.recycle()
-                }
-            }
-        }
+        LruCache<String, Pair<java.lang.ref.WeakReference<Bitmap>, Bitmap>>(2)
     }
 
     /**

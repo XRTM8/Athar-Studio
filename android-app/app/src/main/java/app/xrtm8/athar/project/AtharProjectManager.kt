@@ -137,7 +137,7 @@ object AtharProjectManager {
         }
         thumbBitmap.recycle()
 
-        val hasVisibleOverlay = state.layers.any { it.isVisible && (it.displayText.isNotBlank() || it.shapeConfig.isShape) }
+        val hasVisibleOverlay = state.layers.any { it.isVisible && (it.displayText.isNotBlank() || it.shapeConfig.isShape || it.isImageOverlay) }
         val overlayBytes: ByteArray? = if (hasVisibleOverlay) {
             runCatching {
                 val overlayBmp = app.xrtm8.athar.export.AtharExportManager.renderDesign(
@@ -238,6 +238,11 @@ object AtharProjectManager {
                 }
                 state.collageState.cells.forEachIndexed { index, cell ->
                     cell.imageUri?.let { writePhoto("collage/$index", it, "تعذرت قراءة صورة الكولاج") }
+                }
+                state.layers.forEachIndexed { index, layer ->
+                    layer.imageOverlayUri?.takeIf { it.isNotBlank() }?.let { overlayUriStr ->
+                        writePhoto("overlays/$index", Uri.parse(overlayUriStr), "تعذرت قراءة صورة الطبقة")
+                    }
                 }
                 bundledFonts.forEach { (entryName, fontFile) ->
                     if (fontFile.exists() && fontFile.canRead()) {
@@ -452,7 +457,12 @@ object AtharProjectManager {
                         val manifestOut = ByteArrayOutputStream()
                         copyStreamBounded(archive, manifestOut, MAX_MANIFEST_BYTES, remainingTotal)
                         manifest = JSONObject(manifestOut.toString(Charsets.UTF_8.name()))
-                    } else if (name == BACKGROUND_ENTRY_NAME || name == MASK_ENTRY_NAME || name.matches(Regex("collage/[0-9]+"))) {
+                    } else if (
+                        name == BACKGROUND_ENTRY_NAME ||
+                        name == MASK_ENTRY_NAME ||
+                        name.matches(Regex("collage/[0-9]+")) ||
+                        name.matches(Regex("overlays/[0-9]+"))
+                    ) {
                         require(name !in photos) { "صورة مكررة في المشروع" }
                         val photo = File.createTempFile("photo-", ".img", sessionDir)
                         photos[name] = photo
@@ -533,7 +543,14 @@ object AtharProjectManager {
         val layersArr = canvas.optJSONArray("layers")
         if (layersArr != null) {
             for (index in 0 until layersArr.length()) {
-                layersArr.optJSONObject(index)?.let { remapLayerAndSpans(it) }
+                val layerObj = layersArr.optJSONObject(index) ?: continue
+                remapLayerAndSpans(layerObj)
+                val extractedOverlay = extractedPhotoUris["overlays/$index"]
+                if (extractedOverlay != null) {
+                    layerObj.put("image_overlay_uri", extractedOverlay)
+                } else if (layerObj.has("image_overlay_uri")) {
+                    layerObj.remove("image_overlay_uri")
+                }
             }
         }
         val cells = canvas.optJSONArray("collage_cells")

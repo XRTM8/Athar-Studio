@@ -30,7 +30,7 @@ object CanvasHitTester {
         // Search top-to-bottom in visual z-order
         for (layer in state.layers.asReversed()) {
             if (!layer.isVisible) continue
-            if (!layer.shapeConfig.isShape && layer.displayText.isEmpty()) continue
+            if (!layer.shapeConfig.isShape && !layer.isImageOverlay && layer.displayText.isEmpty()) continue
 
             val cx = canvasW / 2f + (layer.normOffsetX * canvasW)
             val cy = canvasH / 2f + (layer.normOffsetY * canvasH)
@@ -40,7 +40,16 @@ object CanvasHitTester {
             val rightBound: Float
             val topBound: Float
             val bottomBound: Float
-            if (layer.shapeConfig.isShape) {
+            if (layer.isImageOverlay) {
+                val maxBaseDim = canvasW * 0.55f
+                val aspect = resolveOverlayAspect(context, layer.imageOverlayUri)
+                val drawW = if (aspect >= 1f) maxBaseDim else maxBaseDim * aspect
+                val drawH = if (aspect >= 1f) maxBaseDim / aspect else maxBaseDim
+                val hw = (drawW / 2f) * scale + pad
+                val hh = (drawH / 2f) * scale + pad
+                leftBound = -hw; rightBound = hw
+                topBound = -hh; bottomBound = hh
+            } else if (layer.shapeConfig.isShape) {
                 val geom = app.xrtm8.athar.core.ShapeGeometryResolver.resolve(
                     sc = layer.shapeConfig,
                     canvasWidth = canvasW,
@@ -105,6 +114,20 @@ object CanvasHitTester {
             }
         }
         return null
+    }
+
+    private fun resolveOverlayAspect(context: Context, uriStr: String?): Float {
+        if (uriStr.isNullOrBlank()) return 1f
+        return runCatching {
+            val uri = android.net.Uri.parse(uriStr)
+            val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                android.graphics.BitmapFactory.decodeStream(stream, null, opts)
+            }
+            if (opts.outWidth > 0 && opts.outHeight > 0) {
+                (opts.outWidth.toFloat() / opts.outHeight.toFloat()).coerceIn(0.25f, 4.0f)
+            } else 1f
+        }.getOrDefault(1f)
     }
 
     /**

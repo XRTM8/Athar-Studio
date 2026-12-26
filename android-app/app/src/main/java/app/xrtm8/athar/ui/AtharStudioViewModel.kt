@@ -533,6 +533,7 @@ class AtharStudioViewModel : ViewModel() {
             viewModelScope.launch {
                 val persisted = app.xrtm8.athar.project.AtharMediaStaging.persistUriIfNeeded(context, uri)
                 if (persisted != uri) {
+                    history.replaceUriAcrossHistory(uri, persisted)
                     history.updateState(markDirty = false) { st ->
                         if (st.backgroundImageUri == uri) st.copy(backgroundImageUri = persisted) else st
                     }
@@ -640,6 +641,7 @@ class AtharStudioViewModel : ViewModel() {
             viewModelScope.launch {
                 val persisted = app.xrtm8.athar.project.AtharMediaStaging.persistUriIfNeeded(context, uri)
                 if (persisted != uri) {
+                    history.replaceUriAcrossHistory(uri, persisted)
                     history.updateState(markDirty = false) { st ->
                         if (st.maskState.customMaskUri == rawStr) {
                             st.copy(maskState = st.maskState.copy(customMaskUri = persisted.toString()))
@@ -698,6 +700,7 @@ class AtharStudioViewModel : ViewModel() {
             viewModelScope.launch {
                 val persisted = app.xrtm8.athar.project.AtharMediaStaging.persistUriIfNeeded(context, uri)
                 if (persisted != uri) {
+                    history.replaceUriAcrossHistory(uri, persisted)
                     history.updateState(markDirty = false) { st ->
                         StudioEffectsCollageOps.updateCollageCell(st, cellId) { cell ->
                             if (cell.imageUri == uri) cell.copy(imageUri = persisted) else cell
@@ -744,6 +747,7 @@ class AtharStudioViewModel : ViewModel() {
                     app.xrtm8.athar.project.AtharMediaStaging.persistUriIfNeeded(context, uri)
                 }
                 if (mapped.any { (k, v) -> k != v }) {
+                    mapped.forEach { (k, v) -> if (k != v) history.replaceUriAcrossHistory(k, v) }
                     history.updateState(markDirty = false) { st ->
                         val updatedCells = st.collageState.cells.map { cell ->
                             val replacement = cell.imageUri?.let { mapped[it] }
@@ -823,6 +827,7 @@ class AtharStudioViewModel : ViewModel() {
             viewModelScope.launch {
                 val persisted = app.xrtm8.athar.project.AtharMediaStaging.persistUriIfNeeded(context, imageUri)
                 if (persisted != imageUri) {
+                    history.replaceUriAcrossHistory(imageUri, persisted)
                     history.updateState(markDirty = false) { st ->
                         if (st.backgroundImageUri == imageUri) st.copy(backgroundImageUri = persisted) else st
                     }
