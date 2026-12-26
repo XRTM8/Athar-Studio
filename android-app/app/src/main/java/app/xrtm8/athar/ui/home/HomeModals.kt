@@ -55,6 +55,7 @@ fun HomeModals(
     if (showSettingsDialog) {
         AtharSettingsDialog(
             updateManager = updateManager,
+            onPreferencesChanged = { viewModel.refreshPreferences(context) },
             onDismiss = {
                 viewModel.refreshPreferences(context)
                 onDismissSettings()

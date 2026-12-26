@@ -113,9 +113,21 @@ fun ImageCropDialog(
 
     val dialogBg = if (isAmoledWhite) AmoledWhite else AmoledBlack
     val primaryText = if (isAmoledWhite) DarkText else PureWhite
+    val primaryBtnBg = if (isAmoledWhite) DarkText else PureWhite
+    val primaryBtnFg = if (isAmoledWhite) PureWhite else AmoledBlack
+    val surfaceBg = if (isAmoledWhite) WhiteSurfaceElevated else GlassSurface
+    val borderCol = if (isAmoledWhite) WhiteBorder else GlassBorder
+    val strings = LocalAtharStrings.current
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(modifier = Modifier.fillMaxSize().background(dialogBg).padding(16.dp), contentAlignment = Alignment.Center) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(dialogBg)
+                .systemBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
             Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 // Header
                 Row(
@@ -123,13 +135,13 @@ fun ImageCropDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "إلغاء", tint = primaryText) }
-                    Text(text = "اقتصاص وتحديد الصورة", color = primaryText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = strings.cancel, tint = primaryText) }
+                    Text(text = strings.cropTitle, color = primaryText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     IconButton(onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         rotationAngle = (rotationAngle + 90) % 360
                     }) {
-                        Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = "تدوير", tint = BurgundyAccent)
+                        Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = strings.rotate, tint = primaryText)
                     }
                 }
 
@@ -140,19 +152,20 @@ fun ImageCropDialog(
                 ) {
                     CropAspect.values().forEach { aspect ->
                         val isSelected = (selectedAspect == aspect)
+                        val label = if (aspect == CropAspect.FREE) strings.cropFree else aspect.label
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (isSelected) BurgundyAccent else if (isAmoledWhite) WhiteSurfaceElevated else GlassSurface)
-                                .border(0.5.dp, if (isSelected) BurgundyAccent else GlassBorder, RoundedCornerShape(10.dp))
+                                .background(if (isSelected) primaryBtnBg else surfaceBg)
+                                .border(0.75.dp, if (isSelected) primaryBtnBg else borderCol, RoundedCornerShape(10.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     selectedAspect = aspect
                                     applyAspectConstraint(aspect)
                                 }
-                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
                         ) {
-                            Text(text = aspect.label, color = if (isSelected) PureWhite else primaryText, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text(text = label, color = if (isSelected) primaryBtnFg else primaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -179,10 +192,15 @@ fun ImageCropDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Action Buttons
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onSkipCrop, modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(12.dp)) {
-                        Text("استخدام الصورة كاملة", color = primaryText, fontSize = 12.sp)
+                // Action Buttons (Monochrome, safe-area inset aware)
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onSkipCrop,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(strings.useFullImage, color = primaryText, fontSize = 12.5.sp, maxLines = 1)
                     }
 
                     Button(
@@ -213,16 +231,16 @@ fun ImageCropDialog(
                             }
                         },
                         enabled = loadedBitmap != null && !isCropping,
-                        colors = ButtonDefaults.buttonColors(containerColor = BurgundyAccent),
-                        modifier = Modifier.weight(1f).height(46.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = primaryBtnBg, contentColor = primaryBtnFg),
+                        modifier = Modifier.weight(1f).height(48.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         if (isCropping) {
-                            CircularProgressIndicator(color = PureWhite, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                            CircularProgressIndicator(color = primaryBtnFg, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                         } else {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = PureWhite, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Check, contentDescription = null, tint = primaryBtnFg, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("تأكيد القص", color = PureWhite, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            Text(strings.confirmCrop, color = primaryBtnFg, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
                         }
                     }
                 }

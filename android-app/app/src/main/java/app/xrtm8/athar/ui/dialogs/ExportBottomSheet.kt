@@ -42,6 +42,8 @@ fun ExportBottomSheet(
     var shareAfterExport by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val isAmoledWhite = LocalAmoledWhite.current
+    val colors = LocalAtharColors.current
+    val strings = LocalAtharStrings.current
     val primaryTextColor = if (isAmoledWhite) DarkText else PureWhite
     val secondaryTextColor = if (isAmoledWhite) DarkTextMuted else MutedWhite
     val subtleTextColor = if (isAmoledWhite) DarkTextSubtle else SubtleGray
@@ -68,14 +70,14 @@ fun ExportBottomSheet(
                 .padding(horizontal = 22.dp, vertical = 6.dp)
                 .navigationBarsPadding()
         ) {
-            Text(text = "تصدير التصميم", color = primaryTextColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(text = strings.exportDesignTitle, color = primaryTextColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(3.dp))
-            Text(text = "اختر دقة التصدير أو احفظ كمسودة قابلة للتعديل", color = subtleTextColor, fontSize = 12.sp)
+            Text(text = strings.exportDesignSubtitle, color = subtleTextColor, fontSize = 12.sp)
 
             Spacer(modifier = Modifier.height(14.dp))
 
             // Resolution Selector
-            Text(text = "دقة التصدير:", color = secondaryTextColor, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(text = strings.exportResolution, color = secondaryTextColor, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -123,7 +125,7 @@ fun ExportBottomSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(cardBg)
-                    .border(0.5.dp, if (shareAfterExport) CherryAccent else cardBorder, RoundedCornerShape(12.dp))
+                    .border(0.5.dp, if (shareAfterExport) colors.accentInk else cardBorder, RoundedCornerShape(12.dp))
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         shareAfterExport = !shareAfterExport
@@ -133,14 +135,14 @@ fun ExportBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Share, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Share, contentDescription = null, tint = colors.accentInk, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("مشاركة مباشرة بعد الحفظ", color = primaryTextColor, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(strings.shareAfterSave, color = primaryTextColor, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
                 Switch(
                     checked = shareAfterExport,
                     onCheckedChange = { shareAfterExport = it },
-                    colors = SwitchDefaults.colors(checkedThumbColor = PureWhite, checkedTrackColor = CherryAccent)
+                    colors = SwitchDefaults.colors(checkedThumbColor = colors.onAccent, checkedTrackColor = colors.accentFill)
                 )
             }
 
@@ -169,13 +171,13 @@ fun ExportBottomSheet(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = if (state.isTransparentBg) "تصدير شفاف (PNG)" else "تصدير التصميم (${selectedResolution.width}px)",
+                                text = if (state.isTransparentBg) strings.exportTransparentPng else "${strings.exportFullDesign} (${selectedResolution.width}px)",
                                 color = primaryBtnFg,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.5.sp
                             )
                             Text(
-                                text = "بالأبعاد الكاملة مع جميع التعديلات والظلال",
+                                text = strings.exportFullSubtitle,
                                 color = primaryBtnFg.copy(alpha = 0.72f),
                                 fontSize = 10.5.sp
                             )
@@ -204,11 +206,11 @@ fun ExportBottomSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, tint = colors.accentInk, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
-                            Text(text = "ملصق شفاف مقصوص (Sticker PNG)", color = primaryTextColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text(text = "مفرغ بدون خلفية ومقصوص بدقة حول الخط", color = subtleTextColor, fontSize = 10.sp)
+                            Text(text = strings.exportStickerTitle, color = primaryTextColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(text = strings.exportStickerSubtitle, color = subtleTextColor, fontSize = 10.sp)
                         }
                     }
                 }
@@ -234,11 +236,11 @@ fun ExportBottomSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = colors.accentInk, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
-                            Text(text = "ملف PDF للطباعة", color = primaryTextColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text(text = "مستند جاهز للطباعة بدقة 1080p ونصوص حادة", color = subtleTextColor, fontSize = 10.sp)
+                            Text(text = strings.exportPdfTitle, color = primaryTextColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(text = strings.exportPdfSubtitle, color = subtleTextColor, fontSize = 10.sp)
                         }
                     }
                 }
@@ -264,11 +266,11 @@ fun ExportBottomSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Polyline, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Polyline, contentDescription = null, tint = colors.accentInk, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
-                            Text(text = "تصدير النصوص متجهياً (SVG)", color = primaryTextColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text(text = "نصوص وتدرجات وصور متوافقة مع Figma و Illustrator", color = subtleTextColor, fontSize = 10.sp)
+                            Text(text = strings.exportSvgTitle, color = primaryTextColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(text = strings.exportSvgSubtitle, color = subtleTextColor, fontSize = 10.sp)
                         }
                     }
                 }
@@ -289,9 +291,9 @@ fun ExportBottomSheet(
                 modifier = Modifier.fillMaxWidth().height(46.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Save, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Save, contentDescription = null, tint = colors.accentInk, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "حفظ كمسودة في التطبيق", color = primaryTextColor, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                    Text(text = strings.saveAsDraft, color = primaryTextColor, fontWeight = FontWeight.Medium, fontSize = 13.sp)
                 }
             }
 
@@ -310,9 +312,9 @@ fun ExportBottomSheet(
                 modifier = Modifier.fillMaxWidth().height(46.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.FolderZip, contentDescription = null, tint = CherryAccent, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.FolderZip, contentDescription = null, tint = colors.accentInk, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "مشاركة ملف المشروع (.athar)", color = CherryAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(text = strings.shareAtharFile, color = colors.accentInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
 
@@ -327,13 +329,13 @@ fun ExportBottomSheet(
                 enabled = !isExporting,
                 colors = ButtonDefaults.buttonColors(containerColor = cardBg),
                 shape = RoundedCornerShape(14.dp),
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, CherryAccent.copy(alpha = 0.45f)),
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, cardBorder),
                 modifier = Modifier.fillMaxWidth().height(46.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Movie, contentDescription = "إرسال إلى أثر موشن", tint = CherryAccent, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Movie, contentDescription = strings.sendToAtharMotion, tint = colors.accentInk, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "إرسال إلى أثر موشن (دمج مع فيديو)", color = primaryTextColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(text = strings.sendToAtharMotion, color = primaryTextColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }
             }
 

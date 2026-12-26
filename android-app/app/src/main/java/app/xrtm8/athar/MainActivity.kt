@@ -177,9 +177,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val atharStrings = remember(appPrefs.appLanguage) {
+                app.xrtm8.athar.ui.theme.AtharStrings.forCode(appPrefs.appLanguage)
+            }
             AtharTheme(isAmoledWhite = isAmoledWhite) {
                 CompositionLocalProvider(
-                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalLayoutDirection provides LayoutDirection.Ltr,
+                    app.xrtm8.athar.ui.theme.LocalAtharStrings provides atharStrings,
                     LocalHapticFeedback provides activeHaptic
                 ) {
                     Surface(

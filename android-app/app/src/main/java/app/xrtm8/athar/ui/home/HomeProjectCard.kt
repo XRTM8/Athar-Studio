@@ -79,6 +79,7 @@ fun HomeProjectCard(
                     Image(
                         bitmap = bmp.asImageBitmap(),
                         contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {

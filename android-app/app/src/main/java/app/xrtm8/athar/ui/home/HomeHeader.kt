@@ -32,6 +32,7 @@ fun HomeHeader(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAtharStrings.current
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -39,13 +40,13 @@ fun HomeHeader(
     ) {
         Column {
             Text(
-                text = "أثر",
+                text = strings.appName,
                 color = primaryTextColor,
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "استوديو تصميم وتعديل الصور",
+                text = strings.appSubtitle,
                 color = secondaryTextColor,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Normal
@@ -67,7 +68,7 @@ fun HomeHeader(
             ) {
                 Icon(
                     imageVector = Icons.Default.Settings,
-                    contentDescription = "الإعدادات",
+                    contentDescription = strings.settings,
                     tint = if (isAmoledWhite) DarkText else PureWhite,
                     modifier = Modifier.size(20.dp)
                 )
@@ -84,7 +85,7 @@ fun HomeHeader(
             ) {
                 Icon(
                     imageVector = if (isAmoledWhite) Icons.Default.DarkMode else Icons.Default.LightMode,
-                    contentDescription = "تبديل الثيم",
+                    contentDescription = if (isAmoledWhite) strings.darkMode else strings.lightMode,
                     tint = if (isAmoledWhite) DarkText else PureWhite,
                     modifier = Modifier.size(20.dp)
                 )

@@ -51,6 +51,7 @@ fun TopStudioBar(
 ) {
     val haptic = LocalHapticFeedback.current
     val colors = LocalAtharColors.current
+    val strings = LocalAtharStrings.current
     var showOverflowMenu by remember { mutableStateOf(false) }
 
     val ctaContainer = if (colors.isLight) DarkText else PureWhite
@@ -67,7 +68,7 @@ fun TopStudioBar(
         if (onBackToHome != null) {
             TopBarIconButton(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "العودة للرئيسية",
+                contentDescription = strings.backToHome,
                 tint = colors.textPrimary,
                 bg = colors.surface,
                 border = colors.border,
@@ -95,7 +96,7 @@ fun TopStudioBar(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Undo,
-                    contentDescription = "تراجع",
+                    contentDescription = strings.undo,
                     tint = if (canUndo) colors.textPrimary else colors.textMuted.copy(alpha = 0.35f),
                     modifier = Modifier.size(18.dp)
                 )
@@ -113,7 +114,7 @@ fun TopStudioBar(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Redo,
-                    contentDescription = "إعادة",
+                    contentDescription = strings.redo,
                     tint = if (canRedo) colors.textPrimary else colors.textMuted.copy(alpha = 0.35f),
                     modifier = Modifier.size(18.dp)
                 )
@@ -143,7 +144,7 @@ fun TopStudioBar(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Layers,
-                        contentDescription = "الطبقات",
+                        contentDescription = strings.layers,
                         tint = colors.textPrimary,
                         modifier = Modifier.size(17.dp)
                     )
@@ -161,7 +162,7 @@ fun TopStudioBar(
         Box {
             TopBarIconButton(
                 icon = Icons.Default.MoreVert,
-                contentDescription = "المزيد",
+                contentDescription = strings.more,
                 tint = if (showGrid || isLocked) colors.accentInk else colors.textPrimary,
                 bg = colors.surface,
                 border = if (showGrid || isLocked) colors.borderActive else colors.border,
@@ -180,24 +181,24 @@ fun TopStudioBar(
             ) {
                 if (onSaveProject != null) {
                     DropdownMenuItem(
-                        text = { Text("حفظ المشروع", color = colors.textPrimary, fontSize = 13.sp) },
+                        text = { Text(strings.saveProject, color = colors.textPrimary, fontSize = 13.sp) },
                         leadingIcon = { Icon(Icons.Default.Save, null, tint = colors.accentInk, modifier = Modifier.size(18.dp)) },
                         onClick = { showOverflowMenu = false; onSaveProject() }
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text("مشاريعي", color = colors.textPrimary, fontSize = 13.sp) },
+                    text = { Text(strings.myProjects, color = colors.textPrimary, fontSize = 13.sp) },
                     leadingIcon = { Icon(Icons.Default.FolderOpen, null, tint = colors.textSecondary, modifier = Modifier.size(18.dp)) },
                     onClick = { showOverflowMenu = false; onOpenProjects() }
                 )
                 HorizontalDivider(color = colors.border, thickness = 0.5.dp)
                 DropdownMenuItem(
-                    text = { Text("معاينة كاملة", color = colors.textPrimary, fontSize = 13.sp) },
+                    text = { Text(strings.fullPreview, color = colors.textPrimary, fontSize = 13.sp) },
                     leadingIcon = { Icon(Icons.Default.Fullscreen, null, tint = colors.textSecondary, modifier = Modifier.size(18.dp)) },
                     onClick = { showOverflowMenu = false; onTogglePreview() }
                 )
                 DropdownMenuItem(
-                    text = { Text(if (showGrid) "إخفاء الشبكة" else "إظهار الشبكة", color = colors.textPrimary, fontSize = 13.sp) },
+                    text = { Text(if (showGrid) strings.hideGrid else strings.showGrid, color = colors.textPrimary, fontSize = 13.sp) },
                     leadingIcon = {
                         Icon(
                             if (showGrid) Icons.Default.GridOn else Icons.Default.GridOff,
@@ -209,7 +210,7 @@ fun TopStudioBar(
                     onClick = { showOverflowMenu = false; onToggleGrid() }
                 )
                 DropdownMenuItem(
-                    text = { Text(if (isLocked) "فتح قفل الطبقة" else "قفل الطبقة", color = colors.textPrimary, fontSize = 13.sp) },
+                    text = { Text(if (isLocked) strings.unlockLayer else strings.lockLayer, color = colors.textPrimary, fontSize = 13.sp) },
                     leadingIcon = {
                         Icon(
                             if (isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
@@ -221,14 +222,14 @@ fun TopStudioBar(
                     onClick = { showOverflowMenu = false; onToggleLock() }
                 )
                 DropdownMenuItem(
-                    text = { Text("توسيط العنصر", color = colors.textPrimary, fontSize = 13.sp) },
+                    text = { Text(strings.centerElement, color = colors.textPrimary, fontSize = 13.sp) },
                     leadingIcon = { Icon(Icons.Default.FilterCenterFocus, null, tint = colors.textSecondary, modifier = Modifier.size(18.dp)) },
                     onClick = { showOverflowMenu = false; onResetTransform() }
                 )
                 if (onToggleTheme != null) {
                     HorizontalDivider(color = colors.border, thickness = 0.5.dp)
                     DropdownMenuItem(
-                        text = { Text(if (colors.isLight) "الوضع الداكن" else "الوضع الفاتح", color = colors.textPrimary, fontSize = 13.sp) },
+                        text = { Text(if (colors.isLight) strings.darkMode else strings.lightMode, color = colors.textPrimary, fontSize = 13.sp) },
                         leadingIcon = {
                             Icon(
                                 if (colors.isLight) Icons.Default.DarkMode else Icons.Default.LightMode,
@@ -256,7 +257,7 @@ fun TopStudioBar(
         ) {
             Icon(Icons.Default.IosShare, contentDescription = null, tint = ctaContent, modifier = Modifier.size(15.dp))
             Spacer(modifier = Modifier.width(5.dp))
-            Text(text = "تصدير", color = ctaContent, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(text = strings.export, color = ctaContent, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

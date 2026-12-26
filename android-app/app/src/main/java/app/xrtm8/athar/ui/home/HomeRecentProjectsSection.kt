@@ -27,6 +27,7 @@ fun LazyListScope.homeRecentProjectsSection(
     primaryTextColor: Color,
     secondaryTextColor: Color,
     subtleTextColor: Color,
+    strings: app.xrtm8.athar.ui.theme.AtharStrings = app.xrtm8.athar.ui.theme.AtharStrings.Arabic,
     onProjectClick: (AtharProjectMeta) -> Unit,
     onProjectShare: (AtharProjectMeta) -> Unit,
     onProjectRename: (AtharProjectMeta) -> Unit,
@@ -40,14 +41,14 @@ fun LazyListScope.homeRecentProjectsSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "المشاريع الأخيرة",
+                text = strings.recentProjects,
                 color = primaryTextColor,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
             )
             if (projectsList.isNotEmpty()) {
                 Text(
-                    text = "${projectsList.size} مشروع",
+                    text = strings.projectCountLabel(projectsList.size),
                     color = secondaryTextColor,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
@@ -77,14 +78,14 @@ fun LazyListScope.homeRecentProjectsSection(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "لا توجد مشاريع سابقة محفوظة",
+                        text = strings.noProjectsTitle,
                         color = secondaryTextColor,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "أي تصميم تقوم بحفظه كمسودة سيظهر هنا لتعديله في أي وقت",
+                        text = strings.noProjectsSubtitle,
                         color = subtleTextColor,
                         fontSize = 11.5.sp,
                         textAlign = TextAlign.Center

@@ -219,8 +219,8 @@ fun ImageCropCanvas(
                 drawRect(Color.Black.copy(alpha = 0.65f), topLeft = Offset(0f, ct), size = Size(cl, cb - ct))
                 drawRect(Color.Black.copy(alpha = 0.65f), topLeft = Offset(cr, ct), size = Size(size.width - cr, cb - ct))
 
-                // 3. Crop outline & Rule-of-Thirds Grid
-                drawRect(BurgundyAccent, topLeft = Offset(cl, ct), size = Size(cr - cl, cb - ct), style = Stroke(width = 1.5.dp.toPx()))
+                // 3. Crop outline & Rule-of-Thirds Grid (crisp monochrome)
+                drawRect(Color.White.copy(alpha = 0.85f), topLeft = Offset(cl, ct), size = Size(cr - cl, cb - ct), style = Stroke(width = 1.25.dp.toPx()))
                 val thirdW = (cr - cl) / 3f
                 val thirdH = (cb - ct) / 3f
                 drawLine(Color.White.copy(alpha = 0.35f), Offset(cl + thirdW, ct), Offset(cl + thirdW, cb), strokeWidth = 1f)
@@ -245,7 +245,7 @@ fun ImageCropCanvas(
                 }
             }
         } else {
-            CircularProgressIndicator(color = BurgundyAccent)
+            CircularProgressIndicator(color = if (isAmoledWhite) Color(0xFF111113) else PureWhite)
         }
     }
 }

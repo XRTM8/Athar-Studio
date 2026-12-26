@@ -13,7 +13,8 @@ data class AtharAppPreferences(
     val defaultQuality: Int = 95,
     val hapticEnabled: Boolean = true,
     val autoGridGuides: Boolean = false,
-    val autoSaveDrafts: Boolean = true
+    val autoSaveDrafts: Boolean = true,
+    val appLanguage: String = "ar"
 )
 
 /**
@@ -27,17 +28,20 @@ object AtharAppSettings {
     private const val KEY_HAPTIC = "haptic_enabled"
     private const val KEY_GRID = "auto_grid_guides"
     private const val KEY_AUTOSAVE = "auto_save_drafts"
+    private const val KEY_LANG = "app_language"
 
     fun load(context: Context): AtharAppPreferences {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val fmtStr = p.getString(KEY_FMT, ExportImageFormat.JPEG.name) ?: ExportImageFormat.JPEG.name
         val fmt = try { ExportImageFormat.valueOf(fmtStr) } catch (_: Exception) { ExportImageFormat.JPEG }
+        val lang = p.getString(KEY_LANG, "ar") ?: "ar"
         return AtharAppPreferences(
             defaultFormat = fmt,
             defaultQuality = p.getInt(KEY_QUALITY, 95).coerceIn(50, 100),
             hapticEnabled = p.getBoolean(KEY_HAPTIC, true),
             autoGridGuides = p.getBoolean(KEY_GRID, false),
-            autoSaveDrafts = p.getBoolean(KEY_AUTOSAVE, true)
+            autoSaveDrafts = p.getBoolean(KEY_AUTOSAVE, true),
+            appLanguage = if (lang.equals("en", ignoreCase = true)) "en" else "ar"
         )
     }
 
@@ -48,6 +52,7 @@ object AtharAppSettings {
             .putBoolean(KEY_HAPTIC, prefs.hapticEnabled)
             .putBoolean(KEY_GRID, prefs.autoGridGuides)
             .putBoolean(KEY_AUTOSAVE, prefs.autoSaveDrafts)
+            .putString(KEY_LANG, prefs.appLanguage)
             .apply()
     }
 }

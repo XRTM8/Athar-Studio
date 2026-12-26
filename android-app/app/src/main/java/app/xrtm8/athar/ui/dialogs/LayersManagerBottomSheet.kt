@@ -41,6 +41,8 @@ fun LayersManagerBottomSheet(
     onRenameLayer: (String, String) -> Unit
 ) {
     val isAmoledWhite = LocalAmoledWhite.current
+    val colors = LocalAtharColors.current
+    val strings = LocalAtharStrings.current
     val primaryText = if (isAmoledWhite) DarkText else PureWhite
     val secondaryText = if (isAmoledWhite) DarkTextMuted else MutedWhite
     val cardBg = if (isAmoledWhite) WhiteSurface else GlassSurface
@@ -73,16 +75,16 @@ fun LayersManagerBottomSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("مدير الطبقات (${state.layers.size})", color = primaryText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("${strings.layersManager} (${state.layers.size})", color = primaryText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Button(
                     onClick = onAddLayer,
-                    colors = ButtonDefaults.buttonColors(containerColor = CherryAccent),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentFill, contentColor = colors.onAccent),
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = PureWhite, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Add, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("طبقة جديدة", color = PureWhite, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Text(strings.newLayer, color = colors.onAccent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -95,12 +97,12 @@ fun LayersManagerBottomSheet(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(CherryAccent.copy(alpha = 0.14f))
-                            .border(0.75.dp, CherryAccent.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            .background(colors.accentSoft)
+                            .border(0.75.dp, colors.borderActive, RoundedCornerShape(8.dp))
                             .clickable { onAddImageLayer() }
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
-                        Text("+ صورة / شعار", color = LocalAtharColors.current.accentInk, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        Text(strings.addImageLayer, color = colors.accentInk, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 app.xrtm8.athar.model.ShapeType.entries.filter { it != app.xrtm8.athar.model.ShapeType.NONE }.forEach { st ->
@@ -112,7 +114,7 @@ fun LayersManagerBottomSheet(
                             .clickable { onAddShape?.invoke(st) }
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
-                        Text("+ ${st.labelAr}", color = CherryAccent, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                        Text("+ ${st.labelAr}", color = colors.textPrimary, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -150,14 +152,14 @@ fun LayersManagerBottomSheet(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (layer.isImageOverlay) "صورة / شعار" else if (layer.shapeConfig.isShape) layer.shapeConfig.type.labelAr else layer.rawText.ifBlank { "(طبقة فارغة)" },
+                                    text = if (layer.isImageOverlay) strings.imageLayerType else if (layer.shapeConfig.isShape) layer.shapeConfig.type.labelAr else layer.rawText.ifBlank { strings.emptyLayer },
                                     color = secondaryText,
                                     fontSize = 11.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (layer.isImageOverlay) "طبقة صورة" else if (layer.shapeConfig.isShape) "شكل هندسي" else layer.selectedFont.fontName,
+                                    text = if (layer.isImageOverlay) strings.imageLayerType else if (layer.shapeConfig.isShape) strings.shapeLayerType else layer.selectedFont.fontName,
                                     color = secondaryText.copy(alpha = 0.7f),
                                     fontSize = 9.5.sp,
                                     maxLines = 1
@@ -221,7 +223,7 @@ fun LayersManagerBottomSheet(
         AlertDialog(
             onDismissRequest = { renamingLayerId = null },
             containerColor = if (isAmoledWhite) AmoledWhite else AmoledBlack,
-            title = { Text("إعادة تسمية الطبقة", color = primaryText, fontSize = 15.sp, fontWeight = FontWeight.Bold) },
+            title = { Text(strings.renameLayerTitle, color = primaryText, fontSize = 15.sp, fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = renameInput,
@@ -230,7 +232,7 @@ fun LayersManagerBottomSheet(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = primaryText,
                         unfocusedTextColor = primaryText,
-                        focusedBorderColor = CherryAccent,
+                        focusedBorderColor = colors.accentInk,
                         unfocusedBorderColor = cardBorder
                     )
                 )
@@ -242,10 +244,10 @@ fun LayersManagerBottomSheet(
                         onRenameLayer(id, renameInput.trim())
                     }
                     renamingLayerId = null
-                }) { Text("حفظ", color = CherryAccent, fontWeight = FontWeight.Bold) }
+                }) { Text(strings.save, color = colors.accentInk, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { renamingLayerId = null }) { Text("إلغاء", color = secondaryText) }
+                TextButton(onClick = { renamingLayerId = null }) { Text(strings.cancel, color = secondaryText) }
             }
         )
     }

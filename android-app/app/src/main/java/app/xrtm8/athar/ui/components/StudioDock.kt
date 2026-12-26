@@ -52,6 +52,7 @@ fun StudioDock(
 ) {
     val haptic = LocalHapticFeedback.current
     val colors = LocalAtharColors.current
+    val strings = LocalAtharStrings.current
     val dockBg = if (colors.isLight) GlassBackgroundWhite else GlassBackground
     val dockBorder = if (colors.isLight) WhiteBorder else GlassBorder
 
@@ -67,7 +68,12 @@ fun StudioDock(
     ) {
         STUDIO_DOCK_TABS.forEach { tab ->
             val isSelected = selectedTab == tab.index && isPanelExpanded
-            val displayTitle = if (tab.index == 0 && isShapeSelected) "الشكل" else tab.title
+            val displayTitle = when (tab.index) {
+                0 -> if (isShapeSelected) strings.tabShape else strings.tabText
+                1 -> strings.tabStyle
+                2 -> strings.tabPhoto
+                else -> strings.tabPosition
+            }
             val displayIcon = if (tab.index == 0 && isShapeSelected) Icons.Default.CropSquare else tab.icon
             val showActiveDot = (tab.index == 2 && hasActivePhotoEffects) || (tab.index == 1 && hasActiveLayerEffects)
 

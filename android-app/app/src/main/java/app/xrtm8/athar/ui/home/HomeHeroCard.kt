@@ -39,6 +39,7 @@ fun HomeHeroCard(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val strings = LocalAtharStrings.current
 
     val heroBg = if (isAmoledWhite) WhiteSurface else StudioSurface
     val heroBorderColor = cardBorder
@@ -83,13 +84,13 @@ fun HomeHeroCard(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "مشروع جديد",
+                            text = strings.newProject,
                             color = primaryTextColor,
                             fontSize = 16.5.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "ابدأ لوحة فارغة بالمقاس المناسب",
+                            text = strings.newProjectSubtitle,
                             color = subtleTextColor,
                             fontSize = 11.5.sp
                         )
@@ -100,7 +101,7 @@ fun HomeHeroCard(
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = "اختر قياس التصميم:",
+                text = strings.chooseAspectRatio,
                 color = secondaryTextColor,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium
@@ -115,6 +116,17 @@ fun HomeHeroCard(
             ) {
                 CanvasAspectRatio.entries.forEach { ratio ->
                     val isSelected = selectedAspectRatio == ratio
+                    val ratioLabel = if (strings.isEnglish) {
+                        when (ratio) {
+                            CanvasAspectRatio.STORY_9_16 -> "Story 9:16"
+                            CanvasAspectRatio.SQUARE_1_1 -> "Square 1:1"
+                            CanvasAspectRatio.PORTRAIT_4_5 -> "Portrait 4:5"
+                            CanvasAspectRatio.LANDSCAPE_16_9 -> "Wide 16:9"
+                            CanvasAspectRatio.WALLPAPER_9_19_5 -> "Wallpaper"
+                            CanvasAspectRatio.PRINT_A4 -> "Print A4"
+                            CanvasAspectRatio.FREE -> "Free"
+                        }
+                    } else ratio.label
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
@@ -131,7 +143,7 @@ fun HomeHeroCard(
                             .padding(horizontal = 12.dp, vertical = 7.dp)
                     ) {
                         Text(
-                            text = ratio.label,
+                            text = ratioLabel,
                             color = if (isSelected) primaryTextColor else secondaryTextColor,
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
@@ -155,7 +167,7 @@ fun HomeHeroCard(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "بدء التصميم",
+                        text = strings.startDesign,
                         color = ctaContent,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold

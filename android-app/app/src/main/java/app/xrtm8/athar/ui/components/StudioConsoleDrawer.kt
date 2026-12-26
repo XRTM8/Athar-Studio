@@ -86,6 +86,7 @@ fun StudioConsoleDrawer(
     val haptic = LocalHapticFeedback.current
     val isAmoledWhite = LocalAmoledWhite.current
     val colors = app.xrtm8.athar.ui.theme.LocalAtharColors.current
+    val strings = app.xrtm8.athar.ui.theme.LocalAtharStrings.current
     val drawerBg = if (isAmoledWhite) GlassBackgroundWhite else colors.surface
     val drawerBorder = colors.border
     val titleColor = colors.textPrimary
@@ -134,15 +135,18 @@ fun StudioConsoleDrawer(
                             Icon(
                                 imageVector = currentTabItem.icon,
                                 contentDescription = null,
-                                tint = CherryAccent,
+                                tint = colors.textPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = when {
-                                    isImageOverlaySelected -> "خصائص الصورة"
-                                    isShapeSelected -> "خصائص الشكل"
-                                    else -> currentTabItem.title
+                                    isImageOverlaySelected -> strings.imageProperties
+                                    isShapeSelected -> strings.shapeProperties
+                                    selectedTab == 0 -> strings.tabText
+                                    selectedTab == 1 -> strings.tabStyle
+                                    selectedTab == 2 -> strings.tabPhoto
+                                    else -> strings.tabPosition
                                 },
                                 color = titleColor,
                                 fontSize = 13.5.sp,
@@ -161,7 +165,7 @@ fun StudioConsoleDrawer(
                         ) {
                             Icon(
                                 imageVector = if (isTallDrawer) Icons.Default.UnfoldLess else Icons.Default.UnfoldMore,
-                                contentDescription = if (isTallDrawer) "تصغير اللوحة" else "توسيع اللوحة",
+                                contentDescription = if (isTallDrawer) strings.collapsePanel else strings.expandPanel,
                                 tint = closeTint,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -175,7 +179,7 @@ fun StudioConsoleDrawer(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = "إغلاق",
+                                contentDescription = strings.close,
                                 tint = closeTint
                             )
                         }

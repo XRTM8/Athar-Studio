@@ -45,6 +45,7 @@ fun AtharHomeScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
+    val strings = LocalAtharStrings.current
 
     val projectsList by viewModel.projectsList.collectAsState()
     val hasRecoveryDraft by viewModel.hasRecoveryDraft.collectAsState()
@@ -73,7 +74,7 @@ fun AtharHomeScreen(
             (context as? Activity)?.finish()
         } else {
             lastBackPressTime = currentTime
-            Toast.makeText(context, "اضغط مرة أخرى للخروج من أثر", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, strings.pressBackAgain, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -159,13 +160,13 @@ fun AtharHomeScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 androidx.compose.material3.Text(
-                                    text = "توجد جلسة عمل غير محفوظة",
+                                    text = strings.recoveryTitle,
                                     color = primaryTextColor,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 androidx.compose.material3.Text(
-                                    text = "استعد آخر تعديلاتك قبل إغلاق التطبيق",
+                                    text = strings.recoverySubtitle,
                                     color = subtleTextColor,
                                     fontSize = 11.sp
                                 )
@@ -174,17 +175,17 @@ fun AtharHomeScreen(
                                 androidx.compose.material3.TextButton(
                                     onClick = { viewModel.dismissRecoveryDraft(context) }
                                 ) {
-                                    androidx.compose.material3.Text("تجاهل", color = subtleTextColor, fontSize = 11.5.sp)
+                                    androidx.compose.material3.Text(strings.dismiss, color = subtleTextColor, fontSize = 11.5.sp)
                                 }
                                 androidx.compose.material3.Button(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         viewModel.restoreRecoveryDraft(context) { onNavigateToStudio() }
                                     },
-                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = CherryAccent),
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = if (isAmoledWhite) DarkText else PureWhite),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
-                                    androidx.compose.material3.Text("استعادة", color = PureWhite, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                    androidx.compose.material3.Text(strings.restore, color = if (isAmoledWhite) PureWhite else AmoledBlack, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -271,6 +272,7 @@ fun AtharHomeScreen(
                 primaryTextColor = primaryTextColor,
                 secondaryTextColor = secondaryTextColor,
                 subtleTextColor = subtleTextColor,
+                strings = strings,
                 onProjectClick = { proj ->
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     viewModel.openProjectById(context, proj.id)

@@ -48,11 +48,13 @@ import java.util.Locale
 @Composable
 fun AtharSettingsDialog(
     updateManager: AtharUpdateManager? = null,
+    onPreferencesChanged: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val colors = LocalAtharColors.current
+    val strings = LocalAtharStrings.current
     val coroutineScope = rememberCoroutineScope()
 
     var cacheSizeBytes by remember { mutableLongStateOf(0L) }
@@ -109,7 +111,7 @@ fun AtharSettingsDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "الإعدادات",
+                    text = strings.settings,
                     color = colors.textPrimary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold
@@ -124,7 +126,7 @@ fun AtharSettingsDialog(
                 ) {
                     Icon(
                         Icons.Default.Close,
-                        contentDescription = "إغلاق",
+                        contentDescription = strings.close,
                         tint = colors.textSecondary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -138,12 +140,51 @@ fun AtharSettingsDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = 24.dp),
+                    .padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
+                // Group 0: Language
+                Column {
+                    SettingsSectionLabel(strings.language, colors.textMuted)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(groupBg)
+                            .padding(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AppLanguage.entries.forEach { lang ->
+                            val sel = AppLanguage.fromCode(appPrefs.appLanguage) == lang
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(if (sel) primaryBtnBg else segmentedBg)
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val next = appPrefs.copy(appLanguage = lang.code)
+                                        appPrefs = next
+                                        AtharAppSettings.save(context, next)
+                                        onPreferencesChanged()
+                                    }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = lang.label,
+                                    color = if (sel) primaryBtnFg else colors.textSecondary,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Group 1: Preferences
                 Column {
-                    SettingsSectionLabel("الاستوديو والتصدير", colors.textMuted)
+                    SettingsSectionLabel(strings.studioAndExport, colors.textMuted)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -154,7 +195,7 @@ fun AtharSettingsDialog(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "صيغة التصدير الافتراضية",
+                                text = strings.defaultExportFormat,
                                 color = colors.textPrimary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -197,8 +238,8 @@ fun AtharSettingsDialog(
                         HorizontalDivider(color = dividerCol, thickness = 0.5.dp)
 
                         SettingsToggleRow(
-                            title = "إظهار الشبكة تلقائياً",
-                            subtitle = "عرض خطوط المحاذاة عند بدء مشروع جديد",
+                            title = strings.autoGridTitle,
+                            subtitle = strings.autoGridSubtitle,
                             checked = appPrefs.autoGridGuides,
                             primaryBtnBg = primaryBtnBg,
                             primaryBtnFg = primaryBtnFg,
@@ -212,8 +253,8 @@ fun AtharSettingsDialog(
                         HorizontalDivider(color = dividerCol, thickness = 0.5.dp)
 
                         SettingsToggleRow(
-                            title = "الحفظ التلقائي للمسودة",
-                            subtitle = "حفظ تعديلاتك تلقائياً عند الخروج",
+                            title = strings.autoSaveTitle,
+                            subtitle = strings.autoSaveSubtitle,
                             checked = appPrefs.autoSaveDrafts,
                             primaryBtnBg = primaryBtnBg,
                             primaryBtnFg = primaryBtnFg,
@@ -228,7 +269,7 @@ fun AtharSettingsDialog(
 
                 // Group 2: Storage
                 Column {
-                    SettingsSectionLabel("التخزين", colors.textMuted)
+                    SettingsSectionLabel(strings.storage, colors.textMuted)
                     val mb = cacheSizeBytes / (1024f * 1024f)
                     Column(
                         modifier = Modifier
@@ -255,13 +296,13 @@ fun AtharSettingsDialog(
                                 )
                                 Column {
                                     Text(
-                                        text = "الذاكرة المؤقتة",
+                                        text = strings.cacheTitle,
                                         color = colors.textPrimary,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        text = "تحرير مساحة الملفات المؤقتة",
+                                        text = strings.cacheSubtitle,
                                         color = colors.textMuted,
                                         fontSize = 11.5.sp
                                     )
@@ -308,7 +349,7 @@ fun AtharSettingsDialog(
                             elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
                         ) {
                             Text(
-                                text = if (isClearingCache) "جارٍ التنظيف..." else "تنظيف الذاكرة المؤقتة",
+                                text = if (isClearingCache) strings.clearingCache else strings.clearCache,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -318,7 +359,7 @@ fun AtharSettingsDialog(
 
                 // Group 3: About, Updates & Legal
                 Column {
-                    SettingsSectionLabel("حول التطبيق", colors.textMuted)
+                    SettingsSectionLabel(strings.aboutApp, colors.textMuted)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -362,9 +403,9 @@ fun AtharSettingsDialog(
                                         val info = activeUpdateManager.checkForUpdates(showNotificationOnFound = false)
                                         foundUpdate = info
                                         updateStatusText = when {
-                                            info == null -> "تعذر الاتصال للتحقق من التحديثات"
-                                            info.hasUpdate -> "يتوفر تحديث جديد: v${info.latestVersionName}"
-                                            else -> "أنت على أحدث إصدار"
+                                            info == null -> strings.updateCheckFailed
+                                            info.hasUpdate -> if (strings.isEnglish) "New update available: v${info.latestVersionName}" else "يتوفر تحديث جديد: v${info.latestVersionName}"
+                                            else -> strings.upToDate
                                         }
                                         isCheckingUpdate = false
                                     }
@@ -379,7 +420,7 @@ fun AtharSettingsDialog(
                             ) {
                                 Icon(Icons.Default.SystemUpdate, null, tint = colors.textPrimary, modifier = Modifier.size(19.dp))
                                 Text(
-                                    text = if (isCheckingUpdate) "جارٍ التحقق..." else "البحث عن تحديث",
+                                    text = if (isCheckingUpdate) strings.checkingUpdates else strings.checkForUpdates,
                                     color = colors.textPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium
@@ -455,7 +496,7 @@ fun AtharSettingsDialog(
                                 ) {
                                     Icon(Icons.AutoMirrored.Filled.TextSnippet, null, tint = colors.textPrimary, modifier = Modifier.size(19.dp))
                                     Text(
-                                        text = "تراخيص الخطوط (OFL 1.1)",
+                                        text = strings.fontLicenses,
                                         color = colors.textPrimary,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Medium,
@@ -471,7 +512,7 @@ fun AtharSettingsDialog(
                             }
                             AnimatedVisibility(visible = showLicenses) {
                                 Text(
-                                    text = "كافة الخطوط المضمنة في أثر مرخصة برخصة SIL Open Font License 1.1 ومتاحة للاستخدام الشخصي والتجاري. أما الخطوط المستوردة يدوياً فتخضع لترخيص ملفاتها من قِبل المستخدم.",
+                                    text = strings.fontLicensesBody,
                                     color = colors.textSecondary,
                                     fontSize = 12.sp,
                                     lineHeight = 18.sp,
@@ -487,10 +528,10 @@ fun AtharSettingsDialog(
                     onClick = {
                         val sendIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "تطبيق أثر لتصميم الصور والخطوط")
-                            putExtra(Intent.EXTRA_TEXT, "تطبيق أثر لتصميم وتعديل الصور\n${AtharUpdateManager.REPO_URL}")
+                            putExtra(Intent.EXTRA_SUBJECT, "Athar Studio")
+                            putExtra(Intent.EXTRA_TEXT, "Athar Studio — Typography & Photo Design\n${AtharUpdateManager.REPO_URL}")
                         }
-                        context.startActivity(Intent.createChooser(sendIntent, "مشاركة التطبيق"))
+                        context.startActivity(Intent.createChooser(sendIntent, strings.shareApp))
                     },
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(14.dp),
@@ -502,7 +543,7 @@ fun AtharSettingsDialog(
                 ) {
                     Icon(Icons.Default.IosShare, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("مشاركة التطبيق", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(strings.shareApp, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

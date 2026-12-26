@@ -29,21 +29,25 @@ fun HomeActionCards(
     onImportProjectClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = app.xrtm8.athar.ui.theme.LocalAtharStrings.current
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Design on Photo Card
         Box(
             modifier = Modifier
                 .weight(1f)
+                .fillMaxHeight()
                 .clip(RoundedCornerShape(16.dp))
                 .background(cardBackground)
                 .border(0.5.dp, cardBorder, RoundedCornerShape(16.dp))
                 .clickable(onClick = onDesignOnPhotoClick)
                 .padding(14.dp)
         ) {
-            Column {
+            Column(verticalArrangement = Arrangement.SpaceBetween) {
                 Icon(
                     imageVector = Icons.Default.AddPhotoAlternate,
                     contentDescription = null,
@@ -52,16 +56,18 @@ fun HomeActionCards(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "تصميم على صورة",
+                    text = strings.designOnPhoto,
                     color = primaryTextColor,
                     fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "اختر صورة من المعرض وتنسيق ألوانها",
+                    text = strings.designOnPhotoSubtitle,
                     color = subtleTextColor,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
                     maxLines = 2
                 )
             }
@@ -71,13 +77,14 @@ fun HomeActionCards(
         Box(
             modifier = Modifier
                 .weight(1f)
+                .fillMaxHeight()
                 .clip(RoundedCornerShape(16.dp))
                 .background(cardBackground)
                 .border(0.5.dp, cardBorder, RoundedCornerShape(16.dp))
                 .clickable(onClick = onImportProjectClick)
                 .padding(14.dp)
         ) {
-            Column {
+            Column(verticalArrangement = Arrangement.SpaceBetween) {
                 Icon(
                     imageVector = Icons.Default.FolderZip,
                     contentDescription = null,
@@ -86,16 +93,18 @@ fun HomeActionCards(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "استيراد مشروع",
+                    text = strings.importProject,
                     color = primaryTextColor,
                     fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "فتح ملف \u202A.athar\u202C بكافة طبقاته",
+                    text = strings.importProjectSubtitle,
                     color = subtleTextColor,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
                     maxLines = 2
                 )
             }

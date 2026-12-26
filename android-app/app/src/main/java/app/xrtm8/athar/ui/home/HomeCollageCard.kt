@@ -39,14 +39,25 @@ fun HomeCollageCard(
     onStartCollage: (CollageLayoutType) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val quickLayouts = remember {
-        listOf(
-            CollageLayoutType.DIPTYCH_V to "ثنائي 50/50",
-            CollageLayoutType.TRIPTYCH_HERO to "ثلاثي بطل",
-            CollageLayoutType.QUAD_GRID to "شبكة 2×2",
-            CollageLayoutType.MAGAZINE_MOSAIC to "فسيفساء",
-            CollageLayoutType.BENTO_SIX to "بنتو 3×2"
-        )
+    val strings = app.xrtm8.athar.ui.theme.LocalAtharStrings.current
+    val quickLayouts = remember(strings.isEnglish) {
+        if (strings.isEnglish) {
+            listOf(
+                CollageLayoutType.DIPTYCH_V to "Split 50/50",
+                CollageLayoutType.TRIPTYCH_HERO to "Hero 3",
+                CollageLayoutType.QUAD_GRID to "Grid 2×2",
+                CollageLayoutType.MAGAZINE_MOSAIC to "Mosaic",
+                CollageLayoutType.BENTO_SIX to "Bento 3×2"
+            )
+        } else {
+            listOf(
+                CollageLayoutType.DIPTYCH_V to "ثنائي 50/50",
+                CollageLayoutType.TRIPTYCH_HERO to "ثلاثي بطل",
+                CollageLayoutType.QUAD_GRID to "شبكة 2×2",
+                CollageLayoutType.MAGAZINE_MOSAIC to "فسيفساء",
+                CollageLayoutType.BENTO_SIX to "بنتو 3×2"
+            )
+        }
     }
 
     Column(
@@ -84,13 +95,13 @@ fun HomeCollageCard(
                 }
                 Column {
                     Text(
-                        text = "استوديو الكولاج",
+                        text = strings.collageStudio,
                         color = primaryTextColor,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "اختر تخطيطاً للبدء مباشرة وتعبئة الصور",
+                        text = strings.collageStudioSubtitle,
                         color = subtleTextColor,
                         fontSize = 11.sp,
                         maxLines = 1
