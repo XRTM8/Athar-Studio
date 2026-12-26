@@ -19,7 +19,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.xrtm8.athar.ui.theme.*
@@ -52,11 +54,15 @@ fun TopStudioBar(
     val haptic = LocalHapticFeedback.current
     val colors = LocalAtharColors.current
     val strings = LocalAtharStrings.current
+    val parentLayoutDirection = LocalLayoutDirection.current
     var showOverflowMenu by remember { mutableStateOf(false) }
 
     val ctaContainer = if (colors.isLight) DarkText else PureWhite
     val ctaContent = if (colors.isLight) PureWhite else AmoledBlack
 
+    // Keep the top studio chrome strictly LTR (Back left, Undo/Redo, Layers/More/Export right)
+    // while preserving the active language's direction for the Dock and content.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -179,6 +185,7 @@ fun TopStudioBar(
                     .background(colors.elevated)
                     .border(0.75.dp, colors.border, RoundedCornerShape(12.dp))
             ) {
+                CompositionLocalProvider(LocalLayoutDirection provides parentLayoutDirection) {
                 if (onSaveProject != null) {
                     DropdownMenuItem(
                         text = { Text(strings.saveProject, color = colors.textPrimary, fontSize = 13.sp) },
@@ -241,6 +248,7 @@ fun TopStudioBar(
                         onClick = { showOverflowMenu = false; onToggleTheme() }
                     )
                 }
+                }
             }
         }
 
@@ -259,6 +267,7 @@ fun TopStudioBar(
             Spacer(modifier = Modifier.width(5.dp))
             Text(text = strings.export, color = ctaContent, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
+    }
     }
 }
 

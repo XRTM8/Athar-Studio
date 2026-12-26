@@ -142,7 +142,7 @@ data class AtharStrings(
             designOnPhoto = "تصميم على صورة",
             designOnPhotoSubtitle = "اختر صورة من المعرض وعدّل ألوانها",
             importProject = "استيراد مشروع",
-            importProjectSubtitle = "فتح ملف .athar بكافة طبقاته",
+            importProjectSubtitle = "فتح ملف \u2066.athar\u2069 بكافة طبقاته",
             collageStudio = "استوديو الكولاج",
             collageStudioSubtitle = "اختر تخطيطاً للبدء مباشرة وتعبئة الصور",
             recentProjects = "المشاريع الأخيرة",
@@ -228,7 +228,7 @@ data class AtharStrings(
             exportSvgTitle = "تصدير النصوص متجهياً (SVG)",
             exportSvgSubtitle = "نصوص وتدرجات وصور متوافقة مع Figma و Illustrator",
             saveAsDraft = "حفظ كمسودة في التطبيق",
-            shareAtharFile = "مشاركة ملف المشروع (.athar)",
+            shareAtharFile = "مشاركة ملف المشروع (\u2066.athar\u2069)",
             sendToAtharMotion = "إرسال إلى أثر موشن (دمج مع فيديو)"
         )
 

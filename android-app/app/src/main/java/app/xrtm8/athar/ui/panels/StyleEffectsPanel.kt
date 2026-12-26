@@ -75,13 +75,13 @@ fun StyleEffectsPanel(
 ) {
     val haptic = LocalHapticFeedback.current
     val isAmoledWhite = LocalAmoledWhite.current
+    val colors = LocalAtharColors.current
     val tabBarBg = if (isAmoledWhite) WhiteSurfaceElevated else GlassSurface
     val tabBarBorder = if (isAmoledWhite) WhiteBorder else GlassBorder
     val unselectedText = if (isAmoledWhite) DarkTextMuted else MutedWhite
     val isShape = state.activeLayer.shapeConfig.isShape
     val isImageOverlay = state.activeLayer.isImageOverlay
     if (isImageOverlay) {
-        val colors = LocalAtharColors.current
         Box(
             modifier = modifier
                 .fillMaxWidth()
@@ -146,7 +146,7 @@ fun StyleEffectsPanel(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(if (isSelected) CherryAccent else Color.Transparent)
+                            .background(if (isSelected) colors.accentFill else Color.Transparent)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 subTab = idx
@@ -158,13 +158,13 @@ fun StyleEffectsPanel(
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = if (isSelected) PureWhite else unselectedText,
+                                tint = if (isSelected) colors.onAccent else unselectedText,
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = title,
-                                color = if (isSelected) PureWhite else unselectedText,
+                                color = if (isSelected) colors.onAccent else unselectedText,
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )

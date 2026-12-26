@@ -23,11 +23,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import app.xrtm8.athar.core.AtharImageProcessor
 import app.xrtm8.athar.ui.theme.*
 import kotlinx.coroutines.Dispatchers
@@ -118,14 +122,47 @@ fun ImageCropDialog(
     val surfaceBg = if (isAmoledWhite) WhiteSurfaceElevated else GlassSurface
     val borderCol = if (isAmoledWhite) WhiteBorder else GlassBorder
     val strings = LocalAtharStrings.current
+    // Capture host Activity system bar insets before entering Dialog window (guards against OEM Dialog inset bugs)
+    val hostSystemInsets = WindowInsets.systemBars.asPaddingValues()
+    val hostTopInset = hostSystemInsets.calculateTopPadding()
+    val hostBottomInset = hostSystemInsets.calculateBottomPadding()
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        val dialogView = LocalView.current
+        SideEffect {
+            val window = (dialogView.parent as? DialogWindowProvider)?.window
+            if (window != null) {
+                window.setLayout(
+                    android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                    android.view.WindowManager.LayoutParams.MATCH_PARENT
+                )
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                val controller = WindowCompat.getInsetsController(window, dialogView)
+                controller.isAppearanceLightStatusBars = isAmoledWhite
+                controller.isAppearanceLightNavigationBars = isAmoledWhite
+            }
+        }
+
+        val dialogSystemInsets = WindowInsets.safeDrawing.asPaddingValues()
+        val effectiveTopInset = maxOf(hostTopInset, dialogSystemInsets.calculateTopPadding())
+        val effectiveBottomInset = maxOf(hostBottomInset, dialogSystemInsets.calculateBottomPadding())
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(dialogBg)
-                .systemBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = effectiveTopInset + 8.dp,
+                    bottom = effectiveBottomInset + 16.dp
+                ),
             contentAlignment = Alignment.Center
         ) {
             Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -192,15 +229,26 @@ fun ImageCropDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Action Buttons (Monochrome, safe-area inset aware)
-                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Action Buttons (Monochrome, safe-area inset aware, generous Arabic text padding)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     OutlinedButton(
                         onClick = onSkipCrop,
                         border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
-                        modifier = Modifier.weight(1f).height(48.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 50.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text(strings.useFullImage, color = primaryText, fontSize = 12.5.sp, maxLines = 1)
+                        Text(
+                            text = strings.useFullImage,
+                            color = primaryText,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     Button(
@@ -232,7 +280,8 @@ fun ImageCropDialog(
                         },
                         enabled = loadedBitmap != null && !isCropping,
                         colors = ButtonDefaults.buttonColors(containerColor = primaryBtnBg, contentColor = primaryBtnFg),
-                        modifier = Modifier.weight(1f).height(48.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 50.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         if (isCropping) {
@@ -240,7 +289,14 @@ fun ImageCropDialog(
                         } else {
                             Icon(Icons.Default.Check, contentDescription = null, tint = primaryBtnFg, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(strings.confirmCrop, color = primaryBtnFg, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+                            Text(
+                                text = strings.confirmCrop,
+                                color = primaryBtnFg,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }

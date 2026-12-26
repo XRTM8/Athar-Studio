@@ -51,6 +51,7 @@ fun TransformPositionPanel(
 ) {
     val haptic = LocalHapticFeedback.current
     val isAmoledWhite = LocalAmoledWhite.current
+    val colors = LocalAtharColors.current
     val surfaceBg = if (isAmoledWhite) WhiteSurfaceElevated else GlassSurface
     val borderCol = if (isAmoledWhite) WhiteBorder else GlassBorder
     val primaryText = if (isAmoledWhite) DarkText else PureWhite
@@ -76,7 +77,7 @@ fun TransformPositionPanel(
                 Icon(
                     imageVector = Icons.Default.CenterFocusStrong,
                     contentDescription = null,
-                    tint = CherryAccent,
+                    tint = colors.accentInk,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -111,7 +112,7 @@ fun TransformPositionPanel(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.RotateRight,
                     contentDescription = null,
-                    tint = CherryAccent,
+                    tint = colors.accentInk,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -138,8 +139,8 @@ fun TransformPositionPanel(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(if (isSelected) CherryAccent else surfaceBg)
-                            .border(0.5.dp, if (isSelected) CherryAccent else borderCol, RoundedCornerShape(6.dp))
+                            .background(if (isSelected) colors.accentFill else surfaceBg)
+                            .border(0.5.dp, if (isSelected) colors.accentFill else borderCol, RoundedCornerShape(6.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onRotationChange(angle)
@@ -150,7 +151,7 @@ fun TransformPositionPanel(
                     ) {
                         Text(
                             text = label,
-                            color = if (isSelected) PureWhite else mutedText,
+                            color = if (isSelected) colors.onAccent else mutedText,
                             fontSize = 10.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                         )
@@ -184,7 +185,7 @@ fun TransformPositionPanel(
                 Icon(
                     imageVector = Icons.Default.ZoomIn,
                     contentDescription = null,
-                    tint = CherryAccent,
+                    tint = colors.accentInk,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -211,7 +212,7 @@ fun TransformPositionPanel(
             ) {
                 Text(
                     text = "1.0x",
-                    color = CherryAccent,
+                    color = colors.accentInk,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
                 )

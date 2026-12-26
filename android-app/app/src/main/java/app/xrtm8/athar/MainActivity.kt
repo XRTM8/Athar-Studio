@@ -180,9 +180,14 @@ class MainActivity : ComponentActivity() {
             val atharStrings = remember(appPrefs.appLanguage) {
                 app.xrtm8.athar.ui.theme.AtharStrings.forCode(appPrefs.appLanguage)
             }
+            val activeLayoutDirection = if (atharStrings.isEnglish) {
+                LayoutDirection.Ltr
+            } else {
+                LayoutDirection.Rtl
+            }
             AtharTheme(isAmoledWhite = isAmoledWhite) {
                 CompositionLocalProvider(
-                    LocalLayoutDirection provides LayoutDirection.Ltr,
+                    LocalLayoutDirection provides activeLayoutDirection,
                     app.xrtm8.athar.ui.theme.LocalAtharStrings provides atharStrings,
                     LocalHapticFeedback provides activeHaptic
                 ) {
